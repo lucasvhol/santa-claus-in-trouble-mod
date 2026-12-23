@@ -11,6 +11,11 @@ namespace scit::menu {
 namespace front { struct View; }
 bool OwnTitle();                    // the main menu has the mod's title: the overlay draws it
 const front::View* FrontScreen();   // the way into a level (front.hpp), while it shows; the overlay draws it whole
+namespace book { struct View; }
+std::vector<std::wstring> SettingsWithoutPlace();   // for the tests: the old pages' rows the Definitive edition's Settings do not have
+const book::View* BookScreen();     // the Definitive edition's Settings (definitive_front.hpp), while it shows; the overlay draws it whole
+bool UsingPad();                    // the pad was used last, not the keys or the mouse: which button a hint shows
+bool Garden();                      // Rosso's frame: in his levels, and while his game is the one chosen
 bool OwnsInput();                   // ... and the game gets no key and no button: they are all the screen's, until what closed it is let go
 
 // Startup: hooks CDesktop::OnCommand and adds the button to the menus' keyboard / pad focus order.
@@ -79,7 +84,7 @@ void FeedKeys(const uint8_t* raw);
 
 // v17 controller self-test (menu_tour): while it runs, the pad's state is the test's. True = `buttons` is set.
 bool TestPad(WORD& buttons);
-bool TestAhead();   // the Definitive check: the left stick held forward
+short TestStick();   // the Definitive check: the left stick held forward or back
 
 // While true the game must not see Esc / Pause, or B / Start (our window is open, or the key that closed it isn't
 // released yet). v36: also no pausing or resuming then (gameplay_qol's pause hooks).

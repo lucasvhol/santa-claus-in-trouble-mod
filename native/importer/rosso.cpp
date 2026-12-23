@@ -43,6 +43,7 @@ bool Inherits(const std::string& line) {
     return !Starts(line, "RadiusYOffset");
 }
 
+size_t Corners(const Model& m) { size_t n = 0; for (auto& p : m.parts) n += p.index.size(); return n; }
 struct Piece {
     std::string resource;
     random::Mesh mesh;             // as the game will read it (static ones)
@@ -156,6 +157,8 @@ private:
         const std::string path = e.file.substr(0, e.file.find_last_of('.')) + ".x";
         if (!src.rosso->Read(path, file) || !ParseX(file, root, err) || !BuildModel(root, kUnit, m, err)) { log("rosso: " + path + ": " + (err.empty() ? "missing" : err)); return nullptr; }
         const bool creature = animated && !m.bones.empty();
+        const bool round = e.type == "DECO" || Starts(e.type, "ENEMY") || e.type == "ELEVATORENEMY" || e.type == "BONUS" || e.type == "EXTRALIFE" || e.type == "BULLET";
+        Model m2;
         if (creature) {
             std::string a;
             std::vector<AniClip> clips;
@@ -178,6 +181,13 @@ private:
         w.surface = creature ? 0 : 0x14;
         p.resource = "rr_" + stem + ".crf";
         const std::string crf = WriteCrf(m, w);
+        if (round && Corners(m) < 20000) {   // the same with rounder forms, for Graphics: HD (looks.cpp)
+            if (creature) m2 = m; else BuildModel(root, kUnit, m2, err), m2.bones.clear();
+            Smooth(m2, 60.f);
+            Refine(m2);
+            if (!creature) Unwrap(m2);
+            out["assets/rh_" + stem + ".crf"] = WriteCrf(m2, w);
+        }
         if (!creature && !random::ParseMesh(crf, p.mesh, err)) { log("rosso: " + stem + ": " + err); return nullptr; }
         out["assets/" + p.resource] = crf;
         p.ok = true;

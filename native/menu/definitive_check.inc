@@ -1,19 +1,21 @@
 // Developer check of the Definitive edition (included in native_menu.cpp). SCIT_CHECK holds runs separated by ';':
-//   <chapter id: 71-76 Rosso's, 0 the levels of 2002, -1..-5 the HD game's> <level> <hero 0-2> <looks 0 original, 1 enhanced, 2 Santa of 2002> [day] [s<speed>] [x y z ...]
+//   <chapter id: 71-76 Rosso's, 0 the levels of 2002, -1..-5 the HD game's> <level> <hero 0-2> <looks 0 original, 1 remake, 2 Santa of 2002, 3 HD> [day] [s<speed>] [x y z ...]
 // From the main menu each one is started from its picture on the Levels screen, pressed with the self-test's pad, and photographed: the
 // start, a jump, and each place given (he is put there). scit-shots\def-<run>-<n>.png; "check: done" ends the log.
 // "moves" (after the looks): 3D analog, the dash, the attack and the finder on: a dash on the ground and in the air, the finder, then walking
 // creatures attacked with both attacks (def-<run>-dash, -airdash, -finder, -hit1 ..; the log says whether each is gone). All off again afterwards.
 // "day": Santa's level is turned from night to day at the end and photographed again (def-<run>-day.png).
 // "look" (in place of "moves"): the free camera: level, tilted all the way up and down, then after a run, when it has to be level again.
+// "front" (there too): the hero near by: standing, running, then turned to the camera, standing and jumping.
 // "eyes" (there too): the first-person view: standing, running, a jump, looking down.
 // "items<0-3><0-3>" (there too, after "eyes"): what lies about and whose sound effects, as the settings count them: beside a thing to collect,
 // on it, then with the next kind chosen while he stands there (def-<run>-item.png, -item2.png); the log has the count and the effects heard.
+// "ground" (there too): Grounded Scenery on Partial, then on Full, where he starts and at each place given: a picture of both (def-<run>-<n>-partial.png,
+// -full.png), and in the log how long a picture takes. No jump.
 // "quit" (last): back to the main menu and its Quit; tools/gamerun.ps1 -Quit times how long the game takes to go.
-// "menu": pictures of every page, then Play and Levels by pad. "screen": Windowed and Borderless chosen on the Display page by pad, and the window
+// "menu": the screens before a level by pad, for each game, then Extras. "screen": Windowed and Borderless chosen on the Display page by pad, and the window
 // measured then, 17 s later and with the menu closed; "window": only measured (after a restart).
-// "mouse": Play and Levels as with a mouse (the real pointer over each button, then the command a click on it sends: clicks made by
-// a program do not reach the game): Rosso's card, his third chapter, Back, Back.
+// "mouse": the same with the real pointer over each item, then the press a click on it makes (clicks made by a program do not reach the game).
 // A crash during the check says where: the first access violation inside the game's own code, with the calls on the stack.
 LONG CALLBACK CheckCrash(EXCEPTION_POINTERS* e) {
     static bool said = false;
@@ -40,7 +42,7 @@ LONG CALLBACK CheckCrash(EXCEPTION_POINTERS* e) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 void RunDefinitiveCheck() {
-    struct Run { int items = -1, effects = 0; bool menu = false, quit = false, day = false, moves = false, look = false, eyes = false; int screen = 0; bool mouse = false; int id = 0, level = 1, hero = 0, looks = 1; float speed = 0.f; std::vector<game::Vec3> places; };
+    struct Run { int items = -1, effects = 0; bool menu = false, book = false, quit = false, day = false, moves = false, look = false, eyes = false, front = false, ground = false; int screen = 0; bool mouse = false; int id = 0, level = 1, hero = 0, looks = 1; float speed = 0.f; std::vector<game::Vec3> places; };
     static std::vector<Run> runs;
     static size_t at = 0, place = 0;
     static int state = 0, tries = 0;
@@ -58,13 +60,17 @@ void RunDefinitiveCheck() {
             std::istringstream in(one);
             Run r;
             if (one == "menu") { r.menu = true; runs.push_back(r); continue; }
+            if (one == "settings") { r.book = true; runs.push_back(r); continue; }
             if (one == "quit") { r.quit = true; runs.push_back(r); continue; }
             if (one == "mouse") { r.mouse = true; runs.push_back(r); continue; }
             if (one == "screen" || one == "window") { r.screen = one == "screen" ? 1 : 2; runs.push_back(r); continue; }
             if (!(in >> r.id >> r.level)) continue;
             in >> r.hero >> r.looks;
+            if ((in >> std::ws).peek() == 'b') { std::string w; in >> w; r.book = true; }   // Settings over the paused level
             if ((in >> std::ws).peek() == 'm') { std::string w; in >> w; r.moves = true; }
             if ((in >> std::ws).peek() == 'l') { std::string w; in >> w; r.look = true; }
+            if ((in >> std::ws).peek() == 'f') { std::string w; in >> w; r.front = true; }
+            if ((in >> std::ws).peek() == 'g') { std::string w; in >> w; r.ground = true; }
             if ((in >> std::ws).peek() == 'e') { std::string w; in >> w; r.eyes = true; }
             if ((in >> std::ws).peek() == 'i') { std::string w; in >> w; if (w.size() > 6) { r.items = std::clamp(w[5] - '0', 0, 3); r.effects = std::clamp(w[6] - '0', 0, 3); } }
             if ((in >> std::ws).peek() == 'd') { std::string w; in >> w; r.day = true; }
@@ -84,12 +90,10 @@ void RunDefinitiveCheck() {
     case 1:   // the main menu; from a level by the pause menu's Quit
         if (game::InLevel()) {
             if (now - since < 0.5) return;
-            SetCursorPos(4, 4);
-            Open(false);
-            g_checkStart = -1;
-            OpenPlay();
+            if (g_bookOpen) CloseBook(false);
             g_testPad = 0;
-            next(10);
+            Later(8, 1);   // the pause menu's Leave Level
+            since = now + 3.0;
             return;
         }
         if (!g_open && !game::WindowVisible(game::kDeskMainMenu)) {   // the window after a level: Continue
@@ -104,8 +108,9 @@ void RunDefinitiveCheck() {
         if (r.quit) { Log("check: %s", "quitting to the desktop"); g_testPad = -1; state = -1; GameCommand(5, 0); return; }   // the main menu's Quit button
         if (r.menu) { if (at == 0) shot(L"main"); tries = 0; next(20); return; }
         if (r.mouse) { tries = 0; next(40); return; }
+        if (r.book && !r.id) { tries = 0; next(50); return; }
         if (r.screen) { tries = 0; next(30); return; }
-        SetLooks(c, r.looks ? 1 : 0);
+        core::presets::SetGraphics(c, r.looks == 0 ? 0 : r.looks == 3 ? 1 : 2);
         if (r.looks == 2) { c.santa_look = 0; c.plusSuit = false; }
         c.hero = r.hero;
         if (r.day) c.santa_sky = false;   // from night to day while it is played
@@ -119,8 +124,7 @@ void RunDefinitiveCheck() {
     case 2:
         if (now - since < 0.4) return;
         SetCursorPos(4, 4);   // the pointer off the cards: where it rests it holds the focus
-        if (!Open(false)) { Log("check: %s", "the menu did not open"); ++at; next(1); return; }
-        OpenPlay();
+        if (!OpenGames()) { Log("check: %s", "the menu did not open"); ++at; next(1); return; }
         g_testPad = 0;
         tries = 0;
         next(3);
@@ -128,15 +132,14 @@ void RunDefinitiveCheck() {
     case 3:   // the first press only wakes the pad's focus, on the first button: it is made before a level is chosen
         g_testPad = now - since > 0.1 && now - since < 0.22 ? XINPUT_GAMEPAD_DPAD_RIGHT : 0;
         if (now - since < 0.7) return;
-        OpenLevels(r.id == 0 ? (r.level - 1) / 4 : r.id > 70 ? r.id - 71 : -r.id - 1);
-        FocusOn(kLvl0 + (r.id == 0 ? (r.level - 1) % 4 : r.level - (r.id > 70 ? scit::random::FirstLevelOf(r.id) : 1)));
+        ShowLevels(r.id == 0 ? (r.level - 1) / 4 : r.id > 70 ? r.id - 71 : -r.id - 1, r.id == 0 ? (r.level - 1) % 4 : r.level - (r.id > 70 ? scit::random::FirstLevelOf(r.id) : 1));
         next(4);
         return;
-    case 4:   // A, held 0.12 s, until the level comes
+    case 4:   // A, held 0.12 s: Before You Go with the focus on Start, then the level
         g_testPad = now - since > 0.3 && now - since < 0.42 ? XINPUT_GAMEPAD_A : 0;
         if (now - since < 1.5) return;
-        if (!g_open) { g_testPad = 0; next(5); return; }
-        if (++tries > 5) { Log("check: the level did not take the press (focus %s)", std::to_string(FocusedElem()).c_str()); ++at; Close(false); next(1); return; }
+        if (!g_bookOpen) { g_testPad = 0; next(5); return; }
+        if (++tries > 5) { Log("check: the level did not take the press (focus %s)", std::to_string(g_book.focus).c_str()); ++at; CloseBook(false); next(1); return; }
         since = now;
         return;
     case 5:
@@ -149,7 +152,31 @@ void RunDefinitiveCheck() {
         if (t < 2.6) return;
         shot(L"start");
         Log("check: run %s: %s", std::to_string(at + 1).c_str(), gameplay::heroes::At(gameplay::heroes::Playing()).name);
-        next(7);
+        next(r.ground ? 19 : 7);
+        return;
+    }
+    case 19: {
+        static size_t spot = 0;   // 0: where he starts
+        static int step = 0;
+        const double t = now - since;
+        const auto to = [&](int s) { step = s; since = now; };
+        double ms = 0, waited = 0;
+        if (step == 0) { c.world_feet = false; if (t > 1.8) { performance::hitches::Taken(ms, waited); to(1); } return; }
+        if (step == 2) { c.world_feet = true; if (t > 1.8) { performance::hitches::Taken(ms, waited); to(3); } return; }
+        if (step == 4) {   // the picture is saved: on to the next place
+            step = 0;
+            if (spot >= r.places.size()) { spot = 0; ++at; next(1); return; }
+            game::Teleport(r.places[spot++]);
+            since = now;
+            return;
+        }
+        if (t < 1.6) return;
+        const int n = performance::hitches::Taken(ms, waited);
+        char w[150];
+        std::snprintf(w, sizeof w, "check: ground %s, spot %d: %d pictures, %.2f ms each, %.2f of it waiting for the limiter", step == 1 ? "Partial" : "Full", int(spot), n, ms, waited);
+        Log("%s", w);
+        shot((std::to_wstring(spot) + (step == 1 ? L"-partial" : L"-full")).c_str());
+        to(step == 1 ? 2 : 4);
         return;
     }
     case 7: {   // a jump, and the second one in the air: the flip, in four pictures from when the game says it is spent
@@ -194,7 +221,7 @@ void RunDefinitiveCheck() {
     }
     case 8:
         if (now - since < 1.2) return;
-        if (place >= r.places.size()) { if (r.moves && !movesDone) { movesDone = true; next(14); return; } if (r.look && !movesDone) { movesDone = true; next(15); return; } if (r.eyes && !movesDone) { movesDone = true; next(16); return; } if (r.items >= 0 && !movesDone) { movesDone = true; next(17); return; } movesDone = false; if (r.day) { c.santa_sky = true; next(13); return; } ++at; next(1); return; }
+        if (place >= r.places.size()) { if (r.book && !movesDone) { movesDone = true; tries = 0; next(51); return; } if (r.moves && !movesDone) { movesDone = true; next(14); return; } if (r.look && !movesDone) { movesDone = true; next(15); return; } if (r.front && !movesDone) { movesDone = true; next(18); return; } if (r.eyes && !movesDone) { movesDone = true; next(16); return; } if (r.items >= 0 && !movesDone) { movesDone = true; next(17); return; } movesDone = false; if (r.day) { c.santa_sky = true; next(13); return; } ++at; next(1); return; }
         game::Teleport(r.places[place]);
         next(9);
         return;
@@ -307,6 +334,19 @@ void RunDefinitiveCheck() {
         if (t > 5.0) { step = 0; g_testAhead = false; SetCamera(c, 0); NormalizeMasters(c); next(8); }
         return;
     }
+    case 18: {   // the hero himself, from near by
+        struct Shot { double at; const wchar_t* name; };
+        static const Shot kShots[] = { { 0.9, L"near-stand" }, { 1.6, L"near-run1" }, { 1.72, L"near-run2" }, { 1.84, L"near-run3" }, { 2.75, L"front-stop" }, { 3.6, L"front1" }, { 4.4, L"front2" }, { 5.2, L"front3" }, { 5.75, L"front-jump" }, { 7.0, L"front4" } };
+        static int step = 0;
+        const double t = now - since;
+        if (t < 0.1) { c.free_move = true; c.camera_distance = 0.6f; NormalizeMasters(c); }
+        g_testAhead = t > 1.1 && t < 2.0;
+        g_testBack = t > 2.2 && t < 2.6;
+        g_testPad = t > 5.4 && t < 5.55 ? XINPUT_GAMEPAD_A : 0;
+        if (step < int(std::size(kShots)) && t >= kShots[step].at) shot(kShots[step++].name);
+        if (t > 7.5) { step = 0; g_testAhead = g_testBack = false; c.free_move = false; c.camera_distance = 1.f; NormalizeMasters(c); next(8); }
+        return;
+    }
     case 17: {   // things to collect of another game
         static int step = 0, had = 0;
         static game::Vec3 it{};
@@ -350,55 +390,37 @@ void RunDefinitiveCheck() {
         shot((L"at" + std::to_wstring(++place)).c_str());
         next(8);
         return;
-    case 10:   // Quit, pressed as Start is
-        g_testPad = now - since > 0.3 && now - since < 0.42 ? XINPUT_GAMEPAD_A : 0;
-        if (now - since < 1.5) return;
-        if (!g_checkStart) { g_testPad = 0; next(1); return; }
-        OpenPlay();
-        since = now;
-        return;
-    case 40: {
-        static const struct { float x, y; const wchar_t* name; int cmd; } kAt[] = {
-            { CardBox(3).x + 100.f, CardBox(3).y + 40.f, L"mouse-card", kCmdCard + 3 }, { ChapterBox(2).x + 100.f, ChapterBox(2).y + 25.f, L"mouse-chapter", kCmdChapterRow + 2 },
-            { 512.f, 596.f, L"mouse-back", kCmdBack }, { 512.f, 596.f, L"mouse-back2", kCmdBack } };
-        const auto mouseMode = [] { __try { if (auto* d = g_win ? *reinterpret_cast<uint8_t**>(g_win + 0x4C) : nullptr) *reinterpret_cast<int*>(d + 0x134) = 0; } __except (EXCEPTION_EXECUTE_HANDLER) {} };
+    case 40: {   // the pointer over an item, what it finds there, and the press a click makes
+        static const struct { bo::Box at; int want; const wchar_t* name; } kAt[] = {
+            { bo::GameBox(int(SetsHere().size()) - 1, int(SetsHere().size())), bo::kGame0 + int(SetsHere().size()) - 1, L"mouse-game" }, { bo::ChapterBox(2), bo::kChapter0 + 2, L"mouse-chapter" },
+            { bo::LevelBox(1), bo::kLevel0 + 1, L"mouse-level" }, { bo::ChoiceBox(1, 4), bo::kChoice0 + 1, L"mouse-choice" }, { bo::kGoBack, bo::kBack, L"mouse-back" }, { bo::kFlowBack, bo::kBack, L"mouse-back2" }, { bo::kFlowBack, bo::kBack, L"mouse-back3" } };
         const double t = now - since;
         static int did = 0;
         g_testPad = -1;
-        if (tries >= int(std::size(kAt))) { Log("check: %s", g_open ? "mouse: the menu is still open" : "mouse: back in the main menu"); if (g_open) Close(true); ++at; next(1); return; }
+        if (tries >= int(std::size(kAt))) { Log("check: %s", g_bookOpen ? "mouse: the menu is still open" : "mouse: back in the main menu"); if (g_bookOpen) CloseBook(true); ++at; next(1); return; }
         if (did == 0) {
-            if (!tries) { UseLevels(0); Open(false); OpenPlay(); }
+            if (!tries) { UseLevels(0); OpenGames(); }
             did = 1; since = now; return;
         }
         if (did == 1 && t > 0.6) {
             const HWND w = GetForegroundWindow();
-            Place p;
             RECT a{};
             DWORD pid = 0;
             GetWindowThreadProcessId(w, &pid);
-            if (pid == GetCurrentProcessId() && g_open && WindowPlace(p) && GetClientRect(w, &a)) {
-                POINT pt{ LONG((p.ox + kAt[tries].x * p.sx) * float(a.right)), LONG((p.oy + kAt[tries].y * p.sy) * float(a.bottom)) };
-                ClientToScreen(w, &pt);
-                mouseMode();
-                SetCursorPos(pt.x, pt.y);
-            } else { Log("check: %s", "mouse: not our window, no click"); tries = 99; did = 0; return; }
+            if (pid != GetCurrentProcessId() || !g_bookOpen || !GetClientRect(w, &a)) { Log("check: %s", "mouse: not our window"); tries = 99; did = 0; return; }
+            const auto f = bo::FitTo(float(a.right), float(a.bottom));
+            POINT pt{ LONG(f.x + (kAt[tries].at.x + 60.f) * f.scale), LONG(f.y + (kAt[tries].at.y + 25.f) * f.scale) };
+            ClientToScreen(w, &pt);
+            SetCursorPos(pt.x, pt.y);
             did = 2;
         }
         if (did == 2 && t > 1.0) {
-            std::string lit;   // the buttons the game itself shows under the pointer
-            for (int e = 0; e < kElems; ++e) { uint32_t f = 0; if (const uint8_t* p = ElemPtr(e)) if (game::ReadU32(p + 4, f) && (f & 4u) && (f & 1u)) lit += " " + std::to_string(e); }
-            Log("check: mouse over %s", (std::to_string(FocusedElem()) + ", lit" + lit).c_str());
+            Log("check: mouse over %s", (std::to_string(g_book.focus) + (g_book.focus == kAt[tries].want ? ", right" : ", WRONG, wanted " + std::to_string(kAt[tries].want))).c_str());
             shot(kAt[tries].name);
             did = 3;
             return;
         }
-        if (did == 3 && t > 1.3) { mouseMode(); HookDeskCommand(game::Desk(), nullptr, 0, kAt[tries].cmd, 0); did = 5; }
-        if (did == 5 && t > 1.9) {
-            char line[120];
-            std::snprintf(line, sizeof line, "check: mouse click %d: view %d, game %d, chapter %d, open %d", tries, int(g_view), c.chapter_levels, g_chosen, g_open ? 1 : 0);
-            Log("%s", line);
-            did = 0; ++tries;
-        }
+        if (did == 3 && t > 1.3) { FlowPress(kAt[tries].want, -1); did = 0; ++tries; }
         return;
     }
     case 30: {   // the window: chosen, kept, and kept with the menu closed
@@ -431,43 +453,73 @@ void RunDefinitiveCheck() {
         if (tries == 4 && t > 25.0) { say("menu closed"); g_testPad = -1; ++at; next(1); }
         return;
     }
-    case 20: {   // the menu's pages, then by pad through Play: the chapters and the last chapter's levels, for each game
-        struct Step { double wait; int group; WORD press; const wchar_t* name; int set; };
-#define K(button) { .3, -1, XINPUT_GAMEPAD_DPAD_##button, nullptr, -1 }
-#define K2(button) { .3, -1, XINPUT_GAMEPAD_##button, nullptr, -1 }
+    case 50: case 51: {   // Settings by pad, from the main menu (50) or the pause menu (51): every section, a change and back, the way out
+        struct Press { double wait; WORD button; const wchar_t* name; double hold = 0.12; };
+        static const Press kMain[] = { { 1.2, 0, L"set-gameplay" }, { .3, XINPUT_GAMEPAD_RIGHT_SHOULDER, nullptr }, { 1.6, 0, L"set-characters" }, { .3, XINPUT_GAMEPAD_A, nullptr }, { .3, XINPUT_GAMEPAD_DPAD_RIGHT, nullptr }, { 1.6, 0, L"set-other" },
+            { .3, XINPUT_GAMEPAD_DPAD_LEFT, nullptr }, { .3, XINPUT_GAMEPAD_B, nullptr }, { .3, XINPUT_GAMEPAD_RIGHT_SHOULDER, nullptr }, { .7, 0, L"set-graphics" }, { .3, XINPUT_GAMEPAD_RIGHT_SHOULDER, nullptr }, { .7, 0, L"set-camera" },
+            { .3, XINPUT_GAMEPAD_RIGHT_SHOULDER, nullptr }, { .7, 0, L"set-controls" }, { .3, XINPUT_GAMEPAD_RIGHT_SHOULDER, nullptr }, { .7, 0, L"set-display" }, { .3, XINPUT_GAMEPAD_RIGHT_SHOULDER, nullptr }, { .7, 0, L"set-sound" },
+            { .3, XINPUT_GAMEPAD_RIGHT_SHOULDER, nullptr }, { .3, XINPUT_GAMEPAD_A, nullptr }, { .3, XINPUT_GAMEPAD_DPAD_RIGHT, nullptr }, { .5, 0, L"set-speed" }, { .3, XINPUT_GAMEPAD_DPAD_LEFT, nullptr }, { .4, XINPUT_GAMEPAD_B, nullptr }, { .5, XINPUT_GAMEPAD_B, nullptr }, { 1.2, 0, L"set-closed" } };
+        static const Press kPause[] = { { 1.2, 0, L"set-paused" }, { .3, XINPUT_GAMEPAD_Y, L"set-look", 1.0 }, { .3, XINPUT_GAMEPAD_DPAD_RIGHT, nullptr }, { .5, 0, L"set-setup" }, { .3, XINPUT_GAMEPAD_A, nullptr }, { .8, 0, L"set-settings" },
+            { .4, XINPUT_GAMEPAD_B, nullptr }, { .3, XINPUT_GAMEPAD_B, nullptr }, { .8, 0, L"set-pause-again" }, { .3, XINPUT_GAMEPAD_DPAD_DOWN, nullptr }, { .3, XINPUT_GAMEPAD_A, nullptr }, { .5, 0, L"set-leave" }, { .3, XINPUT_GAMEPAD_B, nullptr }, { 1.5, 0, L"set-resumed" } };
+        const bool pause = state == 51;
+        const Press* list = pause ? kPause : kMain;
+        const int count = pause ? int(std::size(kPause)) : int(std::size(kMain));
+        const double t = now - since;
+        if (tries == 0) {   // the button, as the game sends it (a level is paused first)
+            SetCursorPos(4, 4);
+            g_testPad = pause && t > 0.2 && t < 0.32 ? XINPUT_GAMEPAD_START : 0;
+            if (t < (pause ? 1.8 : 0.3)) return;
+            if (pause && !(g_bookOpen && g_book.screen == bo::kPaused)) Log("check: %s", "pause: OUR PAGE IS NOT THERE");
+            if (!pause) HookDeskCommand(game::Desk(), nullptr, 0, kCmdModOptionsMain, 0);
+            Log("check: settings: %s", g_bookOpen ? "open" : "NOT open");
+            tries = 1;
+            since = now;
+            return;
+        }
+        if (tries > count) {
+            const bool behind = pause ? !game::WindowVisible(game::kDeskPauseMenu) : game::WindowVisible(game::kDeskMainMenu);   // (after the pause menu: the level goes on)
+            char w[120];
+            std::snprintf(w, sizeof w, "settings: %s, the menu behind is %s, speed %.2f", g_bookOpen ? "STILL open" : "closed", behind ? "there" : "GONE", double(c.santa_speed));
+            Log("check: %s", w);
+            if (g_bookOpen) CloseBook(true);
+            g_testPad = -1;
+            if (pause) next(8); else { ++at; next(1); }
+            return;
+        }
+        const Press& s = list[tries - 1];
+        if (t < s.wait) return;
+        g_testPad = s.button;
+        if (s.button && t < s.wait + s.hold) { if (s.name && t > s.wait + s.hold * 0.6 && place != size_t(tries) + 1000) { place = size_t(tries) + 1000; shot(s.name); } return; }
+        g_testPad = 0;
+        if (!s.button && s.name) { shot(s.name); Log("check: settings: section %s", (std::to_string(g_bookCat) + ", focus " + std::to_string(g_book.focus)).c_str()); }
+        ++tries;
+        since = now;
+        return;
+    }
+    case 20: {   // the screens before a level by pad, for each game; then Extras and Add Your Old Games
+        struct Step { double wait; WORD press; const wchar_t* name; int cmd = 0; int set = -1; };
+#define K(button) { .3, XINPUT_GAMEPAD_##button, nullptr }
         static const Step kSteps[] = {
-            { .7, kMainGroup, 0, L"general", -1 }, { .9, 0, 0, L"characters", -1 }, K(RIGHT), K(RIGHT), { .9, -1, 0, L"characters-2", -1 }, K(DOWN), { .4, -1, 0, L"characters-row", -1 }, { .7, 4, 0, L"moves", -1 }, { .7, 1, 0, L"world", -1 }, { .7, 2, 0, L"camera", -1 }, { .7, 3, 0, L"display", -1 },
-            { .7, 9, 0, L"sound", -1 }, { .7, 99, 0, L"hub", -1 },
-            // New Game by pad: down the games, into each one's levels, a level's Play screen, and back
-            { .9, kNewGameGroup, 0, L"games-1", 0 }, K(DOWN), { .6, -1, 0, L"games-2", -1 }, K(DOWN), K(DOWN), { .9, -1, 0, L"games-4", -1 },
-            { .9, kNewGameGroup, 0, nullptr, 0 }, K2(A), { .9, -1, 0, L"levels-santa", -1 }, K(DOWN), K(DOWN), K(RIGHT), { .6, -1, 0, L"levels-santa3", -1 }, K(DOWN), K2(A), { .9, -1, 0, L"play-santa", -1 },
-            K(UP), { .5, -1, 0, L"play-row", -1 }, K(UP), K(UP), K(UP), K(UP), K(RIGHT), { .6, -1, 0, L"play-hero", -1 }, K2(B), { .6, -1, 0, L"back", -1 },
-            { .9, kNewGameGroup, 0, nullptr, 7 }, K2(A), { .9, -1, 0, L"levels-2002", -1 }, K2(RIGHT_SHOULDER), K2(RIGHT_SHOULDER), { .6, -1, 0, L"levels-2002-3", -1 }, K2(B),
-            { .9, kNewGameGroup, 0, nullptr, 8 }, K2(A), { .9, -1, 0, L"levels-again", -1 }, K2(B),
-            { .9, kNewGameGroup, 0, nullptr, 6 }, K2(A), { .9, -1, 0, L"levels-rosso", -1 }, K2(LEFT_SHOULDER), { .6, -1, 0, L"levels-easter", -1 }, K(RIGHT), K2(A), { .9, -1, 0, L"play-easter", -1 }, K2(B), K2(LEFT_SHOULDER), { .6, -1, 0, L"levels-rosso5", -1 },
-            K2(B), { .4, -1, 0, nullptr, -1 }, K2(B) };
+            { .9, 0, L"games", kCmdNewGame, 0 }, K(DPAD_DOWN), { .6, 0, L"games-2" }, K(DPAD_UP), K(A), { .9, 0, L"levels-santa" }, K(DPAD_DOWN), K(DPAD_DOWN), K(DPAD_RIGHT), { .6, 0, L"levels-santa3" }, K(DPAD_DOWN), K(A), { 1.2, 0, L"go-santa" },
+            K(DPAD_UP), { .5, 0, L"go-row" }, K(DPAD_UP), K(DPAD_UP), K(DPAD_UP), K(DPAD_UP), K(DPAD_UP), K(DPAD_RIGHT), { 1.2, 0, L"go-hero" }, K(DPAD_RIGHT), K(B), { .6, 0, L"back-levels" }, K(RIGHT_SHOULDER), { .6, 0, L"levels-next" }, K(B), { .6, 0, L"back-games" }, K(B), { .9, 0, L"back-main" },
+            { .6, 0, nullptr, kCmdNewGame, 7 }, K(A), { .9, 0, L"levels-2002" }, K(B), K(B), { .6, 0, nullptr, kCmdNewGame, 8 }, K(A), { .9, 0, L"levels-again" }, K(B), K(B), { .6, 0, nullptr, kCmdNewGame, 6 }, K(A), { .9, 0, L"levels-rosso" }, K(LEFT_SHOULDER), { .6, 0, L"levels-easter" }, K(B), K(B),
+            { .9, 0, L"extras", kCmdExtras }, { .9, 0, L"add", kCmdAddGames }, K(B), { .6, 0, L"extras-again" }, K(B), { .9, 0, L"main-again" } };
 #undef K
-#undef K2
         static bool acted = false;
-        if (tries >= int(std::size(kSteps))) { g_testPad = -1; if (g_open) Close(true); ++at; next(1); return; }
+        if (tries >= int(std::size(kSteps))) { g_testPad = -1; Log("check: menu: %s", g_bookOpen ? "STILL open" : g_extras ? "STILL in Extras" : "back in the main menu"); if (g_bookOpen) CloseBook(true); ++at; next(1); return; }
         const Step& s = kSteps[tries];
         if (!acted) {
             acted = true;
             since = now;
             SetCursorPos(4, 4);
             if (s.set >= 0) UseLevels(s.set);
-            if (s.group >= 0) {
-                if (!g_open) Open(false);
-                if (s.group == 99) ShowHub(0);
-                else if (s.group == kNewGameGroup) OpenPlay();
-                else OpenGroup(s.group);
-            }
+            if (s.cmd) HookDeskCommand(game::Desk(), nullptr, 0, s.cmd, 0);   // the button, as the game sends it
             return;
         }
         if (now - since < s.wait) return;
         if (s.press && now - since < s.wait + 0.12) { g_testPad = s.press; return; }
         g_testPad = 0;
-        if (s.name) shot(s.name);
+        if (s.name) { shot(s.name); Log("check: menu: %s", (Narrow(s.name) + ": screen " + std::to_string(g_bookOpen ? g_book.screen : -1) + ", focus " + std::to_string(g_book.focus)).c_str()); }
         acted = false;
         ++tries;
         return;

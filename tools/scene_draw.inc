@@ -12,7 +12,7 @@ V v;v.uv=uv;v.l=l;v.n=n;v.seen=min(1-saturate(p.y*fog.z+fog.w),saturate(length(p
 sampler2D t0:register(s0);sampler2D t1:register(s1);sampler2D lm:register(s2);
 float4 up:register(c0);float4 down:register(c1);float4 sun:register(c2);float4 toSun:register(c3);float4 mist:register(c4);float4 has:register(c5);
 float4 ps(V v):COLOR{float4 a=tex2D(t0,v.uv.xy);clip(a.a-0.4);float4 b=tex2D(t1,v.uv.zw);float3 c=lerp(a.rgb,b.rgb,b.a*has.x);float3 n=normalize(v.n);
-float g=max(has.y>0?tex2D(lm,v.l).r:0.93,has.z);float3 light=lerp(down.rgb,up.rgb,n.y*0.5+0.5)*g+sun.rgb*saturate(dot(n,toSun.xyz))*g;return float4(lerp(mist.rgb,c*light*1.8,v.seen),1);}
+float g=max(has.y>0?tex2D(lm,v.l).r:0.93,has.z);float3 light=lerp(down.rgb,up.rgb,n.y*0.5+0.5)*g+sun.rgb*saturate(dot(n,toSun.xyz))*g;return float4(lerp(mist.rgb,c*light*2.0,v.seen),1);}
 )";
 // What backdrop.cpp makes and draws (MakeBases, DrawScenery), with the same functions.
 struct Scene { std::vector<bp::Corner> ground, bases, villages; std::vector<bp::Glow> glows; };
@@ -108,7 +108,8 @@ bool Draw(const World& w, const std::vector<Tri>& tris, const std::vector<bake::
     IDirect3DDevice9* dev = nullptr;
     if (!d3d || FAILED(d3d->CreateDevice(0, D3DDEVTYPE_HAL, win, D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &pp, &dev))) { printf("no Direct3D device\n"); return false; }
     const auto read = [&](const std::string& n, std::string& out) { out = Read(w.root + "/" + n); return !out.empty(); };
-    const bp::Plan p = bp::Make(lv, levelwalk::LoadElements(et, pt, read));
+    bp::Plan p = bp::Make(lv, levelwalk::LoadElements(et, pt, read), !Partial());
+    if (g_lightmap) printf("%d wall ends lit from the lightmap\n", bp::LightFeet(p, *g_lightmap, [&](uint32_t n, float x, float y) { return n < pages.size() && pages[n].w ? float(pages[n].At(std::clamp(int(x * float(pages[n].w)), 0, pages[n].w - 1), std::clamp(int(y * float(pages[n].h)), 0, pages[n].h - 1))) / 255.f : -1.f; }));
     // settings/environment_01.txt, its last lines; by day the mod's own (backdrop.cpp kDayTone).
     struct Light { float up[4], down[4], sun[4], high[4], low[4], glow1[4], glow2[4], yaw, pitch, fog[3]{}; };
     const Light night{ { .155f, .31f, .651f }, { .0725f, .0725f, .435f }, { .3864f, .3864f, .092f }, { .6f, .6f, 3.f }, { 0, 0, .1f }, { 2.6f, 2.5f, 4.2f, 512 }, { .6f, .5f, 2.3f, 4 }, 100, 40 },
@@ -199,10 +200,10 @@ bool Draw(const World& w, const std::vector<Tri>& tris, const std::vector<bake::
         dev->SetVertexShader(litV); dev->SetPixelShader(litP); dev->SetVertexDeclaration(litD);
         for (int k = 0; k < 4; ++k) dev->SetVertexShaderConstantF(UINT(k), (k == 0 ? X : k == 1 ? Y : k == 2 ? Z : Wr).data(), 1);
         dev->SetVertexShaderConstantF(4, eye, 1); dev->SetVertexShaderConstantF(5, fogTerms, 1);
-        const float toSun[4] = { -std::sin(li.yaw * r) * std::cos(li.pitch * r), std::sin(li.pitch * r), -std::cos(li.yaw * r) * std::cos(li.pitch * r), 0 };
+        float toSun[4]{}; bp::ToSun(li.yaw * r, -li.pitch * r, toSun);
         dev->SetPixelShaderConstantF(0, li.up, 1); dev->SetPixelShaderConstantF(1, li.down, 1); dev->SetPixelShaderConstantF(2, li.sun, 1); dev->SetPixelShaderConstantF(3, toSun, 1); dev->SetPixelShaderConstantF(4, mist4, 1);
         float ownLight[16]{};   // as backdrop.cpp's OwnLight
-        for (int k = 0; k < 3; ++k) { ownLight[k] = 1.67f * li.up[k]; ownLight[12 + k] = 1.67f * li.down[k]; ownLight[4 + k] = 1.67f * li.sun[k]; ownLight[8 + k] = toSun[k]; }
+        for (int k = 0; k < 3; ++k) { ownLight[k] = 2.f * li.up[k]; ownLight[12 + k] = 2.f * li.down[k]; ownLight[4 + k] = 2.f * li.sun[k]; ownLight[8 + k] = toSun[k]; }
         { float snow[3]; bp::HillSnow(day ? bp::Colours(false, true) : bp::NightColours(f.colour), ownLight, snow); ownLight[3] = snow[0]; ownLight[15] = snow[1]; ownLight[7] = snow[2]; }
         for (auto& [k, g] : groups) {
             const auto [t, o, pg] = k;

@@ -45,6 +45,9 @@ struct WriteOptions {
     bool hero = false;                                              // its box also covers where he stands once his bones move him (see WriteCrf)
 };
 std::string WriteCrf(const Model& m, const WriteOptions& o);
+constexpr size_t kTreeNode = 72;                     // a node of a .crf's search tree: turn and size (9 floats), middle (3), six numbers
+void Lift(std::string& crf, float dy);               // a static model up or down, in all its parts (looks.cpp)
+bool TreeOk(const std::string& crf);                 // the game follows a wrong number in the tree out of its memory while it starts
 
 // One clip per block of the .ani. The scales some old bones carry move into the model's bind matrices (call it before WriteCrf).
 bool BuildClips(const XNode& x, const std::vector<AniClip>& ani, float scale, Model& m, std::vector<santa_anim::Clip>& out, std::string& err);

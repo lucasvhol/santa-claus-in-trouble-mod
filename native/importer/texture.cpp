@@ -1,4 +1,10 @@
 #include "importer/texture.hpp"
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#include <wincodec.h>
+#include <wrl/client.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -67,6 +73,31 @@ bool DecodeTga(const std::string& f, Picture& o) {
         }
     }
     return true;
+}
+
+// The second Santa game has photographs' format for its pictures: Windows reads it.
+bool DecodeJpeg(const std::string& f, Picture& o) {
+    using Microsoft::WRL::ComPtr;
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    bool ok = false;
+    {
+        ComPtr<IWICImagingFactory> make;
+        ComPtr<IWICStream> in;
+        ComPtr<IWICBitmapDecoder> d;
+        ComPtr<IWICBitmapFrameDecode> frame;
+        ComPtr<IWICBitmapSource> px;
+        UINT w = 0, h = 0;
+        if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&make))) && SUCCEEDED(make->CreateStream(&in)) &&
+            SUCCEEDED(in->InitializeFromMemory(reinterpret_cast<BYTE*>(const_cast<char*>(f.data())), DWORD(f.size()))) &&
+            SUCCEEDED(make->CreateDecoderFromStream(in.Get(), nullptr, WICDecodeMetadataCacheOnLoad, &d)) && SUCCEEDED(d->GetFrame(0, &frame)) &&
+            SUCCEEDED(WICConvertBitmapSource(GUID_WICPixelFormat32bppRGBA, frame.Get(), &px)) && SUCCEEDED(px->GetSize(&w, &h)) && w && h && w <= 4096 && h <= 4096) {
+            o.w = int(w); o.h = int(h);
+            o.px.resize(size_t(w) * h * 4);
+            ok = SUCCEEDED(px->CopyPixels(nullptr, w * 4, UINT(o.px.size()), o.px.data()));
+        }
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return ok;
 }
 
 uint16_t To565(const float c[3]) {
@@ -208,6 +239,8 @@ bool DecodePicture(const std::string& f, Picture& o, std::string& err) {
             memcpy(&v, f.data() + 128 + i * b, b);
             for (int k = 0; k < 4; ++k) o.px[i * 4 + k] = Channel(v, m[k]);
         }
+    } else if (f.size() > 3 && uint8_t(f[0]) == 0xFF && uint8_t(f[1]) == 0xD8) {
+        if (!DecodeJpeg(f, o)) { err = "unreadable JPEG"; return false; }
     } else if (!DecodeTga(f, o)) { err = "unknown picture format"; return false; }
     Finish(o);
     return true;

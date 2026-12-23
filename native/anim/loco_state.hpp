@@ -7,7 +7,10 @@
 
 namespace scit::anim::loco {
 
-enum class Pose { Stock, Idle, Ahead, Back, Jump, Flip, Land, LandHard, Settle, Turn };
+enum class Pose { Stock, Idle, Ahead, Back, Jump, Flip, Land, LandHard, Settle, Turn, Soar, Fall, Wobble, Cheer, Shiver, Stamp };   // Soar, Fall: Deluxe, faster than a jump goes (a jump pad, a long fall)
+constexpr float kWaitFirst = 9.f, kWaitNext = 13.f;   // s he stands before he shivers or stamps, and again
+constexpr float kExtraLength[4] = { 0.95f, 1.5f, 2.6f, 1.7f };   // Wobble .. Stamp (santa_anim::kExtraTime)
+constexpr float kSoarFrom = 1.12f, kSoarUntil = 0.80f, kFallFrom = 1.3f, kFallUntil = 1.0f;   // of the speed at a take-off
 // The gaits: ahead 0 walk, 1 jog, 2 run, 3 sprint; back 0 walk, 1 run. Speeds in m/s.
 constexpr float kAheadEdges[3] = { 2.6f, 4.7f, 8.1f }, kBackEdge = 2.8f, kEdgeHold = 0.3f;
 constexpr float kGaitHold = 0.13f;       // s a gait plays before the next may take over (the player blends two clips)
@@ -25,6 +28,9 @@ struct Input {
     bool sprint = false;                 // the Adventure sprint: its own gait, however fast he runs
     float dt = 1.f / 60.f;
     bool plus = false;
+    bool riding = false;                 // what he stands on moves
+    bool cheer = false;                  // the last present here was found a moment ago
+    bool cold = true, rests = true;      // rests: the game plays none of its own idle moves now
 };
 struct Output {
     Pose pose = Pose::Stock;
@@ -46,11 +52,12 @@ class Chooser {
 public:
     void Reset() { *this = Chooser{}; }
     Output Step(const Input& in) {
+        if (!in.grounded || in.state != 0) { still_ = 0.f; waits_ = 0; }
         const float up = in.vy - vy_;
         if (in.grounded) {
             if (!ground_) Landed(in);
             air_ = 0.f;
-            jumped_ = false;
+            jumped_ = soar_ = drop_ = false;
         } else {
             air_ += in.dt;
             if (in.pressed && in.vy > 0.5f * in.jump && (ground_ || up > 0.4f * in.jump)) {
@@ -63,6 +70,9 @@ public:
         ground_ = in.grounded;
         vy_ = in.vy;
         time_ += in.dt;
+        // (what he landed on is only known a step later: the wobble begins as the landing does, so it takes over in the middle of it)
+        if (in.plus && in.grounded && in.riding && (one_ == Pose::Land || one_ == Pose::LandHard) && time_ < 0.10f) { one_ = Pose::Wobble; length_ = kExtraLength[0]; ++serial_; }
+        if (!in.cheer) cheered_ = false;
         if (one_ != Pose::Stock && time_ >= length_) one_ = Pose::Stock;
 
         Output out;
@@ -72,7 +82,11 @@ public:
             ran_ = went_ = 0.f;
             if (one_ == Pose::Flip) return Timed(out);
             one_ = Pose::Stock;
-            const float k = std::clamp(in.vy / std::max(1.f, in.jump), -1.f, 1.f);
+            const float fast = in.vy / std::max(1.f, in.jump);
+            soar_ = in.plus && fast > (soar_ ? kSoarUntil : kSoarFrom);
+            drop_ = in.plus && -fast > (drop_ ? kFallUntil : kFallFrom);
+            if (soar_ || drop_) { out.pose = soar_ ? Pose::Soar : Pose::Fall; return out; }
+            const float k = std::clamp(fast, -1.f, 1.f);
             out.pose = Pose::Jump;
             out.phase = std::min(0.5f - 0.5f * k, 0.999f);
             return out;
@@ -80,7 +94,7 @@ public:
         // Show only the compression while carrying momentum into the next stride.
         // A fresh jump always wins above. This never locks input or changes physics.
         if(in.plus && in.grounded && (in.state==1 || in.state==2) &&
-           ((one_==Pose::Land && time_<.073f) || (one_==Pose::LandHard && time_<.116f)))
+           (((one_==Pose::Land || one_==Pose::Wobble) && time_<.073f) || (one_==Pose::LandHard && time_<.116f)))
             return Timed(out);
         held_ += in.dt;
         if (in.state == 1 || (in.state >= 4 && gait_ >= 0)) {
@@ -114,16 +128,27 @@ public:
         if (gait_ >= 0 && (ran_ > 0.4f || (in.steps && went_ > 0.25f)) && one_ == Pose::Stock) Start(Pose::Settle, in.steps && ran_ <= 0.4f ? 0.4f : 0.5f);
         gait_ = back_ = -1;
         ran_ = went_ = 0.f;
+        if (in.plus && in.cheer && !cheered_ && one_ != Pose::Wobble) { cheered_ = true; still_ = 0.f; Start(Pose::Cheer, kExtraLength[1]); }
         const float turn = std::fabs(in.turn);
-        turning_ = in.steps && turn > (turning_ ? kTurnUntil : kTurnFrom) && (one_ == Pose::Stock || one_ == Pose::Flip || one_ == Pose::Settle);
+        turning_ = in.steps && turn > (turning_ ? kTurnUntil : kTurnFrom) && (one_ == Pose::Stock || one_ == Pose::Flip || one_ == Pose::Settle || one_ == Pose::Shiver || one_ == Pose::Stamp);
         if (turning_) {
             one_ = Pose::Stock;
+            still_ = 0.f;
             out.pose = Pose::Turn;
             out.gait = in.turn > 0.f ? 1 : 0;
             return out;
         }
         out.serial = serial_;
         if (one_ != Pose::Stock && one_ != Pose::Flip) return Timed(out);
+        still_ += in.dt;
+        if (in.plus && in.rests && still_ > (waits_ ? kWaitNext : kWaitFirst)) {
+            still_ = 0.f;
+            const bool shiver = in.cold && waits_++ % 2 == 0;
+            if (!in.cold) waits_ = std::max(waits_, 1);
+            Start(shiver ? Pose::Shiver : Pose::Stamp, kExtraLength[shiver ? 2 : 3]);
+            out.serial = serial_;
+            return Timed(out);
+        }
         out.pose = Pose::Idle;
         return out;
     }
@@ -131,7 +156,9 @@ public:
 private:
     Pose one_ = Pose::Stock;             // the one-shot playing
     float time_ = 0.f, length_ = 1.f, air_ = 0.f, vy_ = 0.f, fall_ = 0.f, ran_ = 0.f, held_ = 0.f, went_ = 0.f;
-    bool turning_ = false, ground_ = true, jumped_ = false;
+    bool turning_ = false, ground_ = true, jumped_ = false, soar_ = false, drop_ = false, cheered_ = false;
+    float still_ = 0.f;                  // s he has stood there
+    int waits_ = 0;
     int gait_ = -1, back_ = -1;
     uint32_t serial_ = 1;
 

@@ -75,6 +75,7 @@ inline bool Parries(double now, double press, double before, float window = kPar
 // Rosso's creatures (elements 501-516 and 762-766, native/importer/rosso.cpp) fight as the game's creature they are most like:
 // every table here and in shooter/enemy_brain.hpp goes by the game's numbers, so an element's number passes through this first.
 constexpr uint32_t KindOf(uint32_t id) {
+    if (id < 8192) id &= 2047;   // the other looks of a level have the same creatures under higher numbers (importer/looks.cpp)
     switch (id) {
     case 501: case 502: case 503: return 3;      // chicks: stand and shoot (the standing snowman)
     case 506: case 507: return 2;                // eggs on foot: trolls

@@ -69,7 +69,7 @@ float2 Across(float3 at) {
     float2 side = normalize(float2(-n.z, n.x) + 1e-5);
     return float2(dot(at.xz, side), at.y);
 }
-float4 solid(V v) : COLOR0 {
+float4 solid(V v, float facing : VFACE) : COLOR0 {
     float2 face = Across(v.world);
     float2 u = float2((v.world.x + v.world.z) / 5.5, v.world.y / 6.5);
     float n = tex2D(cloud, u).r * 0.6 + tex2D(cloud, float2(u.x * 2.7, u.y * 1.4)).r * 0.4;
@@ -90,6 +90,8 @@ float4 solid(V v) : COLOR0 {
         float2 at = float2((face.x + 1.5) / 3.0, v.colour.g - v.world.y / (make == 1 ? 2.0 : 3.0));
         if (abs(n.y) > 0.7) at = v.world.xz / 3.0;   // a ledge
         float2 dx = ddx(at), dy = ddy(at);
+        // A wall seen from behind is lit from its real side, as the game lights its own (WallDown: the outside is the back of a triangle).
+        if (make < 3 && abs(n.y) < 0.5 && facing > 0) n = -n;
         if (make == 7) n = normalize(n + float3(0, 0.8, 0));   // soft snow, no cut faces
         float3 stone;
         if (make == 3) {   // red and white, winding round
@@ -102,6 +104,7 @@ float4 solid(V v) : COLOR0 {
         else if (drift.w == 0) stone = make == 6 ? float3(0.60, 0.76, 0.80) : Stones(float3(0.4, 0.4, 0.44), v.world, 0.5);
         else if (make == 6) stone = tex2Dgrad(cover, at * 0.6, dx * 0.6, dy * 0.6).rgb;
         else stone = make == 0 ? tex2Dgrad(squared, at, dx, dy).rgb : make == 1 ? tex2Dgrad(rocks, at, dx, dy).rgb : tex2Dgrad(bricks, at, dx, dy).rgb;
+        if (drift.w < 0 && make == 1) stone *= float3(0.66, 0.88, 0.45);   // Rosso's own rock is greener than the HD game's
         c = stone * (lerp(below.rgb, around.rgb, 0.5 * n.y + 0.5) + sunlight.rgb * saturate(dot(n, toSun.xyz))) * v.colour.r * 1.275;
     } else if (v.colour.a < 0.6) {
         float2 at = face / 4.0;

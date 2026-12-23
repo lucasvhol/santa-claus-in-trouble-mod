@@ -1,6 +1,6 @@
 # Santa Claus in Trouble: Rewrapped
 
-An unofficial, open-source mod for **Santa Claus in Trouble (HD)** on Steam. Not affiliated with Joymania Development.
+*The Santa Claus and Rosso Rabbit Collection* (before 0.2: Santa & Rosso Definitive)
 
 - **The original game stays the original game.** Pick *Classic* and it plays exactly as it did.
 - **New animations and moves** for Santa: 3D movement, dash, ledge grabs, a sack swing. Each one can be switched on its own.
@@ -18,39 +18,39 @@ An unofficial, open-source mod for **Santa Claus in Trouble (HD)** on Steam. Not
 
 ## Install
 
-You need the game on Steam, in its version of July 2023 (the current one).
+You need **Santa Claus in Trouble (HD)** from Steam (version of July 2023). For Rosso's levels, the old heroes and the old music you also
+need your own copies of *Rosso Rabbit in Trouble* and *Santa Claus in Trouble* (2002), installed in any folder.
 
-1. Download `SCIT-HD-Enhanced-Setup.exe` from the [releases page](https://github.com/lucasvhol/santa-claus-in-trouble-mod/releases).
-2. Close the game and run it. It finds the game by itself.
-3. Choose how the game should play at first, then **Install**.
+1. Get `Santa-Rosso-Definitive-Setup.exe` from [Releases](https://github.com/lucasvhol/santa-claus-and-rosso-in-trouble/releases) and run it.
+2. Choose where it goes: **a separate copy of the game** (about 700 MB; the Steam game stays as it is, also with another mod in it), or the
+   game's own folder.
+3. Choose the folder with the old games. Setup looks through the folders inside it, and converts what it finds. This takes about a minute
+   and 175 MB. Without the old games you have the HD game's levels and the ten of 2002.
+4. A copy starts from its shortcut on the desktop, with Steam running.
 
 The extra chapters take about 900 MB. They are made on your PC from the game's own files: during the installation
 (a few minutes) or in the background while you play. Start the game from Steam as usual; the title screen shows the
 mod's version in the bottom right corner.
 
-**Windows may warn you.** The installer isn't signed, so Windows doesn't know its publisher. Only run it if you downloaded
-it from the page above; `SHA256SUMS.txt` there lets you check the file. On a PC with *Smart App Control* switched on,
-Windows blocks the mod and it can't be used.
+Windows may warn about an unknown publisher, because the installer isn't signed. With Smart App Control on, Windows blocks the mod.
 
-**To update**, run the new installer: your settings, records and ghosts stay. **To uninstall**, run it again and choose
-*Uninstall*. The game's own files and your saved game are never changed.
+## Co-op (beta)
+
+Two Steam friends play any level of the three games together, each as the hero they like: **Co-op** in the main menu, then
+*Invite a friend*. Your friend accepts in Steam, both of you see the lobby, and *Choose a level* takes both games there.
+Presents, vegetables, checkpoints, defeated creatures and lives are shared. *Co-op style* has a Team variant with a bubble in place of a
+lost life, a bounce off your partner's head and presents for two. Both players need this mod in the same version, and Rosso's levels
+imported to play those. It doesn't connect to SCIT HD Enhanced. Best times and leaderboard scores aren't kept while you play together.
 
 ## Good to know
 
-- **Play style**, on the first page of *Mod Options*: *Original* is the original game, *Original + new look* adds only the new animations,
-  *Original + 3D* adds 3D movement, *Recommended* adds new moves and helpers. *Adventure*, *Time Attack* and *Nightmare* bring their own goal.
-  Your own mix is kept as *My settings*. (The installer calls the first two *Classic* and *Classic + looks*.)
-- **Mouse and keyboard**: *Mod Options > All settings > Santa > Moves > Movement > A/D sidestep* lets A and D step sideways; the mouse or the left
-  and right arrow keys turn Santa.
-- **Co-op is a beta.** It is well tested on one PC and in simulations, but hardly between two. Both players need the mod in
-  the same version. Invite a friend under *Mod Options > Co-op*, or let them pick *Join Game* on you in Steam.
+- The game opens borderless. Windowed and Fullscreen are in Settings, Display.
+- Scores are kept off the leaderboards at any running speed but Classic, and with any of the Moves on.
+- Rosso's chapters follow one another like in his own game, with your lives and points.
+- The saved game and the settings are the mod's own (`savegame0000.bin.rosso`, `santa-rosso.toml`).
 
-  | Together | Paused while you play together |
-  |---|---|
-  | Presents, checkpoints, defeated creatures and lives are shared | Every other game mode: you play the Original Game |
-  | Each player's own moves, animations, camera, suit and music | Creatures that chase, rush or throw, and their extra speed and toughness |
-  | The original levels, and the extra chapters ready on both PCs | Ranks, bests and ghosts (the Team style has a rank of its own) |
-  | Team style: bubbles, twin presents, a shared exit | Levels of the Random chapter |
+Built on [SCIT HD Enhanced](https://github.com/lucasvhol/santa-claus-in-trouble-mod); its engine notes are in `docs/`.
+Developers: `tools/gamerun.ps1` runs checks in the game (their format is in `native/menu/definitive_check.inc`).
 
 - **Leaderboards**: *Original* and *Original + new look* send scores as the game does. Once you play with anything that changes
   the gameplay, or in the mod's own chapters, no scores are sent until you start the game again.
@@ -62,11 +62,11 @@ Windows blocks the mod and it can't be used.
   music* brings it in as *Classic*: *Main* first, then the others, and a file with "menu" in its name in the menus.
 - **Other mods that use `d3d9.dll`** (ReShade, DXVK) can't be active at the same time. The installer offers to set them aside.
 
-## Something doesn't work?
+Visual Studio 2022 Build Tools (x86), CMake, Ninja and Rust (target `i686-pc-windows-msvc`), in an x86 developer prompt:
 
-[Open an issue](https://github.com/lucasvhol/santa-claus-in-trouble-mod/issues) and say what you did and what happened. Please add
-`scit-enhanced.log` from the game's folder. It contains folder names, which may include your Windows user name, and Steam
-IDs of co-op partners: look through it first.
+    cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -S . -B build/win32-relwithdebinfo
+    cmake --build build/win32-relwithdebinfo
+    ctest --test-dir build/win32-relwithdebinfo -j 6
 
 ## Building from Source (Windows x86)
 

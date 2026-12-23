@@ -140,6 +140,13 @@ int Feet(const Assets& a, const Shot& s) {
                        double(std::sqrt((H[0] - A[0]) * (H[0] - A[0]) + (H[1] - A[1]) * (H[1] - A[1]) + (H[2] - A[2]) * (H[2] - A[2]))));
             }
         }
+        if (getenv("SOLE")) {   // how far the sole goes, along -Z, from the ankle
+            float back = -1e9f, front = 1e9f, wide = 0.f;
+            const auto q = JointPositions(s.clip, a.bones, 0.f);
+            const Vec4 A = q[size_t(side ? 44 : 39)];
+            for (const auto& o : p[0]) if (o[1] < 0.03f) { back = std::max(back, o[2] - A[2]); front = std::min(front, o[2] - A[2]); wide = std::max(wide, std::fabs(o[0] - A[0])); }
+            printf("    sole: %+.3f behind the ankle to %+.3f ahead, %.3f aside\n", double(back), double(-front), double(wide));
+        }
         // Planted = a vertex within 6 mm of the floor in two neighbouring frames; it should move with the floor.
         const float dt = s.clip.duration / n;
         float slideSum = 0, low = 1e9f;
@@ -300,7 +307,8 @@ int main(int argc, char** argv) {
     auto blank = [](int w, int h) { Image im; im.w = w; im.h = h; im.rgb.assign(size_t(w) * h * 3, 0); im.z.assign(size_t(w) * h, 1e9f); return im; };
     if (cmd == "sheet") {
         const int cols = argc > 5 ? atoi(argv[5]) : 8;
-        static const View views[] = { { 0, 18 }, { 180, 8 }, { 90, 8 } };   // the game's camera, from the front, from a side
+        static const float tilt = getenv("PITCH") ? float(atof(getenv("PITCH"))) : 8.f;
+        static const View views[] = { { 0, 18 }, { 180, tilt }, { 90, 8 } };   // the game's camera, from the front, from a side
         const int rows = getenv("LEGS") ? 1 : 3;
         const View side[] = { { getenv("YAW") ? float(atof(getenv("YAW"))) : 90.f, getenv("YAW") ? 18.f : 5.f } };
         Image im = blank(cw * cols, ch * rows * int(shots.size()));
@@ -319,7 +327,7 @@ int main(int argc, char** argv) {
             const float t = float(f) * 0.03f;
             for (size_t k = 0; k < shots.size(); ++k) {
                 const float ph = t * shots[k].rate / shots[k].clip.duration;
-                Draw(a, shots[k], std::min(ph - std::floor(ph), 0.9999f), t * shots[k].mps / kScale, { yaw, yaw == 0.f ? 18.f : 8.f }, im, int(k) * cw, 0, cw, ch);
+                Draw(a, shots[k], std::min(ph - std::floor(ph), 0.9999f), t * shots[k].mps / kScale, { yaw, yaw == 0.f ? 18.f : 8.f }, im, int(k) * cw, 0, cw, ch, f ? 0.03f : 0.f);
             }
             g.Frame(im, 3);
         }

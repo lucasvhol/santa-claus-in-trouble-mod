@@ -302,7 +302,8 @@ JumpGroundContactReleaseTime +0x58, JumpMoveForce +0x80, AirMovementForce +0x94,
 part 1 (the body) = 8426 / 14796. Per part: the 32-byte vertices as in static meshes, the lightmap UV stream
 (`00 00 08 00 08 00 00 00` + 8 bytes per vertex, zeros here), then the skin stream `0c 00 00 00 08 00 00 00`
 + 8 bytes per vertex: u8 weight[4] (sum 255) and u8 bone[4], then bounds and material. Chunks: 1b4f7cc7
-(meshes), bd9d53a3 (bone palette per part: identity, 48 and 47 entries), b8fa7643 (skeleton: version 1,
+(meshes), bd9d53a3 (bone palette per part: identity, 47 entries each; 322 vertices of the left toe use index 47, one
+past it, which the game never uploads: c152), b8fa7643 (skeleton: version 1,
 48 records of 64 bytes = a row-major 4x4 matrix with the parent index in [0][3], then the bone names).
 Textures: `textures/santa_claus_01_c.dds` (colour, 2048 x 2048), `textures/santa_claus_01_x.dds`,
 `textures/santa_claus_02_c.dds` (not used by the levels).
@@ -727,3 +728,91 @@ name and a rectangle, cut from the player's own files by `original_art.cpp` when
   `settings/environment_01.txt`, times 1.8 (measured on snow and walls in pictures of the game).
 - In a pixel program, never multiply a direction taken from `ddx` / `ddy` with a world position: at 150 m from the middle of a level its small
   error moves a picture by half a metre and the stones turn to dots. Snap it (`scenery.hlsl`, `solid`).
+## The Definitive edition's screens round a level (2026-12-23)
+
+- `menu/definitive_flow.hpp`: places, pointer and key steps (TestFlow checks that nothing overlaps and that keys and pointer reach the same items);
+  `definitive_flow.inc`: what they show and do; `overlay/overlay_flow_definitive.inc`: the drawing. `g_book.screen` 0 is Settings.
+- A game command given from the mod's own frame is undone by the desktop's next update: `Later()` keeps it for BookAfterDesk; inside the game's own command
+  (`game::CommandsCount()`) it goes at once.
+- The pause menu: the game's own window stays open with its elements hidden, so everything that hangs on it goes on. Leave Level is command (8, 1).
+- The ten levels of 2002 are episode 0, levels 1-10 of the session (`game::CountClassicLevels`).
+- An old game was added when its title is in `bin_win32/textures/ui` (rr, ct, ag `_title.dds`): the importer writes those last. `definitive-import.exe --add
+  <0 Rosso, 1 2002, 2 Again> [folder]` remembers the paths in `santa-rosso-old-games.txt`, because the piece lists are written whole and need every game again.
+- The old windowed New Game screens (definitive_play.inc, overlay_play.inc) are not reachable any more; the co-op lobby still uses that window.
+- Developer check: `SCIT_CHECK="menu; mouse; settings; 71 1 2 1 b"`. Pictures: `SCIT_UI_PREVIEW=flow<1-5>-<focus>` with SCIT_UI_SET, _CH, _PAD, _ADD.
+
+### The guides in a level (overlay_guides.inc, Definitive only)
+- `DrawCompass` (the finder), `DrawCheckpoints` (the tag at a checkpoint, the list, the black in between). The other editions keep `DrawGiftFinder` / `DrawTravel`.
+- The list is `DrawBook` with `menu::book::kTravel`; its keys stay in gameplay/travel.cpp. `menu::UsingPad()` goes by what moved since it was asked last, so ask it
+  every frame. `SmoothTri` is a triangle with smooth edges (the device draws without multisampling).
+- Pictures over a real screenshot: `SCIT_UI_BACK=<1920x1080 .bmp>` with `d3d9_harness --ui-shot`; `SCIT_UI_PREVIEW=finder`, `prompt`, `travel`, `travel9`.
+
+### The Deluxe heroes (anim/life.hpp, rendering/foot_fit.cpp, importer/fur.cpp)
+- `life::Step` moves what hangs on a hero once a picture (ears, tail, bow, basket; hat, sack, beard), his eyes and his weight; `life::Apply` puts it on the bones in
+  every pass, between `footfit::Fit` and `Tailor`. Definitive only. Swaying goes with `santa_anims = 3`, the eyes with the Deluxe look. No clip or speed changes.
+- Santa's beard has no bone: his weights (stream 2) are lent a copy where the beard uses the free bone 36 (`BeardShare`). His eyes are the 202-vertex part with a
+  128 x 128 picture. The game blinks and looks about for him (`CEyeDynamics`, made at 0x25780, player + 0x15E8) and its shader lays `eyes_lid_01` over
+  them, half shut at rest: leave the lids alone. `EyePicture` only moves the iris towards what is near, in a copy. Both are put back in `AfterDraw`.
+  `scit_anim_view` does not draw those lids.
+- Rosso's "Toe0" is his heel, right under the ankle; the ball of his paw is the bone after it (Toe01). Gaits with `hop > 0` and `kRabbitBones` count on that.
+- His Deluxe model and picture are made by the importer (`SoftenJoints`, `PaintCoat`, `AddLids`), so a change there needs the old games added again.
+- Previews: `scit_anim_view <game> sheet|gif|feet`, with HERO="<folder>;rossoplus_01.crf;rossoplus_;rossoplus_c" or SCIT_PLUS_VIEW=1; LOOK, BLINK, EDGE, NOLIFE.
+
+**Wobble, cheer, waiting** (`MakeExtra`, poses Wobble / Cheer / Shiver / Stamp of `loco::Chooser`, only with `in.plus`). *Wobble*: `Motion::riding`
+(moves.cpp, `g_board.actor`) is known one step after the landing, so it takes over from Land in its first 0.1 s. *Cheer*: `LastFound` counts the presents five
+times a second while Deluxe plays; one step from "some left" to "none left" counts, a level that begins complete does not. Standing it is a clip; running
+or in the air `anim::Cheering()` raises the free arm in life.hpp, on top of whatever plays. *Waiting*: after 9 s, then every 13 s, only while the breathing
+clip plays (`in.rests`: the game's own idle moves go first), shiver and stamp in turn; in Rosso's levels (`cold` false) only the stamp. Rosso stamps with
+one paw. Viewer: `extra:0..3`, `CHEER=1`.
+
+**Drawn from the front.** Santa's vertex program (21) is also that of many houses, so "solid undersides" (backdrop.cpp, BeforeDraw) switched culling off for
+him too. `IsHero` leaves the heroes out. (This was not the grey patch on his leg, see next.)
+
+**The tip of his right boot** (`ff::ToeTip`). The HD Santa has 48 bones and 322 points of his right boot hang partly on the last (47, `Bip01RToe01`), but the
+game uploads 47 (c11 to c151). Those points followed whatever c152 to c154 last held: the front of the boot was pulled up into a sheet with only rim light on
+it (flat grey-violet, 56 62 93), seen from the front. foot_fit.cpp gives the tip the toe's own matrix in every draw of him, in and outside levels, whatever
+the settings; partner_santa.cpp does it for a partner. Rosso's 49 bones are all uploaded.
+
+**In the menus** (rendering/portraits.cpp): one round of the run is made ahead (30 pictures for 0.42 s, about 0.4 s of work a hero on the low-priority
+thread, 5-6 MB) and then only shown by the clock; he stands until it is ready. `life::State` is gone through first, some rounds, so the loop has no seam.
+The suit's colour is put on as the picture is shown (`Frame::suit`), so a new colour makes nothing again.
+
+**The suit's mask**: in his picture the nose touches the hat, so the nose is cut out by its place; for the finished picture `FinishedSuitMask` keeps only
+what is suit in the plain one (the finish makes the cheeks as red).
+
+**In the air** (loco_state.hpp): the jump's pose goes by the vertical speed and ends at the take-off's, so a jump pad (or a long fall) held one pose. Faster
+than 1.12 x the take-off it is `Soar`, falling faster than 1.3 x `Fall` (MakeAir, loops). The dash on the ground is MakeDive over his boots (`plus`).
+
+## What the game leaves out (draw_reach, 2026-12-23)
+- Fixed pieces stand in columns of 6 x 6 m (`[level+0x1CC3C0..C4]`: pointers; column +0x04 first piece, +0x08 / +0x0C x and z as ints cut
+  towards 0, +0x10 box min, +0x1C box max). `0x4330D0` makes the list again whenever a piece is added; its box is 12 m round the column's
+  corner and round each piece's height. Creatures are in the list `+0x1CC3B8`, movers in `+0x1CC3BC`: both are always drawn.
+- `0x4333C0` (called at 0x423050, after SetCamera) takes the columns whose box is in the view, then each piece whose middle is nearer than
+  1.02 x the far plane (`DepthRanges 0.05 120`: 122 m). The fog is closed at 119 m. `Hill_01_Large` sticks out of its box by 8 m,
+  `Hill_Vulcan_01_Large` by 17 m: 1482 of 32144 placed pieces do. They went while in view.
+- The renderer then tests each mesh by its own box (0x494390) and by the far plane + 20 m.
+- `0x436A20` draws the second model (`Resource ... 1`) beyond `DetailRange` (object +0x6C, distance +0xBC): creatures, 20 to 60 m.
+- `rendering/draw_reach` widens the columns' boxes from the level's plan (`plan::Columns`), puts 1.5 for 1.02 and 60 m for 20 m (the operands
+  at 0x42301D and 0x455DF8) and always takes the fine model (0x436A4E `jbe` -> `jmp`). In 12 levels, 36 views from each of about 12 places:
+  931 pieces in view and left out before, none now.
+- Bases and trunk copies no longer go with their prop's draw: the prop's box could be out of the view with its pillar still in it.
+- `Smoke` (and Rosso's `*_dummy`, `wall_blockade`) are markers: a model of one or two faces that look down, never seen from above. Drawn from
+  both sides they lay in the grass as a blue triangle beside every campfire. `IsMarker()` leaves them as the game draws them.
+
+### Walls and hills down to the ground (`world_feet`, Grounded Scenery: Full)
+
+- The game fades the feet of houses and walls (`overlays_01_c`, `overlays_03_c`) and of hills (`hills_01_c`) to black, for its black abyss. In front
+  of a snowy valley that is a black box. For those draws only, `PutSoft` puts in copies without the black.
+- `MeshFoot` (levelwalk) finds the lowest edges of each wall's mesh; `WallDown` goes on from them in the wall's own picture. The outside of an edge is
+  known, so a wall seen from behind is lit from its real side, as the game does (`VFACE` in scenery.hlsl).
+- `Ways` draws lines over every floor and across each jump. A wall that would cut one stays as it is, with its straight row (`OpenRuns`): without
+  this the pillared hall of 5-1 was walled up. 26 of about 2,700 walls did; none now. A wall with a floor on both sides stands in it and stays too.
+- The houses keep most of that dark (`HouseFade`: 85 % at night, 70 % by day), and the stone under them is as dark (`HouseFoot`). Walls get darker the
+  deeper they go (`Darker`, `WallDeep`). The dark is the game's own look; only pure black with an edge looked like a box on the snow.
+- `OpenArches`: a straight row of walls between two that go 3 m deeper is a gateway or a bridge and stays open (4-4, 1-3).
+- `DirectionalLightAngles` (yaw, pitch): the light goes along (cos yaw cos pitch, sin pitch, sin yaw cos pitch) (0x489070, called from
+  `Environment::Apply`), NOT with the camera's sine and cosine. With them swapped the added walls were lit a quarter turn off: grey under blue (`ToSun`).
+- Light on a piece = picture x (ambient by normal.y x lightmap + sun x N.L x min(lightmap, shadow)), every light being TWICE its setting (0x4BA330, 0x4BA570).
+  The lightmap where walls end runs from 0.2 to 1 (median 0.78): `MeshFoot` keeps where each foot edge lies in it, `LightFeet` reads it, and the wall
+  goes on as light as it ended. With one fixed value there was a step under most walls.
+- `world_feet = false` (Partial) gives the same plan and bases as before, corner for corner, in all 41 levels.

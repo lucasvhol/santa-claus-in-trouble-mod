@@ -5,6 +5,7 @@
 #include "diagnostics/logger.hpp"
 #include "game/game_api.hpp"
 #include "gameplay/heroes.hpp"
+#include "gameplay/looks.hpp"
 #include "gameplay/random_chapter.hpp"
 #include <windows.h>
 #include <algorithm>
@@ -28,13 +29,17 @@ bool Types(int family, uint8_t* out[3]) {
     void *first = nullptr, *last = nullptr;
     out[0] = out[1] = out[2] = nullptr;
     if (!lvl || !game::ReadPtr(lvl + kLevelTypes, first) || !game::ReadPtr(lvl + kLevelTypes + 4, last) || !first || last <= first) return false;
-    const size_t n = std::min<size_t>(size_t(static_cast<uint8_t**>(last) - static_cast<uint8_t**>(first)), 4000);
+    const size_t n = std::min<size_t>(size_t(static_cast<uint8_t**>(last) - static_cast<uint8_t**>(first)), 9000);
+    int best[3]{};
+    const uint32_t step = uint32_t(looks::TypeStep());
     for (size_t i = 0; i < n; ++i) {
         void* t = nullptr;
         uint32_t id = 0, beh = 0;
         if (!game::ReadPtr(static_cast<uint8_t**>(first) + i, t) || !t || !game::ReadU32(static_cast<uint8_t*>(t) + game::kTypeId, id) || FamilyOf(id) != family ||
             !game::ReadU32(static_cast<uint8_t*>(t) + game::kTypeBehaviour, beh) || beh != game::kBehaviourPresent) continue;
-        if (const int v = Variant(static_cast<uint8_t*>(t)); v >= 0) out[v] = static_cast<uint8_t*>(t);
+        // Each kind may be there in several looks: the level's own first, then the usual one.
+        const int fits = id - (id & 2047) == step ? 3 : id < 2048 ? 2 : 1;
+        if (const int v = Variant(static_cast<uint8_t*>(t)); v >= 0 && fits > best[v]) { out[v] = static_cast<uint8_t*>(t); best[v] = fits; }
     }
     return out[0] && out[1] && out[2];
 }
@@ -46,6 +51,7 @@ uint32_t IdOf(int family, int variant) {
     return k[std::clamp(family, 0, 2)][std::clamp(variant, 0, 2)];
 }
 int FamilyOf(uint32_t id) {
+    if (id < 8192) id &= 2047;   // in another look (importer/looks.cpp)
     for (int f = 0; f < kFamilies; ++f) for (int v = 0; v < 3; ++v) if (IdOf(f, v) == id) return f;
     return -1;
 }

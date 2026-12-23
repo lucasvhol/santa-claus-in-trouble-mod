@@ -2265,7 +2265,7 @@ int Noise() {
 }
 Motion GetMotion() {
     if (night::Active()) return night::Motion();   // v60
-    return { g_groundSpeed, GetVy(), g_prevGround, g_jumpPressAt >= 0.0 && Now() - g_jumpPressAt < 0.25, g_steps.load() > 0, g_sprint.k };
+    return { g_groundSpeed, GetVy(), g_prevGround, g_jumpPressAt >= 0.0 && Now() - g_jumpPressAt < 0.25, g_steps.load() > 0, g_sprint.k, g_board.actor != nullptr };
 }
 bool LedgeWall(float& x, float& z) {
     if (!OnLedge() || !AdvLedge()) return false;
@@ -2280,6 +2280,17 @@ void FinderAsk(bool hiddenFirst) {
     g_finderForShooter = true;
     g_finderHiddenFirst = hiddenFirst;
     FinderPress();
+}
+bool NearThing(const float from[3], float reach, float at[3]) {
+    float best = reach;
+    game::ForEachElement([&](const game::Element& e) {
+        const bool creature = game::IsCreatureBehaviour(e.behaviour);
+        if (!creature && !PresentLive(e)) return true;
+        const float dx = e.pos.x - from[0], dy = e.pos.y - from[1], dz = e.pos.z - from[2], d = std::sqrt(dx * dx + dy * dy + dz * dz) * (creature ? 0.7f : 1.f);
+        if (std::fabs(dy) < 2.6f && d < best) { best = d; at[0] = e.pos.x; at[1] = e.pos.y; at[2] = e.pos.z; }
+        return true;
+    });
+    return best < reach;
 }
 FinderView Finder() {
     // Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=finder shows a sample finder, finder0 .. finder2 one of Rosso's vegetables.

@@ -1,4 +1,5 @@
 #include "importer/importer.hpp"
+#include "importer/fur.hpp"
 #include "importer/model.hpp"
 #include "importer/texture.hpp"
 #include <algorithm>
@@ -21,23 +22,24 @@ bool One(const random::GameData& hd, const Xpk& x, const Hero& h, Files& out, co
     }
     Picture p;
     if (!DecodePicture(pic, p, err)) { log(std::string(h.name) + ": " + err); return false; }
-    if (h.refine) { Smooth(m, 80.f); Refine(m); }
+    Picture shine;
     if (h.bigger) p = Enhance(p, h.bigger);
-    // The rabbit's fur is a bluish grey (182 183 203): in a night level he turned blue all over. The enhanced one has white fur,
-    // as bright as the trim of Santa's coat; what has a colour of its own (the bow, the basket, the eyes) stays.
-    if (h.bigger) for (size_t i = 0; i + 3 < p.px.size(); i += 4) {
-        const int hi = std::max({ p.px[i], p.px[i + 1], p.px[i + 2] }), lo = std::min({ p.px[i], p.px[i + 1], p.px[i + 2] });
-        const float fur = std::clamp((70.f - float(hi - lo)) / 30.f, 0.f, 1.f) * std::clamp((float(lo) - 40.f) / 60.f, 0.f, 1.f);
-        const float to[3] = { 1.27f, 1.22f, 1.02f };
-        for (int k = 0; k < 3; ++k) p.px[i + k] = uint8_t(std::min(255.f, float(p.px[i + k]) * (1.f + (to[k] - 1.f) * fur)));
-    }
+    if (h.refine) {
+        Smooth(m, 80.f);
+        Refine(m);
+        SoftenJoints(m, 7);
+        if (!PaintCoat(m, p, shine)) shine = Shine(p, 0.35f);
+        Refine(m);
+        AddLids(m);
+    } else shine = Shine(p, 0.12f);
     const std::string n = h.name;
     WriteOptions w;
     w.hero = true;
+    if (h.refine) w.rim[0] = 0.07f, w.rim[1] = 0.075f, w.rim[2] = 0.09f;   // the game's strong rim of light made his fur look like glazed china
     w.colour = [&](const std::string&) { return n + "_c"; };
     w.shine = [&](const std::string&) { return n + "_x"; };
     out["textures/" + n + "_c.dds"] = EncodeDds(p);
-    out["textures/" + n + "_x.dds"] = EncodeDds(Shine(p, h.refine ? 0.35f : 0.12f));
+    out["textures/" + n + "_x.dds"] = EncodeDds(shine);
     out["assets/" + n + "_01.crf"] = WriteCrf(m, w);
     // Both games keep their clips in the same order, and the HD Santa's are the same ones again: his step and voice marks fit.
     static const char* const role[] = { "walk_loop_01", "idle_loop_01", "jump_loop_01", "falling_loop_01", "landing_01", "idle_loop_03", nullptr, "idle_loop_02", "dying_loop_01" };

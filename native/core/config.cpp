@@ -279,6 +279,10 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             if(key=="plus_suit") res.config.plusSuit=ParseBool(val,&ok);
             else if (key == "hero") res.config.hero = std::clamp(ParseInt(val, &ok), 0, 2);
             else if (key == "santa_look") res.config.santa_look = std::clamp(ParseInt(val, &ok), 0, 2);
+            else if (key == "last_set") res.config.last_set = std::clamp(ParseInt(val, &ok), 0, 8);
+            else if (key == "last_chapter") res.config.last_chapter = std::clamp(ParseInt(val, &ok), -1, 5);
+            else if (key == "last_level") res.config.last_level = std::clamp(ParseInt(val, &ok), 0, 3);
+            else if (key == "hd_levels") res.config.hd_levels = ParseBool(val, &ok);
             else if (key == "rosso_look") res.config.rosso_look = std::clamp(ParseInt(val, &ok), 0, 1);
             else if (key == "rosso_sky") res.config.rosso_sky = ParseBool(val, &ok);
             else if (key == "santa_sky") res.config.santa_sky = ParseBool(val, &ok);
@@ -494,6 +498,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             else if (key == "world_mist_surface") res.config.world_mist_surface = ParseBool(val, &ok);
             else if (key == "world_valley") res.config.world_valley = ParseBool(val, &ok);
             else if (key == "world_bases") res.config.world_bases = ParseBool(val, &ok);
+            else if (key == "world_feet") res.config.world_feet = ParseBool(val, &ok);
             else if (key == "world_far_props") res.config.world_hide_far = ParseInt(val, &ok) == 1;
             else if (key == "world_solid") res.config.world_solid = ParseBool(val, &ok);
             else if (key == "world_dark_corners") res.config.world_dark_corners = std::clamp(ParseInt(val, &ok), 0, 2);
@@ -569,7 +574,7 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "# Santa Claus in Trouble: Rewrapped (SCIT HD Enhanced), settings\n\n";
     out << "[General]\n";
     out << "plus_suit = " << (cfg.plusSuit?"true":"false") << "\n";
-    if (kDefinitive) out << "hero = " << cfg.hero << "\nsanta_look = " << cfg.santa_look << "\nrosso_look = " << cfg.rosso_look
+    if (kDefinitive) out << "hero = " << cfg.hero << "\nsanta_look = " << cfg.santa_look << "\nrosso_look = " << cfg.rosso_look << "\nlast_set = " << cfg.last_set << "\nlast_chapter = " << cfg.last_chapter << "\nlast_level = " << cfg.last_level << "\nhd_levels = " << (cfg.hd_levels ? "true" : "false")
                          << "\nrosso_sky = " << (cfg.rosso_sky ? "true" : "false") << "\nsanta_sky = " << (cfg.santa_sky ? "true" : "false") << "\n";
     else out << "santa_sky = " << (cfg.santa_sky ? "true" : "false") << "\n";
     out << "combined_menu = " << (cfg.combinedMenu?"true":"false") << "\nunified_audio = " << (cfg.unifiedAudio?"true":"false") << "\n";
@@ -774,6 +779,7 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "world_mist_surface = " << (cfg.world_mist_surface ? "true" : "false") << "\n";
     out << "world_valley = " << (cfg.world_valley ? "true" : "false") << "\n";
     out << "world_bases = " << (cfg.world_bases ? "true" : "false") << "\n";
+    out << "world_feet = " << (cfg.world_feet ? "true" : "false") << "\n";
     out << "world_far_props = " << (cfg.world_hide_far ? 1 : 0) << "\n";
     out << "world_solid = " << (cfg.world_solid ? "true" : "false") << "\n";
     out << "world_dark_corners = " << cfg.world_dark_corners << "\n\n";

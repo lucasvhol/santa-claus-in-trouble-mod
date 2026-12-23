@@ -18,6 +18,9 @@
 #include "gameplay/bells.hpp"
 #include "menu/front.hpp"
 #include "rendering/portraits.hpp"
+#include "menu/definitive_flow.hpp"
+#include "gameplay/collectibles.hpp"
+#include "overlay/garden_frame.hpp"
 #include "gameplay/adventure_math.hpp"
 #include "gameplay/fun.hpp"
 #include "gameplay/hazards.hpp"
@@ -278,6 +281,7 @@ void OverlayRenderer::Shutdown() {
     }
     if(preview_tex_){preview_tex_->Release();preview_tex_=nullptr;}
     clean_.Release();
+    garden::Release();
     rendering::portraits::Release();
     if (hud_tex_) {
         hud_tex_->Release();
@@ -1364,7 +1368,7 @@ bool OverlayRenderer::WantsToDraw(const core::ModConfig& cfg, bool overlay_open)
     menu::ListDraw list;
     if (menu::PreviewSanta(preview) || menu::WeaponTracks(tracks) || menu::ListWidgets(list) || OnTitleScreen() || TitleBehind() || OwnTitleShows()) return true;
     menu::PlayDraw play;
-    if (menu::PlayScreen(play) || menu::FrontScreen() || gameplay::bells::Get().show) return true;
+    if (menu::PlayScreen(play) || menu::FrontScreen() || menu::BookScreen() || gameplay::bells::Get().show) return true;
     if (overlay_open || cfg.show_fps_counter || cfg.show_frametime_graph) return true;
     if (cfg.gameplay_enabled && (cfg.practice_mode || cfg.present_tracker)) return true;
     if (gameplay::moves::Finder().visible) return true;
@@ -1508,7 +1512,7 @@ void OverlayRenderer::Render(IDirect3DDevice9* device, core::ModConfig& cfg, boo
         }
         was_open_ = overlay_open;
 
-        DrawHud(cfg, W, H, overlay_open);
+        DrawHud(device, cfg, W, H, overlay_open);
         menu::ViewTracks tracks;
         if (!overlay_open && menu::WeaponTracks(tracks)) {
             const float x=W*tracks.left, width=W*(tracks.right-tracks.left), scale=H*tracks.pitch/44.f;
@@ -1533,6 +1537,7 @@ void OverlayRenderer::Render(IDirect3DDevice9* device, core::ModConfig& cfg, boo
         if (!overlay_open && menu::PlayScreen(play)) { play_w_ = W; play_h_ = H; DrawPlay(device, play, cfg); UseTex(atlas_); }
         menu::ListDraw list;
         if (!overlay_open && menu::ListWidgets(list)) DrawList(list, W, H);
+        if (!overlay_open) if (const auto* b = menu::BookScreen()) { DrawBook(device, *b, cfg, W, H); UseTex(atlas_); }
         menu::SantaView preview;
         if (!overlay_open) if (const auto* front = menu::FrontScreen()) { DrawFront(device, *front, cfg, W, H); UseTex(atlas_); }
         if(menu::IsOpen() && !menu::FrontScreen() && !core::kDefinitive) rendering::WarmPreview();   // v97: read while the player finds his way to it
@@ -1653,14 +1658,16 @@ void OverlayRenderer::DrawList(const menu::ListDraw& d, float W, float H) {
 
 #include "overlay/overlay_play.inc"
 #include "overlay/overlay_front.inc"
+#include "overlay/overlay_front_definitive.inc"
+#include "overlay/overlay_guides.inc"
 
 // ============================================================================
 // HUD (visible while playing)
 // ============================================================================
 
-void OverlayRenderer::DrawHud(core::ModConfig& cfg, float W, float H, bool overlay_open) {
+void OverlayRenderer::DrawHud(IDirect3DDevice9* device, core::ModConfig& cfg, float W, float H, bool overlay_open) {
     const D3DCOLOR kHudFill = Argb(255, 255, 246, 230), kHudLine = Argb(235, 74, 14, 6), kHudGold = Argb(255, 255, 214, 96), kHudDone = Argb(255, 170, 240, 140);
-    if (!overlay_open) DrawGiftFinder(W);
+    if (!overlay_open) { if (core::kDefinitive) DrawCompass(device, W, H); else DrawGiftFinder(W); }
     const auto& telem = performance::FrameLimiter::Instance().GetTelemetry();
     const float m = S(14);
     float y = m;
@@ -1796,7 +1803,7 @@ void OverlayRenderer::DrawHud(core::ModConfig& cfg, float W, float H, bool overl
             alpha_mul_ = 1.0f;
         }
     }
-    if (!overlay_open) DrawTravel(W, H);
+    if (!overlay_open) { if (core::kDefinitive) DrawCheckpoints(device, cfg, W, H); else DrawTravel(W, H); }
     if (const float f = gameplay::pit::Fade(); f > 0.f) Rect(0, 0, W, H, Argb(int(f * 255.f), 0, 0, 0));   // v17.1
     if (!overlay_open && skin_tex_) {
         DrawHazards(W, H);   // v73
@@ -3028,7 +3035,7 @@ void OverlayRenderer::DrawGames(float W, float H, bool behind) {
 
 // v34: bottom right, away from the game's buttons (left) and logo (top); v37: above the player's Steam name.
 void OverlayRenderer::DrawVersion(float W, float H) {
-    static const std::string text = core::kDefinitive ? std::string("Santa & Rosso Definitive 0.1") : "Rewrapped " + core::VersionText();
+    static const std::string text = core::kDefinitive ? std::string("Double Trouble Deluxe 0.2") : "Rewrapped " + core::VersionText();
     const float px = S(20), m = S(16);
     static bool logged = false;
     if (!logged) { logged = true; diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "hud", "title screen: %s", text.c_str()); }
@@ -3494,7 +3501,7 @@ void OverlayRenderer::DrawMenu(core::ModConfig& cfg, float W, float H) {
     Rect(px, py + headerH - S(2), pw, S(2), kGold);
 
     const float titleX = px + S(24);
-    Text(FontId::Title, titleX, py + S(9), core::kDefinitive ? "Santa & Rosso" : "Rewrapped", kText);
+    Text(FontId::Title, titleX, py + S(9), core::kDefinitive ? "Double Trouble" : "Rewrapped", kText);
     Text(FontId::Small, titleX, py + S(9) + FontH(FontId::Title) - S(2),
          "Santa Claus in Trouble  \xC2\xB7  v" SCIT_ENHANCED_VERSION, Argb(255, 246, 206, 196));
 

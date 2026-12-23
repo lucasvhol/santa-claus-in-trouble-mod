@@ -104,6 +104,16 @@ void Summary() {
     for (int& n : g_by) n = 0;
 }
 
+int g_taken = 0;   // see Taken
+double g_takenMs = 0.0, g_takenWait = 0.0;
+int Taken(double& ms, double& waited) {
+    const int n = g_taken;
+    ms = n ? g_takenMs / n : 0.0;
+    waited = n ? g_takenWait / n : 0.0;
+    g_taken = 0; g_takenMs = g_takenWait = 0.0;
+    return n;
+}
+
 void Frame(double game, double modBefore, double modAfter, double screen, double limiter) {
     const double mod = modBefore + modAfter;
     // What this thread and the disk did since the last picture.
@@ -147,6 +157,7 @@ void Frame(double game, double modBefore, double modAfter, double screen, double
     if (watchdog::GameThread() && usual > 0.0) g_slowAfter = usual + 3.0;
     ++g_frames;
     g_total += ms;
+    ++g_taken; g_takenMs += ms; g_takenWait += limiter;
     if (!hitch || !Foreground()) return;
     g_worst = std::max(g_worst, ms);
     int most = 0;

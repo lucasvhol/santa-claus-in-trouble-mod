@@ -1,5 +1,12 @@
 # Online co-op: design
 
+> **Santa & Rosso Definitive.** The same core, with these differences. A level of 2002 travels as chapter 1-3, level 1-4 and 200 + its
+> number in the place of the extra chapter's id; Rosso's chapters are 71-76 there (`Where::label` in `proto.rs` names both). The last byte
+> of a pose is the sender's hero. A partner who is another hero than mine is drawn from the hero's own file
+> (`rendering/partner_hero`): on my body's draw its vertices, weights, indices and pictures take the place of mine, with the same shader.
+> The Hello's `hard_version` differs from the platform mod's, so the two refuse each other. Seen so far: the core in the simulator, and all
+> sixteen pairs of heroes drawn from the real files outside the game. **Not yet tried between two PCs.**
+
 Goal: two players (Steam friends) play the same level together, each with their own Santa, sharing presents,
 checkpoints, creatures, lives and the level's end. Status (v13): steps 1-4 are in, not yet tested with two
 players. Step 1 is the marker (the Time Attack ghost, `gameplay/ghost` + `rendering/world_camera`).

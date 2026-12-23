@@ -45,7 +45,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: scit-hd-enhanced-setup
+          name: santa-rosso-definitive-setup
           path: dist/
           if-no-files-found: error
 
@@ -58,7 +58,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: scit-hd-enhanced-setup
+          name: santa-rosso-definitive-setup
           path: dist
       - name: Draft release
         env:
@@ -67,12 +67,13 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           cat > notes.md <<'NOTES'
-          Run `SCIT-HD-Enhanced-Setup.exe` with the game closed. It installs, updates and uninstalls the mod.
+          Run `Santa-Rosso-Definitive-Setup.exe`. It installs, updates and uninstalls the mod, in a copy of the game or in the game's own folder.
 
-          - Needs Santa Claus in Trouble (HD) on Steam, version of July 2023.
+          - Needs **Santa Claus in Trouble (HD)** on Steam, version of July 2023.
+          - For Rosso's levels, the old heroes and the old music it needs your own copies of *Rosso Rabbit in Trouble* and *Santa Claus in Trouble* (2002). Setup converts them on your PC; nothing of the games is in the download.
           - Windows may warn about an unknown publisher: the installer isn't signed. With Smart App Control on, Windows blocks the mod.
-          - **Online co-op is a beta.** Both players need this same version.
+          - **Co-op is a beta** and new in this mod. Both players need this same version.
 
-          What the mod does, and how to report a problem: see the README. What is new: see docs/CHANGELOG.md.
+          What the mod does: see the README. What is new: see docs/CHANGELOG.md.
           NOTES
-          gh release create "$TAG" dist/* --draft --verify-tag --title "SCIT HD Enhanced ${TAG#v}" --notes-file notes.md $(case "$TAG" in *-*) echo --prerelease;; esac)
+          gh release create "$TAG" dist/* --draft --verify-tag --title "Santa & Rosso Definitive ${TAG#v}" --notes-file notes.md $(case "$TAG" in *-*) echo --prerelease;; esac)

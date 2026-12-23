@@ -32,7 +32,15 @@ int Detect(const ModConfig& c);     // the preset the settings match, or -1
 int Nearest(const ModConfig& c);    // the one with the fewest differences
 int Base(const ModConfig& c);       // the matching one, else the one picked last
 bool Changed(const ModConfig& c);   // a mix of the player's own
-void Definitive(ModConfig& c);      // the Definitive edition: everything about how the game plays as the original, but the speed; looks, screen, sound and controls stay
+void Definitive(ModConfig& c);
+// Its setting Graphics, one choice for everything one sees (each thing can be changed on its own afterwards): 0 Classic, as each game looked when
+// it was new; 1 HD, as the HD game came, with nothing of the mod's; 2 Deluxe, the mod's heroes, animations and scenery on top. The time of day is no part of it.
+void SetGraphics(ModConfig& c, int i);
+int GraphicsNow(const ModConfig& c);      // the Definitive edition: everything about how the game plays as the original, but the speed; looks, screen, sound and controls stay
+// Its camera's distance (with the height that suits it): 0 Near, 1 Default, 2 Far; and its one smooth follow.
+constexpr float kSmooth = 0.33f;
+void SetCameraDistance(ModConfig& c, int i);
+int CameraDistance(const ModConfig& c);
 void NormalizeMasters(ModConfig& c);   // gameplay / camera / controls on or off as a whole, from what is set. Needed before saving or using a preset
 void CopyStyle(ModConfig& to, const ModConfig& from);   // all a preset sets, and what Classic resets besides
 

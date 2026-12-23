@@ -13,7 +13,7 @@ struct Look {
     std::string version;
     bool copy = false;             // this folder is a copy that the installer made
     bool otherMod = false;         // another mod's files are here: only a copy will do
-    bool rosso = false, classic = false;   // imported earlier
+    bool rosso = false, classic = false, again = false;   // imported earlier
     bool settings = false;
 };
 Look Inspect(const fs::path& dir);
@@ -25,6 +25,8 @@ struct Job {
     fs::path old;                  // the folder with the old games ("" = none: what was imported before stays)
     const void* dll = nullptr;
     size_t dllSize = 0;
+    const void* import = nullptr;  // definitive-import.exe, for the game's own Add Your Old Games
+    size_t importSize = 0;
 };
 using Progress = std::function<void(double, const std::wstring&)>;   // 0..1 and what is being done
 enum class Result { Done, Cancelled, Failed };

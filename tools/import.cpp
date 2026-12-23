@@ -19,7 +19,7 @@ constexpr bool kLevelsOnly = false;
 constexpr bool kLevelsOnly = true;
 #endif
 
-fs::path AskFolder() {
+fs::path AskFolder(const wchar_t* title = L"Where is Rosso Rabbit in Trouble? Choose its folder") {
     fs::path chosen;
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return chosen;
     IFileOpenDialog* d = nullptr;
@@ -27,7 +27,7 @@ fs::path AskFolder() {
         DWORD o = 0;
         d->GetOptions(&o);
         d->SetOptions(o | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
-        d->SetTitle(L"Where is Rosso Rabbit in Trouble? Choose its folder");
+        d->SetTitle(title);
         IShellItem* item = nullptr;
         if (SUCCEEDED(d->Show(nullptr)) && SUCCEEDED(d->GetResult(&item))) {
             PWSTR p = nullptr;
@@ -44,7 +44,7 @@ int Run(const fs::path& game, const fs::path& old, const fs::path& out, int only
     const LogFn log = [](const std::string& s) { std::cout << s << std::endl; };
     std::error_code ec;
     Files files;
-    const bool ok = ImportAll(game.wstring(), FindOldGames(old.wstring()), only, files, log, looks);
+    const bool ok = ImportAll(game.wstring(), FindOldGames(old.wstring()), only, files, log, looks, !kLevelsOnly && looks.empty() && only < 0);
     if (kLevelsOnly && !files.empty()) {
         if (!files.count("settings/elements.txt")) { log("Rosso Rabbit in Trouble is not in that folder (its file is bb.xpk)"); return 1; }
         OnlyLevels(files);
@@ -71,7 +71,30 @@ int Run(const fs::path& game, const fs::path& old, const fs::path& out, int only
     return ok ? 0 : 1;
 }
 
+// Started by the game itself (its Add Your Old Games): asks for the folder, and says in santa-rosso-import.txt how far it is (the first line, in
+// percent; before a folder is chosen there is no such file). How it ended is the exit code.
+int Add(int which, fs::path chosen) {
+    wchar_t me[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, me, MAX_PATH);
+    const fs::path game = fs::path(me).parent_path(), note = game / L"santa-rosso-import.txt";
+    if (which < 0 || which > 2 || !fs::exists(game / L"SantaClausInTrouble.exe")) return 1;
+    static const wchar_t* const kAsk[3] = { L"Where is Rosso Rabbit in Trouble (2004)? Choose its folder", L"Where is Santa Claus in Trouble (2002)? Choose its folder",
+                                            L"Where is Santa Claus in Trouble... Again (2005)? Choose its folder" };
+    if (chosen.empty()) chosen = AskFolder(kAsk[which]);
+    if (chosen.empty()) return int(Added::NoFolder);
+    std::string said;
+    double done = 0;
+    const auto tell = [&] { std::ofstream(note, std::ios::binary | std::ios::trunc) << int(done * 100) << "\r\n" << said; };
+    tell();
+    const Added r = AddOldGame(game.wstring(), which, chosen.wstring(), [&](const std::string& s) { said += s + "\r\n"; done += (0.97 - done) * 0.04; tell(); });
+    said += "ended with " + std::to_string(int(r)) + "\r\n";
+    if (r == Added::Done) done = 1;
+    tell();
+    return int(r);
+}
+
 int wmain(int argc, wchar_t** argv) {
+    if (!kLevelsOnly && (argc == 3 || argc == 4) && !wcscmp(argv[1], L"--add")) return Add(_wtoi(argv[2]), argc > 3 ? argv[3] : L"");   // (with the folder: without asking)
     if (kLevelsOnly && argc == 1) {
         wchar_t me[MAX_PATH]{};
         GetModuleFileNameW(nullptr, me, MAX_PATH);

@@ -11,5 +11,6 @@ namespace scit::anim {
 
 void Install();             // startup (known build only)
 const char* Status();
+bool Cheering();            // Deluxe: the last present of the level was found this moment, and he is not standing: his arm goes up as he runs
 
 } // namespace scit::anim

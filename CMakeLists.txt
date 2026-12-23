@@ -5,17 +5,17 @@ project(scit_hd_enhanced VERSION 1.0.0 LANGUAGES CXX RC)
 # The mod's version: the only place it is written down. A release tag must be "v" + this.
 set(SCIT_VERSION "1.0.0-beta.6")
 # The Definitive edition counts its own versions.
-option(SCIT_DEFINITIVE "Build the Definitive edition" OFF)
+option(SCIT_DEFINITIVE "Build the Definitive edition" ON)
 if(SCIT_DEFINITIVE)
-    set(SCIT_VERSION "0.1.0-beta.1")
+    set(SCIT_VERSION "0.2.0-beta.1")
 endif()
 # v69: ON builds Blizzard's own project: the first-person mod alone, with its own settings file and log.
 option(SCIT_BLIZZARD "Build the first-person mod alone" OFF)
 set(SCIT_VERSION_NUMS "1,0,0,1")
 set(SCIT_RC_PRODUCT "Santa Claus in Trouble: Rewrapped")
 if(SCIT_DEFINITIVE)
-    set(SCIT_VERSION_NUMS "0,1,0,1")
-    set(SCIT_RC_PRODUCT "Santa & Rosso Definitive")
+    set(SCIT_VERSION_NUMS "0,2,0,1")
+    set(SCIT_RC_PRODUCT "Double Trouble Deluxe")
 endif()
 
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
@@ -102,6 +102,7 @@ add_library(scit_importer STATIC
     native/importer/own_models.cpp
     native/importer/own_toys.cpp
     native/importer/heroes.cpp
+    native/importer/fur.cpp
     native/importer/bake_level.cpp
     native/importer/rosso.cpp
     native/importer/looks.cpp
@@ -109,7 +110,7 @@ add_library(scit_importer STATIC
     native/importer/all.cpp
     native/anim/anim_data.cpp
 )
-target_link_libraries(scit_importer PUBLIC scit_random)
+target_link_libraries(scit_importer PUBLIC scit_random ole32 windowscodecs)
 add_executable(scit_import tools/import.cpp)
 target_link_libraries(scit_import PRIVATE scit_importer)
 if(SCIT_DEFINITIVE)
@@ -187,6 +188,7 @@ add_library(scit_core STATIC
     native/gameplay/random_chapter.cpp
     native/gameplay/heroes.cpp
     native/gameplay/collectibles.cpp
+    native/gameplay/looks.cpp
     native/rendering/hud_icons.cpp
     native/gameplay/ghost.cpp
     native/gameplay/coop.cpp
@@ -196,6 +198,7 @@ add_library(scit_core STATIC
     native/core/instance.cpp
     native/rendering/world_camera.cpp
     native/rendering/backdrop.cpp
+    native/rendering/draw_reach.cpp
     native/rendering/partner_santa.cpp
     native/rendering/partner_hero.cpp
     native/rendering/foot_fit.cpp
@@ -216,6 +219,7 @@ add_library(scit_core STATIC
     native/rendering/logos.cpp
     native/overlay/overlay_renderer.cpp
     native/overlay/clean_text.cpp
+    native/overlay/garden_frame.cpp
     native/game/game_api.cpp
     native/menu/menu_files.cpp
     native/menu/native_menu.cpp
@@ -402,14 +406,15 @@ endif()
 
 # The Definitive edition's installer: d3d9.dll and the importer in one program.
 if(SCIT_DEFINITIVE)
+    set(SCIT_SETUP_IMPORT ${CMAKE_BINARY_DIR}/definitive-import.exe)
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/native/installer/definitive.rc.in ${CMAKE_BINARY_DIR}/gen/definitive.rc @ONLY)
     add_executable(scit_setup_definitive WIN32 native/installer/definitive_window.cpp ${CMAKE_BINARY_DIR}/gen/definitive.rc)
     set_source_files_properties(${CMAKE_BINARY_DIR}/gen/definitive.rc PROPERTIES OBJECT_DEPENDS
-        "${SCIT_SETUP_DLL};${CMAKE_CURRENT_SOURCE_DIR}/native/installer/setup.manifest;${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
-    add_dependencies(scit_setup_definitive scit_d3d9_proxy)
+        "${SCIT_SETUP_DLL};${SCIT_SETUP_IMPORT};${CMAKE_CURRENT_SOURCE_DIR}/native/installer/setup.manifest;${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+    add_dependencies(scit_setup_definitive scit_d3d9_proxy scit_import)
     target_compile_definitions(scit_setup_definitive PRIVATE UNICODE _UNICODE)
     target_link_libraries(scit_setup_definitive PRIVATE scit_setup_core comctl32 shell32 ole32)
     target_link_options(scit_setup_definitive PRIVATE /MANIFEST:NO)
     set_target_properties(scit_setup_definitive PROPERTIES OUTPUT_NAME "Santa-Rosso-Definitive-Setup")
-    scit_version_resource(scit_setup_definitive Santa-Rosso-Definitive-Setup.exe VFT_APP "Santa & Rosso Definitive Setup")
+    scit_version_resource(scit_setup_definitive Santa-Rosso-Definitive-Setup.exe VFT_APP "Double Trouble Deluxe Setup")
 endif()

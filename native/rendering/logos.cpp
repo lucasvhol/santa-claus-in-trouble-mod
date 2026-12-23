@@ -19,7 +19,8 @@ std::wstring File(int title) {
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring dir = exe;
     dir.resize(dir.find_last_of(L"\\/") + 1);
-    return dir + (title == kClassic ? L"bin_win32\\textures\\ui\\ct_title.dds" : L"bin_win32\\textures\\ui\\ag_title.dds");
+    static const wchar_t* const name[kTitles] = { L"ct_title", L"ag_title", L"look_0", L"look_1", L"look_2", L"", L"", L"" };
+    return dir + L"bin_win32\\textures\\ui\\" + name[title] + L".dds";
 }
 std::string Bytes(int title) {
 #ifndef SCIT_DEFINITIVE_BUILD

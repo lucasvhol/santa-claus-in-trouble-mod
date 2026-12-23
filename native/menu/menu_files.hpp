@@ -16,8 +16,7 @@ namespace scit::menu {
 constexpr int kCmdModOptionsMain  = 0x40;
 constexpr int kCmdModOptionsPause = 0x41;
 constexpr int kCmdCoopMain        = 0x46;   // the Definitive edition: Co-op in the main menu
-constexpr int kCmdExtras = 0x48, kCmdExtrasBack = 0x49;   // Leaderboards, Help and Credits have a page of their own there
-constexpr int kCmdGoOn            = 0x47;   // Continue in the platform mod's main menu (front.inc)
+constexpr int kCmdGoOn = 0x47, kCmdExtras = 0x48, kCmdExtrasBack = 0x49, kCmdAddGames = 0x4A;   // Continue, Extras (Leaderboards, Help and Credits have a page of their own there), and what is in it
 constexpr int kCmdBlizzard        = 0x42;   // v54: the shooter mode's button in the main menu
 constexpr int kCmdBack            = 0x12;   // the game's own Options "Confirm" / back command
 // String id 11 is empty in every language of the game; it would name a sixth chapter, so it says "Hard".
@@ -57,7 +56,7 @@ constexpr UnitBox ChapterBox(int i) { return { 84.f, 140.f + 60.f * float(i), 26
 constexpr UnitBox LevelBox(int i) { return { 366.f, 140.f + 90.f * float(i), 574.f, 82.f }; }
 constexpr int kPicks = 2;   // Play: 0 the hero, 1 his version
 constexpr UnitBox PickBox(int i) { return i ? UnitBox{ 84.f, 456.f, 300.f, 42.f } : UnitBox{ 84.f, 138.f, 300.f, 306.f }; }
-constexpr float VersionEdge(int count, int i) { return i <= 0 ? 0.f : i >= count ? 1.f : count == 3 ? (i == 1 ? 0.28f : 0.50f) : 0.42f; }   // where version i begins, as a part of the box (the last word is the long one)
+constexpr float VersionEdge(int count, int i) { return i <= 0 ? 0.f : i >= count ? 1.f : count == 3 ? (i == 1 ? 0.40f : 0.60f) : 0.52f; }   // where version i begins, as a part of the box (the last word is the long one)
 constexpr UnitBox OptBox(int i) { return { 400.f, 138.f + 54.f * float(i), 540.f, 46.f }; }
 constexpr float kOptValue = 640.f;   // where a setting's value begins
 constexpr UnitBox kStoryBox = { 400.f, 360.f, 540.f, 138.f };

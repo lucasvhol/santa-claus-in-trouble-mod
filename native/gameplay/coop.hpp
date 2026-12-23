@@ -43,6 +43,7 @@ bool FriendInvitesMe(int i);
 bool CanSteamInvite();           // v16: Steam's friend picker (overlay) can open
 void SteamInvite();              // opens it; whoever accepts may join for the next ten minutes, also with "Friends can join" off
 std::string MyName();            // for the lobby, in letters the game's font has
+bool PartnerHasRosso();          // the same: his old game was added there (true until it is known)
 int PartnerCast();               // the Definitive edition: who the partner plays as (rendering/portraits.hpp), -1 not known yet
 bool PartnerInLevel();
 bool Local();                    // v15: two copies on this PC (no Steam)

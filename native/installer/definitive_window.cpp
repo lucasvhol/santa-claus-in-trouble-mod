@@ -20,7 +20,7 @@ namespace def = scit::setup::definitive;
 
 namespace {
 
-constexpr wchar_t kTitle[] = L"Santa & Rosso Definitive Setup", kLink[] = L"Santa & Rosso Definitive.lnk";
+constexpr wchar_t kTitle[] = L"Double Trouble Deluxe Setup", kLink[] = L"Double Trouble Deluxe.lnk";
 enum Id { kDir = 100, kBrowse, kState, kCopy, kCopyDir, kCopyBrowse, kHere, kOld, kOldBrowse, kFound, kShortcut, kInstall, kUninstall, kClose, kBar, kNote };
 constexpr UINT kMsgProgress = WM_APP + 1, kMsgDone = WM_APP + 2;
 constexpr int kW = 580, kH = 500;
@@ -50,9 +50,13 @@ bool Copying() { return IsDlgButtonChecked(g_wnd, kCopy) == BST_CHECKED; }
 fs::path Target() { return Copying() ? g_copy : g_dir; }
 
 void Payload(def::Job& job) {
-    HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(101), MAKEINTRESOURCEW(10) /* RT_RCDATA */);
-    job.dll = r ? LockResource(LoadResource(nullptr, r)) : nullptr;
-    job.dllSize = r ? SizeofResource(nullptr, r) : 0;
+    const auto part = [](int id, const void*& data, size_t& size) {
+        HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10) /* RT_RCDATA */);
+        data = r ? LockResource(LoadResource(nullptr, r)) : nullptr;
+        size = r ? SizeofResource(nullptr, r) : 0;
+    };
+    part(101, job.dll, job.dllSize);
+    part(102, job.import, job.importSize);
 }
 
 // A question or a message in Windows' own style. Returns the button.
@@ -102,8 +106,8 @@ void Refresh() {
     const std::wstring size = g_game.game ? L" (about " + std::to_wstring(def::CopyBytes(g_dir) >> 20) + L" MB)" : L"";
     Text(kCopy, L"In a &separate copy of the game" + size + L". The Steam game stays as it is.");
     std::wstring f;
-    if (g_old.empty()) f = g_at.rosso || g_at.classic ? L"Already converted. Choose the folder only to do it again." : L"Without them you get the HD game's levels and the ten of 2002, but not Rosso.";
-    else f = std::wstring(L"Rosso Rabbit in Trouble: ") + (g_oldGames.rosso.empty() ? L"not found" : L"found") + L".   Santa Claus in Trouble (2002): " + (g_oldGames.classic.empty() ? L"not found" : L"found") + L".";
+    if (g_old.empty()) f = g_at.rosso || g_at.classic ? L"Already converted. Choose the folder only to do it again." : L"Everything works without them. They can also be added later, in the game: Extras, Add Your Old Games.";
+    else f = std::wstring(L"Rosso Rabbit in Trouble: ") + (g_oldGames.rosso.empty() ? L"not found" : L"found") + L".   Santa Claus in Trouble (2002): " + (g_oldGames.classic.empty() ? L"not found" : L"found") + L".   Again (2005): " + (g_oldGames.again.empty() ? L"not found" : L"found") + L".";
     Text(kFound, f);
     Text(kClose, g_busy ? L"Cancel" : L"Close");
     ShowWindow(Item(kBar), g_busy ? SW_SHOW : SW_HIDE);
@@ -134,7 +138,7 @@ void Browse(int id) {
         fs::path p = PickFolder(L"Where to put the copy of the game");
         std::error_code ec;
         if (p.empty()) return;
-        if (!def::Inspect(p).installed && !fs::is_empty(p, ec)) p /= L"Santa and Rosso Definitive";   // a folder of its own in the one chosen
+        if (!def::Inspect(p).installed && !fs::is_empty(p, ec)) p /= L"Double Trouble Deluxe";   // a folder of its own in the one chosen
         g_copy = p;
         Text(kCopyDir, p.wstring());
         CheckRadioButton(g_wnd, kCopy, kHere, kCopy);
@@ -144,8 +148,8 @@ void Browse(int id) {
         SetCursor(LoadCursorW(nullptr, MAKEINTRESOURCEW(32514) /* IDC_WAIT */));
         g_oldGames = importer::FindOldGames(p.wstring());
         SetCursor(LoadCursorW(nullptr, MAKEINTRESOURCEW(32512) /* IDC_ARROW */));
-        if (g_oldGames.rosso.empty() && g_oldGames.classic.empty()) {
-            Ask(L"The old games aren't in this folder", L"Setup looks for bb.xpk (Rosso Rabbit in Trouble) and xmas.xpk (Santa Claus in Trouble of 2002), also in the folders inside it. "
+        if (g_oldGames.rosso.empty() && g_oldGames.classic.empty() && g_oldGames.again.empty()) {
+            Ask(L"The old games aren't in this folder", L"Setup looks for bb.xpk (Rosso Rabbit in Trouble) and xmas.xpk (Santa Claus in Trouble of 2002), or for the .xpk file of Santa Claus in Trouble... Again, also in the folders inside it. "
                                                        L"Install the old games first, then choose the folder they are in.", TD_INFORMATION_ICON);
             return;
         }
@@ -241,7 +245,7 @@ void Finished() {
     const bool link = Copying() && IsDlgButtonChecked(g_wnd, kShortcut);
     if (link) MakeLink(g_copy);
     std::wstring t = !Copying() ? L"Start the game from Steam as usual." : link ? L"Start it with the new shortcut on your desktop, with Steam running." : L"Start SantaClausInTrouble.exe in the copy, with Steam running:\n" + g_copy.wstring();
-    if (!g_at.rosso) t += L"\n\nRosso's levels aren't there yet: run this setup again with the folder of Rosso Rabbit in Trouble.";
+    if (!g_at.rosso) t += L"\n\nRosso's levels aren't there yet: in the game, Extras and then Add Your Old Games brings them in from your own copy.";
     Ask(L"The mod is installed", t, TD_INFORMATION_ICON);
 }
 
@@ -252,7 +256,7 @@ void DoUninstall() {
     const fs::path at = Target();
     const std::wstring what = g_at.copy ? L"This removes the separate copy of the game with everything setup put there:\n" + at.wstring() + L"\n\nThe Steam game isn't touched."
                                         : L"This removes the mod and the converted levels. The game is as before then, and its own saved game stays.";
-    if (Ask(L"Remove Santa & Rosso Definitive?", what, TD_WARNING_ICON, { { 100, L"Uninstall" } }, L"Also delete my settings, best times and saved game of this mod", &mine) != 100) return;
+    if (Ask(L"Remove Double Trouble Deluxe?", what, TD_WARNING_ICON, { { 100, L"Uninstall" } }, L"Also delete my settings, best times and saved game of this mod", &mine) != 100) return;
     std::wstring error;
     const bool ok = def::Uninstall(at, mine != FALSE, error);
     if (ok) DropLink(at);
@@ -277,7 +281,7 @@ HWND Make(const wchar_t* cls, const wchar_t* text, DWORD style, int id, int x, i
 }
 
 void Fill() {
-    Make(L"STATIC", (L"Santa & Rosso Definitive " + Wide(core::VersionText())).c_str(), SS_NOPREFIX, 0, 20, 14, 540, 28, g_bold);
+    Make(L"STATIC", (L"Double Trouble Deluxe " + Wide(core::VersionText())).c_str(), SS_NOPREFIX, 0, 20, 14, 540, 28, g_bold);
     Make(L"STATIC", L"An unofficial mod for Santa Claus in Trouble (HD), with the levels of Rosso Rabbit in Trouble", SS_NOPREFIX, 0, 20, 44, 540, 20);
     Make(L"STATIC", L"Santa Claus in Trouble (HD), from Steam", 0, 0, 20, 74, 540, 18);
     Make(L"EDIT", g_dir.c_str(), ES_AUTOHSCROLL | ES_READONLY | WS_TABSTOP, kDir, 20, 94, 440, 25);
@@ -404,7 +408,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     if (g_dir.empty()) if (const auto found = setup::FindGame(); !found.empty()) g_dir = found.front();
     if (g_copy.empty()) {
         PWSTR p = nullptr;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &p))) g_copy = fs::path(p) / L"Games" / L"Santa and Rosso Definitive";
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &p))) {
+            g_copy = fs::path(p) / L"Games" / L"Santa and Rosso Definitive";   // a copy made before 0.2 is brought up to date where it is
+            if (!def::Inspect(g_copy).installed) g_copy = fs::path(p) / L"Games" / L"Double Trouble Deluxe";
+        }
         CoTaskMemFree(p);
     }
     if (!g_old.empty()) g_oldGames = importer::FindOldGames(g_old.wstring());

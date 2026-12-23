@@ -6,6 +6,7 @@
 #include "core/presets.hpp"
 #include "anim/anim_player.hpp"
 #include "game/game_api.hpp"
+#include "gameplay/looks.hpp"
 #include "gameplay/camera_control.hpp"
 #include "gameplay/gameplay_qol.hpp"
 #include "gameplay/heroes.hpp"
@@ -127,11 +128,9 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         game::CountClassicLevels(true);
     }
     if (kDefinitive) {
-        if (!cfgRes.loaded_from_file) {   // the first start: the enhanced looks, all of them one row away from the original ones
-            config_.world_enabled = 2;
-            config_.santa_anims = 3;
-            config_.feet_ground = true;
-        }
+        game::CountClassicLevels(true);
+        if (!cfgRes.loaded_from_file) presets::SetGraphics(config_, 1);   // the first start: the HD game as it came; Classic and Deluxe are one row away
+        if (!cfgRes.camera_free_seen && config_.camera_follow < 0.01f) config_.camera_follow = 1.f;   // Free: behind him again when he runs on
         presets::Definitive(config_);
     }
     if (BlizzardOnly(config_)) {   // v64: the platform game is the original one here, with the fixes and nothing else
@@ -231,6 +230,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         anim::Install();
         gameplay::travel::Install();
         gameplay::random_chapter::Install();
+        gameplay::looks::Install();
         gameplay::heroes::Install();
     } else {
         pass_through_ = true;

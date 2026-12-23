@@ -12,7 +12,9 @@ namespace scit::rendering::foot_fit {
 // In Santa's controller move. on: he walks or stands on the floor and no move of the mod holds his body;
 // level: what carries him is not part of the still level (a moving board): his boots stay flat.
 void Step(void* controller, const game::Vec3& feet, float speed, bool on, bool level, float dt);
-void BeforeDraw(IDirect3DDevice9* dev, UINT numVertices, UINT primCount);
+void OnFrameEnd();
+void OnDeviceGone();
+void BeforeDraw(IDirect3DDevice9* dev, INT base, UINT numVertices, UINT primCount);
 void AfterDraw(IDirect3DDevice9* dev);
 
 } // namespace scit::rendering::foot_fit

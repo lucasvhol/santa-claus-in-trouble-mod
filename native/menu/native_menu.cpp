@@ -33,6 +33,8 @@
 #include "gameplay/pit_rescue.hpp"
 #include "anim/santa_skin.hpp"
 #include "menu/front.hpp"
+#include "menu/definitive_flow.hpp"
+#include "performance/hitches.hpp"
 #include "rendering/portraits.hpp"
 #include "diagnostics/logger.hpp"
 #include "display/display_manager.hpp"
@@ -56,11 +58,13 @@
 #include <functional>
 #include "gameplay/mode_math.hpp"
 #include "gameplay/modes.hpp"
+#include "gameplay/pit_rescue.hpp"
 #include "gameplay/coop.hpp"
 #include "gameplay/camera_control.hpp"
 #include "gameplay/creature_ai.hpp"
 #include "gameplay/creature_brain.hpp"
 #include "gameplay/heroes.hpp"
+#include "gameplay/looks.hpp"
 #include "gameplay/lock_on.hpp"
 #include "gameplay/random_chapter.hpp"
 #include "random/hard_version.hpp"
@@ -791,6 +795,12 @@ void CloseFront(bool save);
 extern int g_front;
 std::atomic<int> wheel{ 0 };             // notches of the mouse wheel not used yet
 bool g_optQuiet = false;                // the game's own options window is used from here: what it tells the desktop is not a command
+bool g_bookOpen = false, g_bookQuiet = false;   // the Definitive edition's Settings (definitive_front.inc); the game's own options window is used from there
+void CloseBook(bool save);
+bool BookCommand(int cmd);
+bool OpenGames();                      // its Choose a Game (definitive_flow.inc)
+int g_oldWanted = 0;                   // the level of 2002 to start at the desktop's next update
+std::vector<const char*> g_mainNames;  // the main menu's elements by their numbers
 void ShowHub(int focusRow);
 void ShowSlots();
 void Close(bool save);
@@ -1186,9 +1196,11 @@ std::vector<Page> BuildPages() {
         scene.rows.push_back(HelpEach(Toggle(L"Valley floor", c.world_valley), [&c] { return c.world_valley ? 1 : 0; },
                                       { L"Below the level there is only mist.",
                                         L"The houses and trees below the path stand on snowy ground that fades into the mist (with Mist below on)." }));
-        scene.rows.push_back(HelpEach(Toggle(L"Floating props", c.world_bases), [&c] { return c.world_bases ? 1 : 0; },
-                                    { L"Houses, trees and mushrooms with nothing under them hang in the air, as in the original game.",
-                                      L"Houses stand on stone, trees on snowy rock, mushrooms on long stems, down into the mist." }));
+        const auto stands = [&c] { return !c.world_bases ? 0 : c.world_feet ? 2 : 1; };
+        scene.rows.push_back(HelpEach(Choice(L"Floating props", { L"Off", L"Partial", L"Full" }, stands, [&c](int i) { c.world_bases = i > 0; c.world_feet = i != 1; }), stands,
+                                    { L"Houses, trees and hills with nothing under them hang in the air, as in the original game.",
+                                      L"Houses, trees and mushrooms stand on stone and snowy rock. Walls and hills still end in the air.",
+                                      L"Everything reaches the ground: walls and houses in their own stones, hills in deep snow." }));
 
         // v91 (the new menu's first page): the two pages as one list that scrolls, in two sections, with switches and
         // choice pills. The rows are the same settings.
@@ -1622,8 +1634,10 @@ std::vector<Page> BuildPages() {
         vs.display = true;
         pg.rows.push_back(Help(vs, L"Waits for the screen's refresh: no tearing, a little more delay."));
 
-        static const std::vector<int> fps = { 0, 30, 60, 75, 90, 120, 144 };
-        pg.rows.push_back(Help(Choice(L"Frame rate limit", { L"Off", L"30 fps", L"60 fps", L"75 fps", L"90 fps", L"120 fps", L"144 fps" },
+        static const std::vector<int> fps = core::kDefinitive ? std::vector<int>{ 30, 60, 75, 90, 120, 144 } : std::vector<int>{ 0, 30, 60, 75, 90, 120, 144 };   // (presets::Definitive)
+        std::vector<std::wstring> names;
+        for (int f : fps) names.push_back(f ? std::to_wstring(f) + L" fps" : L"Off");
+        pg.rows.push_back(Help(Choice(L"Frame rate limit", names,
                                       [&c] { return IndexOf(fps, c.fps_limit); }, [&c](int i) { c.fps_limit = fps[size_t(i)]; }),
                                L"The most frames per second the game draws."));
         static const std::vector<int> aniso = { -1, 2, 4, 8, 16 };
@@ -2047,10 +2061,12 @@ Shape ShapeOf(const Row& r) {
 
 // ---- game calls (SEH-guarded) -----------------------------------------------------------------------
 void SetText(int idx, const std::wstring& s) {
+    if (!g_win) return;   // the old windowed menu is not there
     __try { Fn<void(__fastcall*)(void*, void*, int, const std::wstring*)>(kRvaElemText)(Names(), nullptr, idx, &s); }
     __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 void ShowElem(int idx, bool on) {
+    if (!g_win) return;   // the old windowed menu is not there
     __try {
         Fn<void(__fastcall*)(void*, void*, int, int)>(kRvaElemVisible)(Names(), nullptr, idx, on);
         Fn<void(__fastcall*)(void*, void*, int, int)>(kRvaElemEnabled)(Names(), nullptr, idx, on);
@@ -3195,7 +3211,7 @@ bool Open(bool fromPause, bool sets = false) {   // sets: "Choose your levels" i
 bool CanChooseForBoth() { return gameplay::coop::Active() && gameplay::coop::Leading() && !game::InLevel(); }
 void CoopChoose() {
     if (!CanChooseForBoth()) return;
-    if (core::kDefinitive) OpenPlay();
+    if (core::kDefinitive) { Close(true); OpenGames(); }
     else if (FrontMode()) { Close(true); OpenFront(front::kSets); }
     else ShowPageButton(kNewGameGroup, L"Start");
 }
@@ -3212,6 +3228,7 @@ void CoopTick() {
         if (Now() - seen < 0.6) return;   // the main menu has just come up
         due = false;
         if (g_front) CloseFront(true);
+        if (g_bookOpen) CloseBook(true);
         if (!Open(false)) return;
         if (core::kDefinitive) OpenLobby();
         else { g_coopFromFirst = true; OpenGroup(kCoopGroup); }
@@ -3407,7 +3424,7 @@ bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param
         if (cmd >= kCmdButton && cmd < kCmdButton + kButtons) return ButtonCommand(cmd - kCmdButton);
         if (core::kDefinitive && PlayCommand(cmd)) return true;
     }
-    if (FrontCommand(cmd)) return true;
+    if (core::kDefinitive ? BookCommand(cmd) : FrontCommand(cmd)) return true;
     if (cmd == kCmdModOptionsMain || cmd == kCmdModOptionsPause) {
         if (g_available) Open(cmd == kCmdModOptionsPause);
         return true;
@@ -3462,7 +3479,6 @@ bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param
 // (built by 0x47FF60 from a static array: `push names; push count`), so "ModOptions" is appended to the
 // main menu's and the pause menu's arrays before the game builds those windows. Appending keeps every
 // index the game uses.
-std::vector<const char*> g_mainNames;   // the main menu's elements by their numbers (front.inc)
 void AddButtonToFocusOrder() {
     struct Site { uint32_t pushNames, pushCount, names; uint8_t count; const char* what; std::vector<const char*> own; };
     static std::vector<Site> sites = {
@@ -3475,6 +3491,7 @@ void AddButtonToFocusOrder() {
     if(Combined())sites[0].own={"Blizzard"};
     if (!core::HasBlizzard(Cfg()) && sites[0].own.size() == 2) sites[0].own.pop_back();   // v64: no such button
     if (FrontMode()) sites[0].own = { "Coop", "GoOn", "GoOnInfo", "Extras", "ExtrasBack" };
+    if (core::kDefinitive) sites[0].own = { "ModOptions", "Coop", "GoOn", "GoOnInfo", "Extras", "ExtrasBack", "AddGames", "ExtrasHead" };
     for (size_t i = 0; i < sites.size(); ++i) {
         const Site& s = sites[i];
         uint8_t* pn = game::Rva<uint8_t>(s.pushNames);
@@ -3520,7 +3537,7 @@ void PadBack() {
     const auto picking = [] { uint8_t* w = ChapterWindow(); return w && LevelWindow(w) != nullptr; };
     const bool b = (g_pad.load() & XINPUT_GAMEPAD_B) != 0, fresh = b && !was;
     was = b;
-    if (g_open || g_front || g_holdPad.On() || game::InLevel() || !game::WindowVisible(game::kDeskMainMenu)) { pressed = -1; return; }
+    if (g_open || g_front || g_bookOpen || g_holdPad.On() || game::InLevel() || !game::WindowVisible(game::kDeskMainMenu)) { pressed = -1; return; }
     if (fresh && Submenu() != 6) {
         pressed = Now();
         submenu = Submenu();
@@ -3549,8 +3566,20 @@ void TrackInput() {
     else if (mouse || key) g_usingPad = false;
 }
 
-int g_oldWanted = 0;                   // the classic level to start at the desktop's next update (StartWanted)
+// Each edition has its own way into a level, Settings and pause page; the other one's are not in the DLL.
+#ifdef SCIT_DEFINITIVE_BUILD
+#include "menu/definitive_front.inc"
+#include "menu/definitive_flow.inc"
+int g_front = 0;
+bool FrontCommand(int) { return false; }
+bool OpenFront(int) { return false; }
+void CloseFront(bool) {}
+#else
 #include "menu/front.inc"
+void CloseBook(bool) {}
+bool BookCommand(int) { return false; }
+bool OpenGames() { return false; }
+#endif
 
 void RunRestart() {
     if (g_restartStage == 0) return;
@@ -3647,7 +3676,7 @@ struct PadStep { WORD button; const char* what; std::function<void()> before; st
 std::vector<PadStep> g_pads;
 int g_padAt = -1, g_padStage = 0, g_padBad = 0;
 double g_padSince = 0;
-std::atomic<bool> g_testAhead{ false };
+std::atomic<bool> g_testAhead{ false }, g_testBack{ false };
 std::atomic<int> g_testPad{ -1 };   // -1 = not running, else the buttons held
 
 bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param);
@@ -4111,7 +4140,11 @@ void RunMenuCheck() {
     ++at;
 }
 
+#ifdef SCIT_DEFINITIVE_BUILD
 #include "menu/definitive_check.inc"
+#else
+void RunDefinitiveCheck() {}
+#endif
 
 void RunTour() {
     RossoTexts();
@@ -4184,7 +4217,11 @@ void Install(bool native_window) {
     }
     g_realCmd = reinterpret_cast<PFN_DeskCmd>(*slot);
     game::PatchPointer(slot, reinterpret_cast<void*>(&HookDeskCommand));
+#ifdef SCIT_DEFINITIVE_BUILD
+    game::AfterDeskUpdate(&BookAfterDesk);
+#else
     game::AfterDeskUpdate(&StartWanted);
+#endif
     if (!game::WatchDesk()) Log("The desktop's update differs: the title screen's version shows after the first click");
     g_nativeWindow = native_window;
     g_available = native_window;
@@ -4206,7 +4243,7 @@ void Install(bool native_window) {
 }
 
 bool Available() { return g_available; }
-bool IsOpen() { return g_open || g_front; }
+bool IsOpen() { return g_open || g_front || g_bookOpen; }
 bool PreviewSanta(SantaView& v){
     if(!g_open || !g_win || g_view!=View::Page || Cfg().fpsShell || g_cat!=0)return false;
     const bool list=Combined() && Pages()[size_t(g_page)].scrolls;   // v91: while the list shows its Preview rows, beside the window
@@ -4335,7 +4372,7 @@ bool PlayScreen(PlayDraw& d) {
     return true;
 }
 static void DragWeaponView(){
-    if(g_front)return;   // the wheel is the front's
+    if(g_front || g_bookOpen)return;   // the wheel is its own
     static bool held=false;
     const bool down=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
     const bool press=down&&!held;
@@ -4439,24 +4476,45 @@ void FeedKeys(const uint8_t* raw) {
     g_keyRight = (raw[0xCD] & 0x80) != 0;
 }
 void FeedStick(SHORT left_y, SHORT left_x) { g_stickY = left_y; g_stickX = left_x; }
-bool TestAhead() { return g_testAhead.load(); }
+short TestStick() { return g_testAhead ? short(32767) : g_testBack ? short(-32767) : short(0); }
 bool TestPad(WORD& buttons) {
     const int b = g_testPad.load();
     if (b < 0) return false;
     buttons = WORD(b);
     return true;
 }
-bool SwallowKeys() { return g_open || g_front || g_holdKeys.On(); }
-bool SwallowPad() { return g_open || g_front || g_holdPad.On(); }
+bool SwallowKeys() { return g_open || g_front || g_bookOpen || g_holdKeys.On(); }
+bool SwallowPad() { return g_open || g_front || g_bookOpen || g_holdPad.On(); }
+#ifdef SCIT_DEFINITIVE_BUILD
+bool OwnsInput() { return g_bookOpen || g_bookHold; }
+bool OwnTitle() { return false; }
+const front::View* FrontScreen() { return nullptr; }
+const book::View* BookScreen() { return BookPreview() || g_bookOpen ? &g_book : nullptr; }
+std::vector<std::wstring> SettingsWithoutPlace() { return BookMissing(); }
+#else
 bool OwnsInput() { return g_front != 0 || g_frontHold; }
 bool OwnTitle() {
     static const bool shot = [] { char b[16]{}; return GetEnvironmentVariableA("SCIT_UI_PREVIEW", b, sizeof b) && !strcmp(b, "title"); }();
     return FrontMode() && (g_ownTitle || shot);
 }
-const front::View* FrontScreen() {
-    if (!core::kDefinitive && FrontPreview()) return &g_view3;
-    return g_front ? &g_view3 : nullptr;
+const front::View* FrontScreen() { return FrontPreview() || g_front ? &g_view3 : nullptr; }
+const book::View* BookScreen() { return nullptr; }
+std::vector<std::wstring> SettingsWithoutPlace() { return {}; }
+#endif
+bool UsingPad() {
+    static const int preview = [] { char b[8]{}; return GetEnvironmentVariableA("SCIT_UI_PAD", b, sizeof b) ? atoi(b) : -1; }();   // developer pictures
+    if (preview >= 0) return preview != 0;
+    TrackInput();
+    return g_usingPad;
 }
+#ifdef SCIT_DEFINITIVE_BUILD
+bool Garden() {
+    static const bool preview = [] { char b[8]{}; return GetEnvironmentVariableA("SCIT_UI_SET", b, sizeof b) && atoi(b) == 6; }();
+    return preview || GardenNow();
+}
+#else
+bool Garden() { return false; }
+#endif
 
 bool ContinueGame() {
     if (!game::WindowVisible(game::kDeskPauseMenu)) return false;
@@ -4476,6 +4534,7 @@ bool StartShared(int episode, int level, int extra) {
     namespace rc = gameplay::random_chapter;
     if (!core::kDefinitive || !game::Desk()) return false;
     if (g_open) Close(true);   // waiting in the lobby, or anywhere else in the menu
+    if (g_bookOpen) CloseBook(true);
     if (extra > gameplay::coop::kOldMark) { UseLevels(7); return StartOld(extra - gameplay::coop::kOldMark); }
     if (episode == rc::kEpisode) {
         if (!scit::random::IsRosso(extra) || !rc::StartHard(extra)) return false;   // (it says why on the screen)
@@ -4486,6 +4545,7 @@ bool StartShared(int episode, int level, int extra) {
 int OldPlaying() { return OldLevelNow(); }
 int CastNow() { return core::kDefinitive ? PickNow() : 0; }
 
+#ifndef SCIT_DEFINITIVE_BUILD
 int g_startWanted = 0;
 void StartWanted() {
     if (opt::g_apply) { opt::g_apply = false; opt::Send(opt::kApply); Log("Resolution, shadows, controller or language: set through the game's own options"); }
@@ -4496,13 +4556,22 @@ void StartWanted() {
     g_startWanted = 0;
     if (!GameCommand(kCmdPlayLevel, at)) Log("Level %s could not be started", (std::to_string(at >> 8) + "-" + std::to_string(at & 255)).c_str());
 }
+#endif
 bool StartLevel(int episode, int level) {
     if (!g_realCmd || !game::Desk() || episode < 1 || episode > 255 || level < 1 || level > 255) return false;
     if (g_open) Close(true);   // a partner in co-op, taken along from the menu
     if (g_front) CloseFront(true);
+    if (g_bookOpen) CloseBook(true);
     g_fromSets = false;
     gameplay::heroes::Asked(episode);
-    if (!game::CommandsCount()) { g_startWanted = (episode << 8) | level; return true; }   // from the mod's own frame: at the desktop's next update
+    if (!game::CommandsCount()) {   // from the mod's own frame: at the desktop's next update
+#ifdef SCIT_DEFINITIVE_BUILD
+        g_later.push_back({ kCmdPlayLevel, (episode << 8) | level });
+#else
+        g_startWanted = (episode << 8) | level;
+#endif
+        return true;
+    }
     return GameCommand(kCmdPlayLevel, (episode << 8) | level);
 }
 
@@ -4640,8 +4709,12 @@ void OnFrame() {
         if (fire && list && FocusedElem() == focusBefore) StepList(dir);
         focusBefore = g_open ? FocusedElem() : -1;
     }
-    if (core::kDefinitive) PlayKeys();
+#ifdef SCIT_DEFINITIVE_BUILD
+    PlayKeys();
+    if (!BookPreview()) { WatchAdding(); OpenPausePage(); BookFrame(); NoteLevel(); DressMain(); }
+#else
     if (FrontMode() && !FrontPreview()) { FrontFrame(); NoteLevel(); DressMain(); }
+#endif
     CoopTick();
     RunTour();
 }

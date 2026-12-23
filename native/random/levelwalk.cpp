@@ -86,7 +86,7 @@ bool MeshBounds(const std::string& crf, float scaling, Box& b) {
 void MeshFoot(const std::string& d, float scaling, std::vector<Edge>& foot) {
     const auto u32 = [&](size_t at) { uint32_t v = 0; if (at + 4 <= d.size()) memcpy(&v, d.data() + at, 4); return v; };
     static const uint8_t kTail[8] = { 0x21, 0x80, 0x01, 0x0C, 0x20, 0, 0, 0 };
-    struct Part { std::vector<Vec3> at; size_t corners, triangles; };
+    struct Part { std::vector<Vec3> at; std::vector<float> light; size_t corners, triangles; };
     std::vector<Part> parts;
     float low = 1e9f, high = -1e9f;
     size_t from = 0x34;
@@ -95,7 +95,8 @@ void MeshFoot(const std::string& d, float scaling, std::vector<Edge>& foot) {
         for (size_t q = from; q < from + 600 && q + 8 < d.size(); ++q) {
             const size_t nv = u32(q), nt = u32(q + 4), v = q + 17 + nt * 6;
             if (!nv || nv > 65000 || !nt || nt > 65000 || v + nv * 40 > d.size() || memcmp(d.data() + v - 8, kTail, 8) != 0) continue;
-            Part a{ std::vector<Vec3>(nv), q + 8, nt };
+            Part a{ std::vector<Vec3>(nv), std::vector<float>(nv * 2), q + 8, nt };
+            memcpy(a.light.data(), d.data() + v + nv * 32 + 8 <= d.data() + d.size() - nv * 8 ? d.data() + v + nv * 32 + 8 : d.data() + v, nv * 8);
             for (size_t i = 0; i < nv; ++i) {
                 memcpy(&a.at[i], d.data() + v + i * 32, 12);
                 low = std::min(low, a.at[i].y); high = std::max(high, a.at[i].y);
@@ -108,7 +109,8 @@ void MeshFoot(const std::string& d, float scaling, std::vector<Edge>& foot) {
         if (!found) break;
     }
     const float still = low + 0.02f * (high - low);
-    for (const Part& a : parts)
+    for (size_t part = 0; part < parts.size(); ++part) {
+        const Part& a = parts[part];
         for (size_t t = 0; t < a.triangles; ++t) {
             uint16_t c[3];
             memcpy(c, d.data() + a.corners + t * 6, 6);
@@ -116,9 +118,19 @@ void MeshFoot(const std::string& d, float scaling, std::vector<Edge>& foot) {
             for (int k = 0; k < 3; ++k) {
                 const Vec3 &p = a.at[c[k]], &q = a.at[c[(k + 1) % 3]];
                 if (p.y > still || q.y > still || a.at[c[(k + 2) % 3]].y <= still || std::hypot(p.x - q.x, p.z - q.z) * scaling < 0.02f) continue;
-                foot.push_back({ p.x * scaling, p.z * scaling, q.x * scaling, q.z * scaling });
+                Edge e{ p.x * scaling, p.z * scaling, q.x * scaling, q.z * scaling, int(part) };
+                // 0.2 m up from it, and as far in from its ends: the lightmap is blurred at the borders of its squares.
+                const uint16_t r = c[(k + 2) % 3];
+                const float up = std::min(0.4f, 0.2f / std::max(0.01f, (a.at[r].y - low) * scaling)), in = std::min(0.4f, 0.2f / (std::hypot(p.x - q.x, p.z - q.z) * scaling));
+                const auto at = [&](float t, int j) {
+                    const float along = a.light[c[k] * 2u + j] * (1.f - t) + a.light[c[(k + 1) % 3] * 2u + j] * t;
+                    return along + (a.light[r * 2u + j] - along) * up;
+                };
+                e.au = at(in, 0); e.av = at(in, 1); e.bu = at(1.f - in, 0); e.bv = at(1.f - in, 1);
+                foot.push_back(e);
             }
         }
+    }
 }
 
 constexpr float kCell = 6.f;

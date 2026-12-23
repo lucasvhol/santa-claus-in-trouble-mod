@@ -102,14 +102,14 @@ void FillGames() {
     }
 }
 // Characters: Santa's three looks and Rosso's two, by santa_look (0-2) and rosso_look (3-4).
-const wchar_t* const kCastNames[kCast] = { L"Santa 2002", L"Santa HD", L"Santa Remake", L"Rosso 2004", L"Rosso Remake" };
+const wchar_t* const kCastNames[kCast] = { L"Santa Classic", L"Santa HD", L"Santa Deluxe", L"Rosso Classic", L"Rosso Deluxe" };
 bool CastHere(int i) {
     namespace he = gameplay::heroes;
     return i == 0 ? he::Here(he::kClassicSanta) : i < 3 || he::Here(he::kRosso);
 }
 bool CastChosen(int i) { return i < 3 ? Cfg().santa_look == i : Cfg().rosso_look == i - 3; }
 int CastAt() { return Cfg().hero == 2 && CastHere(3) ? 3 + std::clamp(Cfg().rosso_look, 0, 1) : std::clamp(Cfg().santa_look, 0, 2); }
-// Play: the hero who will go. "Original" (hero 0) is each game's own, so choosing him leaves the other game's hero alone.
+// Play: the hero who will go. "Default" (hero 0) is each game's own, so choosing him leaves the other game's hero alone.
 int OwnHero() { return Cfg().chapter_levels == 6 ? 2 : 1; }
 int PickNow() {
     const int who = Cfg().hero ? Cfg().hero : OwnHero();
@@ -130,7 +130,7 @@ void FillLevel(PlayDraw::Level& k, int set, int ch, int l) {
 int WhoNow() { return PickNow() < 3 ? 1 : 2; }
 int VersionsOf(int who) { return who == 1 ? 3 : 2; }
 void FillPick() {
-    static const wchar_t* const kVersions[2][3] = { { L"2002", L"HD", L"Remake" }, { L"2004", L"Remake", L"" } };
+    static const wchar_t* const kVersions[2][3] = { { L"Classic", L"HD", L"Deluxe" }, { L"Classic", L"Deluxe", L"" } };
     const int set = Cfg().chapter_levels, who = WhoNow(), first = who == 1 ? 0 : 3;
     g_play = PlayDraw{};
     g_play.screen = 4;
@@ -146,19 +146,19 @@ void FillPick() {
 }
 // The box beside the hero: what the thing looked at does; on Start (and on nothing at all) the level's own story.
 void PickStory(PlayDraw& d, int f) {
-    static const wchar_t* const kSays[kCast] = { L"The Santa of the first game, from your own copy of it.", L"Santa as in the HD game.",
-                                                 L"The HD Santa with finer cloth, fur and leather, and a smoother shape.", L"Rosso as in his own game.",
+    static const wchar_t* const kSays[kCast] = { L"The Santa of the first game (2002), from your own copy of it.", L"Santa as in the HD game.",
+                                                 L"The HD Santa with finer cloth, fur and leather, and a smoother shape.", L"Rosso as in his own game (2004).",
                                                  L"Rosso with four times the detail: round where he was angular, and a sharper picture on him." };
     const auto& rows = Pages()[size_t(g_page)].rows;
     const int who = PickNow();
     if (f == kPick0) {
         d.storyTitle = d.hero.name;
-        d.story = Utf8(!CastHere(3) ? L"Rosso is not imported yet: run definitive-import.exe with your copy of Rosso Rabbit in Trouble."
+        d.story = Utf8(!CastHere(3) ? L"Rosso is not here yet: Extras, Add Your Old Games."
                                     : who < 3 ? L"He came for the presents, and he runs for the vegetables too. Left or right: Rosso goes instead."
                                               : L"A rabbit in a hurry, in the snow as well. Left or right: Santa goes instead.");
     } else if (f == kPick0 + 1) {
         d.storyTitle = Utf8(kCastNames[who]);
-        d.story = Utf8(who < 3 && !CastHere(0) ? std::wstring(kSays[who]) + L" 2002 is not imported yet: run definitive-import.exe with your copy of that game." : std::wstring(kSays[who]));
+        d.story = Utf8(who < 3 && !CastHere(0) ? std::wstring(kSays[who]) + L" The Classic one is not here yet: Extras, Add Your Old Games." : std::wstring(kSays[who]));
     } else if (f >= kOpt0 && f < kOpt0 + kPlayRows && f - kOpt0 < int(rows.size())) {
         const Row& r = rows[size_t(f - kOpt0)];
         d.storyTitle = Utf8(r.label);
@@ -353,7 +353,6 @@ void PickChapter(int c) {
 }
 void PressCard(int i) {
     if (g_view != View::Games || i < 0 || i >= kCards) return;
-    if (g_checkStart) { g_checkStart = 0; Close(true); GameCommand(8, 1); return; }   // the developer check: the pause menu's Quit
     if (!GameHere(kGameSets[i])) { PlayMenuSound(4); return; }
     UseLevels(kGameSets[i]);
     PlayMenuSound(0);
@@ -376,6 +375,7 @@ void BackToLevels() { const int l = g_level; OpenLevels(g_chosen); FocusOn(kLvl0
 bool StartOld(int n) {
     uint8_t* s = nullptr;
     if (!g_realCmd || !game::Desk() || n < 1 || n > 10) return false;
+    if (!game::CommandsCount()) { g_oldWanted = n; return true; }   // from the mod's own frame: at the desktop's next update
     g_fromSets = false;
     gameplay::heroes::Asked(1);
     __try {
@@ -484,7 +484,7 @@ std::wstring PlayHelp(int f) {
     const int set = Cfg().chapter_levels;
     if (g_view == View::Games && f >= kCard0 && f < kCard0 + kCards) {
         const int s = kGameSets[f - kCard0];
-        return GameHere(s) ? std::wstring(SetInfo(s)) : L"Not imported yet: run definitive-import.exe with your copy of Rosso Rabbit in Trouble.";
+        return GameHere(s) ? std::wstring(SetInfo(s)) : L"Not here yet: Extras, Add Your Old Games.";
     }
     if (LobbyPage()) {
         switch (LobbyNow()) {
@@ -499,10 +499,10 @@ std::wstring PlayHelp(int f) {
     }
     if (CastPage() && f >= kCast0 && f < kCast0 + kCast) {
         const int i = f - kCast0;
-        if (!CastHere(i)) return i ? L"Not imported yet: run definitive-import.exe with your copy of Rosso Rabbit in Trouble."
-                                   : L"Not imported yet: run definitive-import.exe with your copy of the 2002 game.";
-        static const wchar_t* const kSays[kCast] = { L"The Santa of the first game, from your own copy of it.", L"Santa as in the HD game.",
-                                                     L"The HD Santa with finer cloth, fur and leather, and a smoother shape.", L"Rosso as in his own game.",
+        if (!CastHere(i)) return i ? L"Not here yet: Extras, Add Your Old Games."
+                                   : L"Not here yet: Extras, Add Your Old Games.";
+        static const wchar_t* const kSays[kCast] = { L"The Santa of the first game (2002), from your own copy of it.", L"Santa as in the HD game.",
+                                                     L"The HD Santa with finer cloth, fur and leather, and a smoother shape.", L"Rosso as in his own game (2004).",
                                                      L"Rosso with four times the detail: round where he was angular, and a sharper picture on him." };
         return kSays[i];
     }

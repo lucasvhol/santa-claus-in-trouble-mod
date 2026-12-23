@@ -83,7 +83,9 @@ Tex Dds(const std::string& d) {
     return t;
 }
 struct Part { std::vector<V3> p, n; std::vector<float> uv, luv, uv2; std::vector<uint16_t> ix; const Tex *tex = nullptr, *over = nullptr; };
-bool g_soft = true;   // the houses and walls without the black at their feet (not in the plain look, nor in Rosso's levels)
+// GROUND=partial: Grounded scenery on Partial, no walls and hills down to the valley.
+bool Partial() { const char* g = getenv("GROUND"); return g && !strcmp(g, "partial"); }
+bool g_soft = true;   // the houses and walls without the black at their feet (not in the plain look)
 struct World {
     std::string root;
     std::map<std::string, Tex> tex;
@@ -130,6 +132,7 @@ struct World {
             std::string lower = name;
             for (char& ch : lower) ch = char(tolower(uint8_t(ch)));
             const bool own = g_soft && (lower.rfind("house", 0) == 0 || lower.rfind("kamin", 0) == 0 || lower.rfind("wall_", 0) == 0 || lower.rfind("buildwall_", 0) == 0);
+            const bool house = lower.rfind("house", 0) == 0 || lower.rfind("kamin", 0) == 0;
             const std::string pic = k < pics.size() ? pics[k] : pics.empty() ? "" : pics.back();
             auto [t, f2] = tex.emplace(pic, Tex{});
             if (f2) { t->second = Dds(Read(root + "/textures/" + pic + ".dds")); if (t->second.w < 2) printf("picture missing: '%s' for %s\n", pic.c_str(), name.c_str()); }
@@ -144,10 +147,13 @@ struct World {
                 else if (pic == "hills_01_c") for (float& q : a.uv) q = std::min(q, 0.985f);   // it ends at its edge
             }
             if (const auto o = overs.find(k); o != overs.end()) {
-                auto [t2, f3] = tex.emplace(o->second + (own ? "~" : ""), Tex{});
+                auto [t2, f3] = tex.emplace(o->second + (!own ? "" : house ? "~house" : "~"), Tex{});
                 if (f3) {
                     std::string dds = Read(root + "/textures/" + o->second + ".dds");
-                    if (own) for (const auto& fade : scit::rendering::backdrop::plan::kFades) if (o->second == fade.picture) scit::rendering::backdrop::plan::SoftenFade(dds, fade.u0, fade.v0, fade.u1, fade.v1, fade.left);
+                    if (own) for (const auto& fade : scit::rendering::backdrop::plan::kFades) if (o->second == fade.picture) {
+                        const char* real = getenv("REAL");
+                        scit::rendering::backdrop::plan::SoftenFade(dds, fade.u0, fade.v0, fade.u1, fade.v1, house ? scit::rendering::backdrop::plan::HouseFade(real && !strcmp(real, "day")).left : fade.left);
+                    }
                     t2->second = Dds(dds);
                 }
                 a.over = &t2->second;
@@ -234,6 +240,7 @@ void Draw(const std::vector<Tri>& tris, const View& v, int W, int H, uint8_t* ou
         }
     }
 }
+const level::Lightmap* g_lightmap = nullptr;   // the level's, for LightFeet
 #include "scene_draw.inc"
 } // namespace
 int main(int argc, char** argv) {
@@ -262,11 +269,11 @@ int main(int argc, char** argv) {
     level::Level lv; level::Lightmap lm; std::string raw, err;
     if (!level::Unpack(Read(base + ".dat"), raw, &lv, err) || !level::ParseLightmap(Read(base + ".lmd"), lm, err)) { printf("%s\n", err.c_str()); return 1; }
     std::vector<bake::Page> pages(lm.pages.size());
+    if (strcmp(argv[2], "looks")) g_lightmap = &lm;
     for (size_t i = 0; i < pages.size(); ++i) if (!bake::DecodePage(Read(dir + "/textures/" + lm.pages[i] + ".dds"), pages[i])) printf("page %s unreadable\n", lm.pages[i].c_str());
     std::map<std::pair<uint32_t, uint32_t>, const level::LightEntry*> light;
     for (auto& e : lm.entries) light[{ e.record, e.part }] = &e;
-    if (const char* look = getenv("REAL"); (look && !strcmp(look, "plain")) || getenv("BLACKFEET")) g_soft = false;
-    for (const auto& r : lv.records) if (const auto e = els.find(r.element); r.kind && e != els.end() && e->second.res.rfind("rr_", 0) == 0) g_soft = false;
+    if (const char* look = getenv("REAL"); (look && !strcmp(look, "plain")) || getenv("BLACKFEET") || Partial()) g_soft = false;
     std::vector<Tri> tris;
     V3 lo{ 1e9f, 1e9f, 1e9f }, hi{ -1e9f, -1e9f, -1e9f };
     for (size_t i = 0; i < lv.records.size(); ++i) {
@@ -310,7 +317,7 @@ int main(int argc, char** argv) {
         std::string et, pt;
         read("settings/elements.txt", et); read("settings/physics.txt", pt);
         et = own::With(et, own::kElements); pt = own::With(pt, own::kPhysics);
-        const bp::Plan p = bp::Make(lv, levelwalk::LoadElements(et, pt, read));
+        const bp::Plan p = bp::Make(lv, levelwalk::LoadElements(et, pt, read), !Partial());
         const bp::Field f = bp::MakeField(p, p.rosso ? 2.f : 4.f);
         g_night = !strcmp(scene, "night");
         g_mistFrom = p.routeLow - 19.5f;

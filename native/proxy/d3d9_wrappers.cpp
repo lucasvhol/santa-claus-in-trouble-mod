@@ -226,6 +226,7 @@ WrappedD3D9Device::~WrappedD3D9Device() {
     rendering::logos::Release();
     rendering::suit::OnDeviceGone();
     rendering::partner_santa::OnDeviceGone();
+    rendering::foot_fit::OnDeviceGone();
     gameplay::first_person::OnDeviceGone();
     shooter::view::OnDeviceGone();
     rendering::backdrop::OnDeviceGone();
@@ -347,6 +348,7 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::Present(CONST RECT* pSourceRect, CO
         const bool open = input::InputManager::Instance().IsOverlayOpen();
         rendering::world_camera::OnFrameEnd();   // v10: the camera of the frame just drawn (ghost marker)
         rendering::partner_santa::OnFrameEnd(cfg);  // v14: my pose of this frame, for co-op
+        rendering::foot_fit::OnFrameEnd();
         auto& overlayR = overlay::OverlayRenderer::Instance();
         if (real_->TestCooperativeLevel() == D3D_OK) {
             overlayR.Preload(real_);   // v17: the art before it is needed
@@ -536,7 +538,7 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::DrawIndexedPrimitive(D3DPRIMITIVETY
     rendering::backdrop::NoteDraw(PrimitiveType, BaseVertexIndex, MinVertexIndex, NumVertices, startIndex, primCount);   // v94
     const bool bothSides = rendering::backdrop::BeforeDraw(real_);
     rendering::suit::BeforeDraw(real_, NumVertices, primCount);   // v17.1: your own suit colour
-    rendering::foot_fit::BeforeDraw(real_, NumVertices, primCount);   // v22.1
+    rendering::foot_fit::BeforeDraw(real_, BaseVertexIndex, NumVertices, primCount);   // v22.1
     rendering::creature_skin::BeforeDraw(real_, NumVertices, primCount);   // v117
     const HRESULT hr = real_->DrawIndexedPrimitive(PrimitiveType, BaseVertexIndex, MinVertexIndex, NumVertices, startIndex, primCount);
     rendering::creature_skin::AfterDraw(real_);

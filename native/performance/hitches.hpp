@@ -15,6 +15,8 @@ bool Vsync();
 void Frame(double game, double modBefore, double modAfter, double screen, double limiter);
 // v46: the mod's work after the picture starts this part of it (nullptr: done). The slowest one is named in the record.
 void Step(const char* name);
+// Developer check: the pictures since the last call, how long each took on average and how much of that was only waiting for the limiter.
+int Taken(double& ms, double& waited);
 void Summary();                  // the level or the game ends
 
 } // namespace scit::performance::hitches

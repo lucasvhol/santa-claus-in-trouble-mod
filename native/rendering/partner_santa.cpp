@@ -314,7 +314,7 @@ void AfterDraw(IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, INT base, UINT minI
     if (!g_show || (!other && g_plocal.size() < nb)) return;
     if (other && (part != partner_hero::Part::Body || !partner_hero::Ready(dev, g_phero) || int(g_plocal.size()) != partner_hero::Bones(g_phero))) return;
     const UINT pb = other ? UINT(g_plocal.size()) : nb;           // his bones may be more or fewer than mine
-    const UINT count = std::max(g_big.count, pb * UINT(per));
+    const UINT count = std::max(g_big.count, (pb + (pb == 47 ? 1u : 0u)) * UINT(per));   // (47: Santa without the tip of his right boot, see below)
     if (g_big.start + count > 239) return;                       // the shader's lights begin there
     UploadTexture(dev);
     const int stage = other || (core::kDefinitive && mine != gameplay::heroes::kSanta) ? -1 : SuitStage(dev);
@@ -331,9 +331,9 @@ void AfterDraw(IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, INT base, UINT minI
         sk::ReadBone(wr.layout, wv, w);
         sk::WriteBone(wr.layout, sk::Apply(sk::YawMove(g_feet, g_yaw, g_ppos, g_pyaw), w), worldRegs);
     }
-    // The HD Santa's file asks for one bone more than he has (322 vertices of the left toe), so there the shader reads what lies after
-    // his: for another hero that would be one of my bones. The toe's own neighbour is in place of it.
-    if (other) {
+    // The HD Santa's file asks for one bone more than he has (322 points of the right boot's tip), so there the shader reads what lies after
+    // his: one of my bones, or something left there long ago. The toe's own neighbour is in place of it (for my own Santa: ff::ToeTip).
+    {
         const float* last = regs.data() + size_t(pb - 1) * per * 4;
         for (UINT i = pb; i < count / UINT(per); ++i) std::memcpy(regs.data() + size_t(i) * per * 4, last, size_t(per) * 16);
     }

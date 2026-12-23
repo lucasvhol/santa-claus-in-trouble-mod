@@ -51,7 +51,7 @@ struct FontData {
 
 struct UiRow; // defined in the .cpp
 }
-namespace scit::menu { struct ListDraw; struct PlayDraw; namespace front { struct View; } }
+namespace scit::menu { struct ListDraw; struct PlayDraw; namespace front { struct View; } namespace book { struct View; } }
 namespace scit::overlay {
 
 class OverlayRenderer {
@@ -139,6 +139,12 @@ private:
     void Circle(float cx, float cy, float radius, D3DCOLOR c);
     void Tri(float x0, float y0, float x1, float y1, float x2, float y2, D3DCOLOR c);
     void DrawGiftFinder(float W);
+    void CleanLine(float px, float x, float cy, const std::string& s, D3DCOLOR c);   // overlay_guides.inc: the Definitive edition's guides in a level
+    void PaperTag(float x, float y, float w, float h, float u, bool garden);
+    void SmoothTri(float x0, float y0, float x1, float y1, float x2, float y2, D3DCOLOR c);
+    void CollectIcon(int family, int kind, float cx, float cy, float h);
+    void DrawCompass(IDirect3DDevice9* device, float W, float H);
+    void DrawCheckpoints(IDirect3DDevice9* device, const core::ModConfig& cfg, float W, float H);
     void DrawTravel(float W, float H);
     void CandyRing(float cx, float cy, float r0, float r1, int segments, float phase);
     void GiftIcon(float x, float y, float size, D3DCOLOR box, D3DCOLOR ribbon);
@@ -153,10 +159,11 @@ private:
 
     // --- UI
     float S(float units) const;
-    void DrawHud(core::ModConfig& cfg, float W, float H, bool overlay_open);
+    void DrawHud(IDirect3DDevice9* device, core::ModConfig& cfg, float W, float H, bool overlay_open);
     void DrawList(const menu::ListDraw& list, float W, float H);   // v91: switches, pills, headers, scroll bar, pointer
     void DrawPlay(IDirect3DDevice9* device, const menu::PlayDraw& d, const core::ModConfig& cfg);   // the Definitive edition's Play and Levels
     void DrawFront(IDirect3DDevice9* device, const menu::front::View& v, const core::ModConfig& cfg, float W, float H);   // the way into a level (menu/front.hpp)
+    void DrawBook(IDirect3DDevice9* device, const menu::book::View& v, const core::ModConfig& cfg, float W, float H);   // the Definitive edition's Settings
     float play_w_ = 0.f, play_h_ = 0.f;
     void DrawMenu(core::ModConfig& cfg, float W, float H);
     void BuildRows(core::ModConfig& cfg, std::vector<UiRow>& rows);

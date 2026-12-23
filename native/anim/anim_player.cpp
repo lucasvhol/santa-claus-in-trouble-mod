@@ -101,6 +101,10 @@ AheadSet g_ahead[3];
 bool plusMotion=false;
 santa_anim::RuntimeClip plusJump,plusStand[santa_anim::kStCount];
 santa_anim::RuntimeClip g_turnStep[2], g_stop[2];   // left, right; the right boot ahead, the left
+santa_anim::RuntimeClip plusTurn[2], plusStop[2];
+santa_anim::RuntimeClip plusSoar, plusFall, plusDash[8];   // Deluxe: thrown up, a long fall; the dash on the ground and in the air, each four ways
+bool g_plusDashBuilt = false;
+santa_anim::RuntimeClip plusExtra[santa_anim::kExCount];
 bool g_steps = false;                               // the new footwork is on
 santa_anim::RuntimeClip g_ledge[santa_anim::kLeCount];   // v19.1
 bool g_ledgeBuilt = false;
@@ -199,19 +203,24 @@ bool EnsureClips(void* object) {
                                                        { santa_anim::AheadWalk(), santa_anim::AheadJog(), santa_anim::AheadRun(), santa_anim::AheadSprint() } };
             const santa_anim::SideGait back[2] = { santa_anim::BackWalk(), santa_anim::BackRun() };
             g_enhBuilt = true;
+            const bool rabbit = santa_anim::HasEars(g_bones);   // his idle never stands still: his Deluxe clips have a pose of their own to build on
+            const santa_anim::Clip stands = rabbit ? santa_anim::MakeRest(g_idle, g_bones) : g_idle;
             for(int i=0;i<4;++i){
                 auto& gait=ahead[2][i]; gait=ahead[0][i];
                 gait=santa_anim::PlusGait(gait,i);
+                if(rabbit)gait=santa_anim::HopGait(gait,i);
             }
             for (int k = 0; k < 3; ++k)
                 for (int i = 0; i < 4; ++i) {
                     g_aheadSpeed[i] = ahead[k][i].speed;   // the same in both
-                    g_enhBuilt &= ready(g_ahead[k].clip[i], santa_anim::MakeSideGait(walk, g_idle, g_bones, 0.f, ahead[k][i]), "run");
+                    g_enhBuilt &= ready(g_ahead[k].clip[i], santa_anim::MakeSideGait(walk, k == 2 ? stands : g_idle, g_bones, 0.f, ahead[k][i]), "run");
                     g_ahead[k].lean[i] = santa_anim::PrepareLean(g_ahead[k].clip[i].clip);
                 }
             for (int i = 0; i < 2; ++i) {
                 g_enhBuilt &= ready(g_turnStep[i], santa_anim::MakeTurnSteps(g_idle, g_bones, i == 1), "turn");
                 g_enhBuilt &= ready(g_stop[i], santa_anim::MakeStop(g_idle, g_bones, i == 1), "stop");
+                g_enhBuilt &= ready(plusTurn[i], santa_anim::MakeTurnSteps(stands, g_bones, i == 1), "plus turn");
+                g_enhBuilt &= ready(plusStop[i], santa_anim::MakeStop(stands, g_bones, i == 1, &walk), "plus stop");
             }
             for (int i = 0; i < 2; ++i) {
                 g_backSpeed[i] = back[i].speed;
@@ -219,13 +228,18 @@ bool EnsureClips(void* object) {
             }
             for (int i = 0; i < santa_anim::kStCount; ++i) g_enhBuilt &= ready(g_stand[i], santa_anim::MakeStand(g_idle, g_bones, i), "stand");
             for(int i=0;i<santa_anim::kStCount;++i)
-                g_enhBuilt &= ready(plusStand[i],santa_anim::MakeStand(g_idle,g_bones,i,true),"plus stand");
-            g_enhBuilt &= ready(plusJump,santa_anim::MakeJump(walk,g_idle,g_bones,true),"plus jump");
+                g_enhBuilt &= ready(plusStand[i],santa_anim::MakeStand(stands,g_bones,i,true,&walk),"plus stand");
+            g_enhBuilt &= ready(plusJump,santa_anim::MakeJump(walk,stands,g_bones,true),"plus jump");
             g_enhBuilt &= ready(g_jump, santa_anim::MakeJump(walk, g_idle, g_bones), "jump");
             // The rabbit's idle never stands still and his skeleton turns other ways: his flip is made from whole poses.
-            const bool rabbit = santa_anim::HasEars(g_bones);
             g_enhBuilt &= ready(g_flip, rabbit ? santa_anim::MakeSomersault(walk, g_idle, g_bones) : santa_anim::MakeMove(santa_anim::kMvJump3, g_idle, g_bones), "double jump");
-            g_enhBuilt &= ready(g_plusFlip, rabbit ? santa_anim::MakeSomersault(walk, g_idle, g_bones, true) : santa_anim::MakeMove(santa_anim::kMvJump3, g_idle, g_bones), "plus double jump");
+            g_enhBuilt &= ready(g_plusFlip, santa_anim::MakeSomersault(walk, stands, g_bones, true), "plus double jump");
+            g_enhBuilt &= ready(plusSoar, santa_anim::MakeAir(walk, stands, g_bones, false), "thrown up");
+            g_enhBuilt &= ready(plusFall, santa_anim::MakeAir(walk, stands, g_bones, true), "long fall");
+            for (int i = 0; i < santa_anim::kExCount; ++i) g_enhBuilt &= ready(plusExtra[i], santa_anim::MakeExtra(walk, stands, g_bones, i), "extra");
+            g_plusDashBuilt = true;
+            for (int i = 0; i < 8 && g_plusDashBuilt; ++i)
+                g_plusDashBuilt = ready(plusDash[i], santa_anim::MakeDive(santa_anim::kMvGlide + i, walk, stands, g_bones, true), "plus dash");
             g_ledgeBuilt = !core::kDefinitive;
             for (int i = 0; g_ledgeBuilt && i < santa_anim::kLeCount; ++i) g_ledgeBuilt &= ready(g_ledge[i], santa_anim::MakeLedge(walk, g_idle, g_bones, i), "ledge");
         }
@@ -313,6 +327,31 @@ void CallWithIdle(void* object, int state, float dt) {
     table[5] = own;
 }
 
+const void* PlaysNow(void* object) {
+    __try { return object ? *reinterpret_cast<void**>(static_cast<uint8_t*>(object) + kAnimator + 0x80) : nullptr; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+}
+// The level's last present. Counted a few times a second; one that was found already as the level began is no news.
+double g_foundAt = -100.0;
+bool g_stoodCheering = false;
+double Seconds() { return double(GetTickCount64()) / 1000.0; }
+bool LastFound() {
+    static double next = 0.0;
+    static int left = -1, all = 0;
+    const double now = Seconds();
+    if (now >= next) {
+        next = now + 0.2;
+        int total = 0, got = 0;
+        if (!game::CountPresents(total, got)) left = -1;
+        else {
+            if (left > 0 && got == total && total == all) { g_foundAt = now; g_stoodCheering = false; Log(LogLevel::Info, "all %d found here: he is glad", total); }
+            left = total - got;
+            all = total;
+        }
+    }
+    return now - g_foundAt < 2.5;
+}
+
 // Every update, also while a move of the mod plays its own clip: the chooser has to know when he left the floor.
 loco::Output FollowMotion(int state, float dt, const gameplay::moves::Motion& m) {
     loco::Input in;
@@ -333,7 +372,15 @@ loco::Output FollowMotion(int state, float dt, const gameplay::moves::Motion& m)
     in.turn = g_turn;
     in.steps = g_steps;
     in.plus = plusMotion;
-    return g_loco.Step(in);
+    if (plusMotion) {
+        in.riding = m.riding;
+        in.cheer = LastFound();
+        in.cold = !gameplay::heroes::RossoLevel();
+        in.rests = !g_wasCustom && PlaysNow(g_lastObject) == &plusStand[santa_anim::kStBreathe].native;
+    }
+    const loco::Output out = g_loco.Step(in);
+    if (out.pose == loco::Pose::Cheer) g_stoodCheering = true;
+    return out;
 }
 
 // v19: plays Santa's own movement with the enhanced clips. False = the game's chooser is wanted.
@@ -373,10 +420,14 @@ bool PlayEnhanced(void* object, int state, float dt, uint8_t* player, const game
         break;
     }
     case loco::Pose::Turn: {   // v22
-        santa_anim::RuntimeClip& rc = g_turnStep[o.gait];
+        santa_anim::RuntimeClip& rc = (plusMotion ? plusTurn : g_turnStep)[o.gait];
         ok = PlayCustom(object, &rc.native, true, fresh, std::clamp(std::fabs(g_turn) / santa_anim::kTurnSpeed, 0.45f, 1.8f), 0.f, 0.12f);
         break;
     }
+    case loco::Pose::Soar:
+    case loco::Pose::Fall:
+        ok = PlayCustom(object, &(o.pose == loco::Pose::Soar ? plusSoar : plusFall).native, true, fresh, 1.f, 0.f, o.pose == loco::Pose::Soar ? 0.09f : 0.16f);
+        break;
     case loco::Pose::Jump: {
         static float phase = 0.f;   // eased: a bounce throws the speed (and so the pose) right back to the take-off
         phase = fresh ? o.phase : phase + (o.phase - phase) * (1.f - std::exp(-dt / 0.035f));
@@ -389,9 +440,17 @@ bool PlayEnhanced(void* object, int state, float dt, uint8_t* player, const game
     case loco::Pose::Settle: {
         santa_anim::RuntimeClip& one = o.pose == loco::Pose::Flip ? (plusMotion ? g_plusFlip : g_flip) : (plusMotion?plusStand:g_stand)[o.pose == loco::Pose::Land ? santa_anim::kStLand
                                     : o.pose == loco::Pose::LandHard ? santa_anim::kStLandHard : santa_anim::kStSettle];
-        santa_anim::RuntimeClip& rc = o.pose == loco::Pose::Settle && g_steps ? g_stop[leftAhead ? 1 : 0] : one;
+        santa_anim::RuntimeClip& rc = o.pose == loco::Pose::Settle && g_steps ? (plusMotion ? plusStop : g_stop)[leftAhead ? 1 : 0] : one;
         ok = PlayCustom(object, &rc.native, false, fresh || o.serial != g_lastSerial, rc.clip.duration / o.length, o.phase,
                         o.pose == loco::Pose::Settle ? 0.12f : plusMotion?.044f:.06f);
+        break;
+    }
+    case loco::Pose::Wobble:
+    case loco::Pose::Cheer:
+    case loco::Pose::Shiver:
+    case loco::Pose::Stamp: {
+        santa_anim::RuntimeClip& rc = plusExtra[int(o.pose) - int(loco::Pose::Wobble)];
+        ok = PlayCustom(object, &rc.native, false, fresh || o.serial != g_lastSerial, rc.clip.duration / o.length, o.phase, o.pose == loco::Pose::Wobble ? .044f : o.pose == loco::Pose::Cheer ? .08f : .18f);
         break;
     }
     case loco::Pose::Idle:
@@ -450,6 +509,7 @@ extern "C" void __stdcall ScitAnimDispatch(void* object, int state, float dt) {
     }
     if (req.clip >= 0 && req.clip < santa_anim::kMvCount && g_loaded && g_built[req.clip]) {
         santa_anim::NativeClip* clip = &(req.fine && g_stuntBuilt[req.clip] ? g_stunt : g_move)[req.clip].native;
+        if (plusMotion && g_plusDashBuilt && req.clip >= santa_anim::kMvGlide && req.clip <= santa_anim::kMvDiveB) clip = &plusDash[req.clip - santa_anim::kMvGlide].native;
         const bool loops = santa_anim::MoveClipLoops(req.clip);
         const bool restart = object != g_lastObject || req.serial != g_lastSerial || req.clip != g_lastClip;
         const float speed = loops ? 1.f : clip->duration / std::max(0.05f, req.length);
@@ -575,5 +635,6 @@ void Install() {
 }
 
 const char* Status() { return g_status; }
+bool Cheering() { return plusMotion && !g_stoodCheering && Seconds() - g_foundAt < 1.3; }
 
 } // namespace scit::anim

@@ -147,7 +147,7 @@ bool LevelShown();   // InLevel, and still in the window after a level (the desk
 bool WindowVisible(uint32_t desk_offset);   // a desk window (main / pause / game over) is shown
 bool Paused();                   // pause menu or game over on screen
 bool SessionLevel(int& episode, int& level);
-void CountClassicLevels(bool on);   // Classic Mode's ten (episode 0) are levels like any other then: Rewrapped
+void CountClassicLevels(bool on);   // Classic Mode's ten (episode 0) are levels like any other then: Rewrapped, the Definitive edition
 
 // Presents in the current level: total and collected (false outside a level).
 bool CountPresents(int& total, int& collected);

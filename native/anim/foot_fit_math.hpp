@@ -43,7 +43,10 @@ inline Mat FromTo(V a, V b) {
 // ---- Santa's skeleton ----
 constexpr size_t kPelvis = 2;
 constexpr size_t kLeg[2][5] = { { 38, 39, 40, 41, 42 }, { 43, 44, 45, 46, 47 } };   // thigh, calf, foot, toes, their tip; left, right
-constexpr size_t kBones = 47;              // what the body's draw is given (the last toe tip carries nothing)
+constexpr size_t kBones = 47;              // what the game gives the body's draw: all but the tip of his right boot (bone 47, see ToeTip)
+struct Skeleton { size_t pelvis = kPelvis; size_t leg[2][5] = { { 38, 39, 40, 41, 42 }, { 43, 44, 45, 46, 47 } }; size_t bones = kBones; float ankleHigh = 0.111f, ballHigh = 0.007f; };   // high: standing flat
+inline const Skeleton kSantaBones{};
+inline const Skeleton kRabbitBones{ 2, { { 37, 38, 39, 41, 40 }, { 42, 43, 44, 46, 45 } }, 47, 0.148f, 0.009f };   // the Definitive edition's (his "toe" is the heel, the ball the bone after it)
 using Bind = std::vector<V>;               // where each joint is in the unposed model
 inline Bind BindPositions(const std::vector<std::array<float, 16>>& inverse) {   // santa_skin ReadBindMatrices
     Bind b(inverse.size());
@@ -67,17 +70,17 @@ inline skin::Bone34 Move(const skin::Bone34& b, const Mat& r, V from, V to) {
 inline float ScaleOf(const skin::Bone34& b) { return std::sqrt(b.r[0][0] * b.r[0][0] + b.r[1][0] * b.r[1][0] + b.r[2][0] * b.r[2][0]); }
 
 struct Leg { V hip, knee, ankle, ball; };
-inline Leg LegOf(const std::vector<skin::Bone34>& m, const Bind& bind, int side) {
-    const size_t* i = kLeg[side];
+inline Leg LegOf(const std::vector<skin::Bone34>& m, const Bind& bind, int side, const Skeleton& k = kSantaBones) {
+    const size_t* i = k.leg[side];
     return { At(m[i[0]], bind[i[0]]), At(m[i[1]], bind[i[1]]), At(m[i[2]], bind[i[2]]), At(m[i[3]], bind[i[3]]) };
 }
 // Are these Santa's bones in the order we think? A joint is in the same place seen from both bones that meet there.
-inline bool IsSkeleton(const std::vector<skin::Bone34>& m, const Bind& bind) {
-    if (m.size() < kBones || bind.size() < kBones) return false;
-    const float s = ScaleOf(m[kPelvis]);
+inline bool IsSkeleton(const std::vector<skin::Bone34>& m, const Bind& bind, const Skeleton& b = kSantaBones) {
+    if (m.size() < b.bones || bind.size() < b.bones) return false;
+    const float s = ScaleOf(m[b.pelvis]);
     if (!(s > 0.3f && s < 4.f)) return false;
-    for (const auto& leg : kLeg) {
-        if (Len(At(m[kPelvis], bind[leg[0]]) - At(m[leg[0]], bind[leg[0]])) > 0.06f * s) return false;
+    for (const auto& leg : b.leg) {
+        if (Len(At(m[b.pelvis], bind[leg[0]]) - At(m[leg[0]], bind[leg[0]])) > 0.06f * s) return false;
         for (int k = 0; k < 3; ++k)   // (the steps may stretch a leg by a tenth)
             if (Len(At(m[leg[k]], bind[leg[k + 1]]) - At(m[leg[k + 1]], bind[leg[k + 1]])) > 0.06f * s) return false;
     }
@@ -86,13 +89,12 @@ inline bool IsSkeleton(const std::vector<skin::Bone34>& m, const Bind& bind) {
 
 // The floor under one boot, in model units and axes: its height over the floor he stands on, and which way it faces.
 struct Ground { float up = 0.f; V n{ 0, 1, 0 }; };
-constexpr float kAnkleHigh = 0.111f, kBallHigh = 0.007f;   // standing flat
 
 // Lowers the body so the lower boot can reach, bends the legs so each ankle is as high over its own floor as it was over
 // the flat one, and tilts a boot that is down to lie on it. A leg never gets longer.
-inline void Fit(std::vector<skin::Bone34>& m, const Bind& bind, const Ground (&g)[2]) {
-    const float s = ScaleOf(m[kPelvis]);
-    const Leg was[2] = { LegOf(m, bind, 0), LegOf(m, bind, 1) };
+inline void Fit(std::vector<skin::Bone34>& m, const Bind& bind, const Ground (&g)[2], const Skeleton& sk = kSantaBones) {
+    const float s = ScaleOf(m[sk.pelvis]);
+    const Leg was[2] = { LegOf(m, bind, 0, sk), LegOf(m, bind, 1, sk) };
     // The hips go with the slope as far as a body does (his shins are short: the knees alone can't make up for much).
     const V mid = (was[0].hip + was[1].hip) * 0.5f, across = was[0].hip - was[1].hip;
     const float tip = std::clamp(std::atan2(g[0].up - g[1].up, std::max(0.05f * s, Len(across))) * 0.68f, -0.4f, 0.4f);
@@ -105,14 +107,14 @@ inline void Fit(std::vector<skin::Bone34>& m, const Bind& bind, const Ground (&g
         drop = std::min(drop, std::max(0.f, hips[k][1] - was[k].ankle[1] - g[k].up - 1.04f * std::fabs(l1 - l2)));
     }
     for (size_t i = 0; i < m.size(); ++i) {
-        if (i == kPelvis) m[i] = Move(m[i], roll, mid, mid);
+        if (i == sk.pelvis) m[i] = Move(m[i], roll, mid, mid);
         m[i].r[1][3] -= drop;
     }
     for (int side = 0; side < 2; ++side) {
         const Leg& w = was[side];
-        const size_t* ix = kLeg[side];
+        const size_t* ix = sk.leg[side];
         const V hip = hips[side] - V{ 0, drop, 0 };
-        const float lift = std::min(w.ankle[1] - kAnkleHigh * s, w.ball[1] - kBallHigh * s) / s;
+        const float lift = std::min(w.ankle[1] - sk.ankleHigh * s, w.ball[1] - sk.ballHigh * s) / s;
         const float down = 1.f - Ease(0.02f, 0.09f, lift);       // 1 = on the floor
         const V n = Norm(V{ g[side].n[0] * down, g[side].n[1], g[side].n[2] * down });
         const Mat tilt = FromTo({ 0, 1, 0 }, n);
@@ -182,6 +184,14 @@ struct Follow {
 
 // Scale each weighted region about a shared anatomical pivot. Facial features
 // and the hat follow the head, fingers follow the wrist. Leave soles untouched.
+// 322 points of his right boot hang on bone 47 too, but the game never uploads it: they went where that register happened to point, and
+// the front of the boot was pulled up into a flat grey sheet. The tip goes with the toe. True: there is one bone more now.
+inline bool ToeTip(std::vector<skin::Bone34>& m) {
+    if (m.size() != kBones) return false;
+    const skin::Bone34 toe = m[kBones - 1];
+    m.push_back(toe);
+    return true;
+}
 inline void Tailor(std::vector<skin::Bone34>& m,const Bind& bind){
     if(m.size()<kBones || bind.size()<kBones)return;
     auto shape=[&](int first,int last,int anchor,float x,float y,float z){

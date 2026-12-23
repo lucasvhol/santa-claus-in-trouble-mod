@@ -3,6 +3,10 @@
 #include "rendering/backdrop_math.hpp"
 #include "rendering/backdrop_plan.hpp"
 #include "rendering/home_party.hpp"
+#include "rendering/draw_reach.hpp"
+#include "rendering/partner_hero.hpp"
+#include "rendering/partner_santa.hpp"
+#include "random/bake.hpp"
 #include "random/pak_index.hpp"
 #include "rendering/shader_ahead.hpp"
 #include "core/plugin_main.hpp"
@@ -62,7 +66,7 @@ using ApplyFn = void(__thiscall*)(uint8_t* env, uint8_t* settings);
 ApplyFn g_apply = nullptr;
 uint8_t* g_env = nullptr;
 
-struct Wish { bool sky = false, solid = false, bases = false, layers = false, strays = false, valley = false, dark = false, night = false, crowns = false, drift = false; int mist = 0; float light = 0.f; };
+struct Wish { bool sky = false, solid = false, bases = false, feet = false, layers = false, strays = false, valley = false, dark = false, night = false, crowns = false, drift = false; int mist = 0; float light = 0.f; };
 // The Definitive edition: Rosso's levels are a spring day and Santa's a winter night, or the other way round (World,
 // Time of day), whatever the World look is set to.
 // The platform mod has the day for Santa's levels as a part of its scenery. The Long Way Home keeps its own light (it goes from sunset to morning), and so does door 25 (its fireworks).
@@ -105,6 +109,7 @@ Wish Wanted() {
     w.solid = c.world_solid;
     w.light = c.world_dark_corners <= 0 ? 0.f : c.world_dark_corners == 1 ? 0.18f : 0.32f;   // v85
     w.bases = c.world_bases;
+    w.feet = c.world_bases && c.world_feet && w.mist > 0;   // before a black depth the black feet of walls and houses are right
     w.layers = c.world_mist_surface && w.mist > 0;
     w.strays = c.world_hide_far;
     w.valley = c.world_valley && w.mist > 0;   // v86: its edges go into the mist
@@ -122,11 +127,13 @@ Wish Wanted() {
 // ---- v85: the level's plan (rendering/backdrop_plan.hpp), read from its file on a worker ----------------------
 struct Loaded {
     int episode = 0, level = 0;
+    bool feet = false;              // made with walls, hills and houses down to the valley (Grounded scenery: Full)
     bool ok = false;
     std::string why;
     plan::Plan plan;
     plan::Field field;              // v86: for the valley floor
     int saves = 0;                  // the checkpoints among them
+    int lit = 0;                    // the wall ends whose light was read (plan::LightFeet)
     std::vector<plan::V3> checks;   // checkpoints and exits in the file: to see that it is the level being played
     std::vector<std::string> names; // v89: the props' element names, for SCIT_BACKDROP_LOG
 };
@@ -153,10 +160,11 @@ bool Loose(const std::wstring& dir, const std::string& name, std::string& out) {
     out = ss.str();
     return true;
 }
-std::shared_ptr<Loaded> LoadPlan(int episode, int levelNo) {
+std::shared_ptr<Loaded> LoadPlan(int episode, int levelNo, bool feet) {
     auto r = std::make_shared<Loaded>();
     r->episode = episode;
     r->level = levelNo;
+    r->feet = feet;
     static std::mutex mu;
     static std::unique_ptr<scit::random::GameData> data;
     static std::unique_ptr<levelwalk::Elements> elements;
@@ -178,7 +186,38 @@ std::shared_ptr<Loaded> LoadPlan(int episode, int levelNo) {
     std::string dat, raw, err;
     level::Level lv;
     if (!(Loose(dir, name, dat) || data->Read(name, dat)) || !level::Unpack(dat, raw, &lv, err)) { r->why = std::string(name) + " unreadable"; return r; }
-    r->plan = plan::Make(lv, *elements);
+    r->plan = plan::Make(lv, *elements, feet);
+    // How light its walls are at their feet: from its lightmap (a Hard chapter's pages have the chapter's tag behind their names).
+    if (level::Lightmap lm; feet && std::any_of(r->plan.props.begin(), r->plan.props.end(), [](const plan::Prop& p) { return p.kind == plan::Kind::Wall; })) {
+        const std::string base(name, strlen(name) - 4);
+        std::string lmd;
+        if ((Loose(dir, base + ".lmd", lmd) || data->Read(base + ".lmd", lmd)) && level::ParseLightmap(lmd, lm, err)) {
+            std::unordered_map<uint32_t, scit::random::bake::Page> pages;
+            const auto page = [&](uint32_t n) -> const scit::random::bake::Page& {
+                const auto [it, fresh] = pages.try_emplace(n);
+                if (!fresh || n >= lm.pages.size()) return it->second;
+                const std::string pic = "textures/" + lm.pages[n];
+                std::string dds;
+                if (!Loose(dir, pic + ".dds", dds) && !data->Read(pic + ".dds", dds)) {
+                    WIN32_FIND_DATAW fd{};
+                    const HANDLE h = FindFirstFileW((dir + L"\\bin_win32\\textures\\" + std::wstring(lm.pages[n].begin(), lm.pages[n].end()) + L"_??.dds").c_str(), &fd);
+                    if (h != INVALID_HANDLE_VALUE) {
+                        FindClose(h);
+                        const std::wstring found = fd.cFileName;
+                        std::string narrow;
+                        for (const wchar_t c : found) narrow += char(c);
+                        Loose(dir, "textures/" + narrow, dds);
+                    }
+                }
+                if (!scit::random::bake::DecodePage(dds, it->second)) it->second = {};
+                return it->second;
+            };
+            r->lit = plan::LightFeet(r->plan, lm, [&](uint32_t n, float x, float y) {
+                const scit::random::bake::Page& p = page(n);
+                return p.w ? float(p.At(std::clamp(int(x * float(p.w)), 0, p.w - 1), std::clamp(int(y * float(p.h)), 0, p.h - 1))) / 255.f : -1.f;
+            });
+        }
+    }
     r->field = plan::MakeField(r->plan, r->plan.rosso ? 2.f : 4.f);
     if (PropLog() || DrawLog()) for (const plan::Prop& p : r->plan.props) r->names.push_back(elements->Get(p.element).name);
     for (const level::Record& rec : lv.records) {
@@ -508,7 +547,11 @@ void PropDrawnAt(float x, float y, float z, uint8_t how) {
         if (!g_propFound[i]) { g_propFound[i] = how; ++(how == 1 ? g_seenSingles : g_seenBatched); }
     }
 }
-bool PropShown(uint32_t i) { return i >= g_propFound.size() || !g_propFound[i] || g_propSeen[i] + 1 >= g_picture; }
+// The game leaves a prop out as soon as the prop itself is out of the view, where its base can still be in it (looking down, the pillar
+// under a house went from the picture). With draw_reach nothing goes missing by distance before the fog has closed, so the bases stay.
+bool PropShown(uint32_t i) { return draw_reach::Far() || i >= g_propFound.size() || !g_propFound[i] || g_propSeen[i] + 1 >= g_picture; }
+
+std::unordered_set<uint64_t> g_markers;   // Plan::markers: drawn from above as the game draws them, not at all
 
 // ---- v94 developer switch SCIT_BACKDROP_DRAWS=1: every lit draw of one picture, ten seconds into a level, with the
 // prop nearest each translation it carries (how the game draws its trees, trunks and houses).
@@ -518,6 +561,17 @@ bool DrawLog() {
 }
 struct DrawNote { D3DPRIMITIVETYPE type = D3DPT_TRIANGLELIST; INT base = 0; UINT minIndex = 0, vertices = 0, start = 0, primitives = 0; };
 DrawNote g_note;
+
+// A model of one face is always such a marker (the smoke over a campfire hangs on one: seen from both sides it lay in the grass as a
+// blue triangle); of two faces only where the level has one: a floor or a wall's end can be two faces too.
+bool IsMarker(UINT instances) {
+    if (!g_isInstanced && g_note.primitives == 1) return true;
+    const UINT each = instances > 1 && g_note.primitives % instances == 0 ? g_note.primitives / instances : g_note.primitives;
+    if (each > 2 || g_markers.empty()) return false;
+    const int r = g_isInstanced ? 11 : 0;
+    return g_markers.count(PlaceKey(g_vc[r][3], g_vc[r + 1][3], g_vc[r + 2][3])) != 0;
+}
+
 uint32_t g_dumpPicture = 0;
 int g_dumpLines = 0;
 
@@ -599,33 +653,34 @@ bool OwnPictures(IDirect3DDevice9* dev, bool meadow) {
             if (!own[i]) Log("the picture %s is missing: the scenery goes without", names[meadow][i]);
         }
     }
-    return own[0] && own[1] && own[2] && own[3] && own[4];
+    return own[0] && own[1] && own[2] && (meadow || (own[3] && own[4]));   // (nothing in Rosso's levels goes on in the last two)
 }
 // The light on the level's own pieces, for the walls that go on down: what the game's settings say, times what its lit pieces make of
-// it (measured on walls and snow in pictures of the game: 1.8, and 0.93 for an open wall's lightmap). From above, the sun, the way to it, from below.
+// it: twice as much (0x4BA330, 0x4BA570; its pixel programs add nothing). From above, the sun, the way to it, from below.
 void OwnLight(float* out) {
     Tone t = Day() ? kDayTone : kNightTone;
     if (auto* world = static_cast<uint8_t*>(game::World())) { Tone now{}; if (ReadTone(world + kWorldSettings, now)) t = now; }
-    for (int i = 0; i < 3; ++i) { out[i] = 1.67f * t.v[i]; out[4 + i] = 1.67f * t.v[6 + i]; out[12 + i] = 1.67f * t.v[3 + i]; }
-    const float yaw = t.v[9], pitch = -t.v[10];
-    out[8] = -std::sin(yaw) * std::cos(pitch); out[9] = std::sin(pitch); out[10] = -std::cos(yaw) * std::cos(pitch);
+    for (int i = 0; i < 3; ++i) { out[i] = 2.f * t.v[i]; out[4 + i] = 2.f * t.v[6 + i]; out[12 + i] = 2.f * t.v[3 + i]; }
+    plan::ToSun(t.v[9], t.v[10], out + 8);
     out[3] = out[7] = out[11] = out[15] = 0.f;
 }
 
 // The game's pictures with the black it lays over the feet of houses, walls and hills, without it (plan::SoftenFade, SnowyFoot): made when the first
 // such draw comes, and put in its place for those draws only.
-IDirect3DTexture9* g_soft[3]{};
-bool g_softTried[3]{}, g_softSaid = false;
+IDirect3DTexture9* g_soft[4]{};
+bool g_softTried[4]{}, g_softSaid = false;
 std::unordered_map<uint64_t, int> g_fadedAt;      // a draw's translation -> which of them
 IDirect3DBaseTexture9* g_softPut = nullptr;       // the game's own, to put back after the draw (held)
 DWORD g_softStage = 0;
 void DropSoft() {
     for (IDirect3DTexture9*& t : g_soft) if (t) { t->Release(); t = nullptr; }
-    g_softTried[0] = g_softTried[1] = g_softTried[2] = false;
+    for (bool& t : g_softTried) t = false;
 }
-void DropHillSnow() {   // it has the colour of one level's snow
-    if (g_soft[plan::kHillFade]) { g_soft[plan::kHillFade]->Release(); g_soft[plan::kHillFade] = nullptr; }
-    g_softTried[plan::kHillFade] = false;
+void DropLit() {   // the hills' has the colour of one level's snow, the houses' goes by day or night
+    for (const int k : { plan::kHillFade, plan::kHouseFade }) {
+        if (g_soft[k]) { g_soft[k]->Release(); g_soft[k] = nullptr; }
+        g_softTried[k] = false;
+    }
 }
 // True: AfterDraw puts it back.
 bool PutSoft(IDirect3DDevice9* dev, float x, float y, float z) {
@@ -633,7 +688,8 @@ bool PutSoft(IDirect3DDevice9* dev, float x, float y, float z) {
     const auto it = g_fadedAt.find(PlaceKey(x, y, z));
     if (it == g_fadedAt.end()) return false;
     const bool hill = it->second == plan::kHillFade;
-    const char* picture = hill ? plan::kHillPicture : plan::kFades[it->second].picture;
+    const plan::Fade f = it->second == plan::kHouseFade ? plan::HouseFade(Day()) : plan::kFades[hill ? 0 : it->second];
+    const char* picture = hill ? plan::kHillPicture : f.picture;
     IDirect3DTexture9*& soft = g_soft[it->second];
     if (!g_softTried[it->second]) {
         g_softTried[it->second] = true;
@@ -645,12 +701,11 @@ bool PutSoft(IDirect3DDevice9* dev, float x, float y, float z) {
                 plan::HillSnow(Day() ? plan::Colours(false, true) : plan::NightColours(g_fogNow.colour), light, snow);
                 plan::SnowyFoot(d, snow);
             } else {
-                const plan::Fade& f = plan::kFades[it->second];
                 plan::SoftenFade(d, f.u0, f.v0, f.u1, f.v1, f.left);
             }
             soft = LoadDds(dev, d);
         }
-        Log(soft ? "the black at the feet of houses, walls and hills is taken out (%s)" : "the picture %s could not be read: the feet of its pieces stay black", picture);
+        Log(soft ? "the black at the feet of houses, walls and hills is taken out, the houses' made softer (%s)" : "the picture %s could not be read: the feet of its pieces stay black", picture);
     }
     if (!soft) return false;
     // The overlay is the only one with an alpha channel among a piece's pictures (its own, its shine, and the shadows before them are not
@@ -832,7 +887,9 @@ void MakeBases(IDirect3DDevice9* dev, const Wish& w) {
 // v94: a trunk is copied where a piece of it was drawn in this picture or the one before, or where it is nearer the
 // eye than any trunk piece the game has drawn in this level (looking up at a crown, the pieces under it can be out of
 // view): so the copies come and go with the game's own pieces.
+// With draw_reach they simply stay: the fog and the far plane take them where they take the game's pieces.
 bool EchoShown(const plan::Echo& e, const float* eye) {
+    if (draw_reach::Far()) return std::hypot(e.rows[0][3] - eye[0], e.rows[2][3] - eye[2]) < 170.f;
     if (e.prop < g_stackSeen.size() && g_stackSeen[e.prop] && g_stackSeen[e.prop] + 1 >= g_picture) return true;
     return g_stackReach > 0.f && std::hypot(e.rows[0][3] - eye[0], e.rows[2][3] - eye[2]) < g_stackReach;
 }
@@ -1053,6 +1110,8 @@ void ForgetProps() {
     g_fadedAt.clear();
     g_propSeen.clear();
     g_propFound.clear();
+    g_markers.clear();
+    draw_reach::Level({});
     g_seenSingles = g_seenBatched = 0;
     g_seenSaidAt = 0;
     // v94: the kept draws hold the level's buffers and textures: let them go with the level.
@@ -1067,7 +1126,7 @@ void ForgetProps() {
 
 void UsePlan(std::shared_ptr<Loaded> l, const Wish& w) {
     g_plan.reset();
-    DropHillSnow();
+    DropLit();
     g_hide.clear();
     ForgetProps();
     if (l && l->ok && SameLevel(*l)) {
@@ -1078,16 +1137,20 @@ void UsePlan(std::shared_ptr<Loaded> l, const Wish& w) {
         g_propSeen.assign(props.size(), 0);
         g_propFound.assign(props.size(), 0);
         for (uint32_t i = 0; i < props.size(); ++i) g_propAt[PlaceKey(props[i].pos.x, props[i].pos.y, props[i].pos.z)].push_back(i);
-        for (const plan::Faded& f : g_plan->plan.faded) g_fadedAt.emplace(PlaceKey(f.at.x, f.at.y, f.at.z), f.overlay);
+        if (!g_plan->plan.rosso || gameplay::looks::Swapped())   // (his own pieces have no such picture)
+            for (const plan::Faded& f : g_plan->plan.faded) g_fadedAt.emplace(PlaceKey(f.at.x, f.at.y, f.at.z), f.overlay);
         // v94: the draws to keep, and every trunk piece's place.
         for (const plan::V3& v : g_plan->plan.trunkMids) g_sourceAt.emplace(PlaceKey(v.x, v.y, v.z), 0);
         for (const plan::V3& v : g_plan->plan.firs) g_sourceAt.emplace(PlaceKey(v.x, v.y, v.z), 1);
         g_stackSeen.assign(props.size(), 0);
         for (uint32_t i = 0; i < props.size(); ++i)
             for (const plan::V3& v : props[i].stack) g_stackAt[PlaceKey(v.x, v.y, v.z)].push_back(i);
+        for (const plan::V3& v : g_plan->plan.markers) g_markers.insert(PlaceKey(v.x, v.y, v.z));
+        draw_reach::Level(g_plan->plan.columns);
         g_seenSaidAt = g_picture;
         Log("level %d-%d: the route's floors %.1f to %.1f m%s; %zu props, %d floating (%d far from the route)", g_plan->episode, g_plan->level,
             double(g_routeLow), double(g_plan->plan.routeHigh), g_plan->plan.tall ? " (a tall level)" : "", props.size(), g_plan->plan.floating, g_plan->plan.strays);
+        if (g_plan->lit) Log("the walls that go on down: %d ends as light as the lightmap has them", g_plan->lit);
     } else {
         // Only the running level's places: the floor taken 1 m under each.
         float low = 0.f;
@@ -1121,6 +1184,7 @@ void Hiding(const Wish& w) {
     g_hiddenDraws = g_hiddenInstances = 0;
 }
 
+bool g_planFeet = false;
 void PlanFrame(const Wish& w) {
     int episode = 0, levelNo = 0;
     void* world = game::World();
@@ -1135,16 +1199,23 @@ void PlanFrame(const Wish& w) {
         g_hideOn = false;
         g_routeKnown = false;
         ++g_planVersion;
+        g_planFeet = w.feet;
         if (!g_planWaiting) {
-            g_loading = std::async(std::launch::async, LoadPlan, episode, levelNo);
+            g_loading = std::async(std::launch::async, LoadPlan, episode, levelNo, g_planFeet);
+            g_planWaiting = true;
+        }
+    } else if (w.feet != g_planFeet) {   // changed in the settings: the old plan stays till the new one is there
+        g_planFeet = w.feet;
+        if (!g_planWaiting) {
+            g_loading = std::async(std::launch::async, LoadPlan, episode, levelNo, g_planFeet);
             g_planWaiting = true;
         }
     }
     if (g_planWaiting && g_loading.valid() && g_loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         g_planWaiting = false;
         std::shared_ptr<Loaded> l = g_loading.get();
-        if (l && (l->episode != g_planEpisode || l->level != g_planLevel)) {   // a level that was left while it was read
-            g_loading = std::async(std::launch::async, LoadPlan, g_planEpisode, g_planLevel);
+        if (l && (l->episode != g_planEpisode || l->level != g_planLevel || l->feet != g_planFeet)) {   // a level that was left while it was read, or a setting changed
+            g_loading = std::async(std::launch::async, LoadPlan, g_planEpisode, g_planLevel, g_planFeet);
             g_planWaiting = true;
         } else {
             UsePlan(std::move(l), w);
@@ -1166,6 +1237,7 @@ void PlanFrame(const Wish& w) {
 
 void Install() {
     if (!game::Ready()) return;
+    draw_reach::Install();
     g_apply = game::Rva<std::remove_pointer_t<ApplyFn>>(kRvaApply);
     const bool a = game::PatchCall(kRvaApplyCallA, kRvaApply, reinterpret_cast<void*>(&HookApply));
     const bool b = game::PatchCall(kRvaApplyCallB, kRvaApply, reinterpret_cast<void*>(&HookApply));
@@ -1201,7 +1273,8 @@ void GameFrame() {
     const Wish w = Wanted();
     PartyFrame();
     Snow(world, w.sky && !w.night);   // v90: Long Night's high camera would lift the snow above Santa's floor: its own layers stay
-    if (w.mist || w.bases || w.strays || w.valley) PlanFrame(w);
+    PlanFrame(w);   // in every look: draw_reach needs it too
+    draw_reach::Frame();
     // A setting changed in the middle of a level (or the mode was left), or the route's height became known: the game
     // is asked to apply its settings again.
     if (g_apply && g_env && Prepare(world + kWorldSettings)) g_apply(g_env, world + kWorldSettings);
@@ -1338,6 +1411,11 @@ bool SkipDraw() {
     return true;
 }
 
+static bool IsHero(UINT vertices, UINT triangles) {
+    if (partner_santa::IsSantaDraw(vertices, triangles)) return true;
+    return core::kDefinitive && partner_hero::PartOf(gameplay::heroes::Playing(), vertices, triangles) != partner_hero::Part::None;
+}
+
 bool BeforeDraw(IDirect3DDevice9* dev) {
     if (!g_isLevel) return false;
     // v89: the light floor first: outside a level it goes back to 0, or the menu's level kept Blizzard's dark corners.
@@ -1349,6 +1427,8 @@ bool BeforeDraw(IDirect3DDevice9* dev) {
         g_floorSet = w.light;
     }
     if (!inLevel) return false;
+    // The hero has the houses' own program (21), but he is no piece of the level: drawn from both sides, the inside of a boot or of his sack showed.
+    if (IsHero(g_note.vertices, g_note.primitives)) return false;
     if (g_dumpPicture && g_picture == g_dumpPicture && g_plan && g_dumpLines < 900) {
         const auto nearest = [](float x, float y, float z, float& d) {
             d = 1e9f;
@@ -1392,8 +1472,9 @@ bool BeforeDraw(IDirect3DDevice9* dev) {
         if (!g_isInstanced) PropDrawnAt(g_vc[0][3], g_vc[1][3], g_vc[2][3], 1);
         else for (UINT r = 11; r + 2 <= g_rowsTop && r + 2 < 256; r += 3) PropDrawnAt(g_vc[r][3], g_vc[r + 1][3], g_vc[r + 2][3], 2);
     }
+    const UINT instances = g_isInstanced && g_rowsTop > 12 ? (g_rowsTop - 10) / 3 : 1;
     // (Pieces of one mesh are drawn together: the first one tells.)
-    const bool soft = w.bases && w.valley && PutSoft(dev, g_vc[g_isInstanced ? 11 : 0][3], g_vc[g_isInstanced ? 12 : 1][3], g_vc[g_isInstanced ? 13 : 2][3]);
+    const bool soft = w.feet && PutSoft(dev, g_vc[g_isInstanced ? 11 : 0][3], g_vc[g_isInstanced ? 12 : 1][3], g_vc[g_isInstanced ? 13 : 2][3]);
     g_rowsTop = 0;
     // What the scenery needs from the level's own draws: its camera and fog, its picture and depth.
     if (!g_isInstanced) {
@@ -1419,7 +1500,7 @@ bool BeforeDraw(IDirect3DDevice9* dev) {
         }
         if (!g_zeroed.empty()) { after = true; g_hiddenInstances += int(g_zeroed.size()); }
     }
-    if (g_cull != D3DCULL_NONE && w.solid) {
+    if (g_cull != D3DCULL_NONE && w.solid && !IsMarker(instances)) {
         dev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
         after = true;
         if (!g_solidSaid) {

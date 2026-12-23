@@ -10,11 +10,13 @@
 #include "random/level.hpp"
 #include "random/levelwalk.hpp"
 
+#include <map>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace scit::rendering::backdrop::plan {
@@ -44,16 +46,31 @@ struct Prop {
     float scale = 0.f;
     bool lowEnd = false, capped = false, crown = false;
     std::vector<V3> stack;
+    uint32_t record = 0;          // a wall: its place in the level file (LightFeet)
 };
 
 struct Glow { float x, y, z, size; uint32_t colour = 0; int times = 1; };   // colour: 0 the warm yellow of a window
+// One of the game's columns of 6 x 6 m, with a box round the pieces in it that are larger than the box the game gives it.
+struct Column { int x = 0, z = 0; Rect box{}; };
+inline constexpr float kColumn = 6.f, kColumnReach = 12.f;
+inline int ColumnOf(float v) { return int(v / kColumn); }   // cut towards 0, as the game does
+// box: the game's own, min x y z and max x y z. False: it was large enough.
+inline bool Widen(const Column& c, float box[6]) {
+    const float lo[3] = { c.box.x0, c.box.y0, c.box.z0 }, hi[3] = { c.box.x1, c.box.y1, c.box.z1 };
+    bool changed = false;
+    for (int i = 0; i < 3; ++i) {
+        if (lo[i] < box[i]) { box[i] = lo[i]; changed = true; }
+        if (hi[i] > box[3 + i]) { box[3 + i] = hi[i]; changed = true; }
+    }
+    return changed;
+}
 // The game fades the lower half of its houses and the lowest pieces of its walls into black (a black patch of a second picture lies
 // over them), so that they end unseen before a black sky. Over a lit valley they were black boxes cut off in the air: their
 // draws take a copy of that picture without the black (SoftenFade). Its hills end black in their own picture: theirs turns to snow
-// there (SnowyFoot). `overlay`: 0 overlays_01_c, 1 overlays_03_c, 2 hills_01_c.
+// there (SnowyFoot). `overlay`: 0 overlays_01_c, 1 overlays_03_c, 2 hills_01_c, 3 a house's overlays_01_c.
 struct Faded { V3 at; int overlay = 0; };
 // What the lower parts are made of: buildwalls_01_c, rockwall_01_c, wall_01_c, a candy cane's stripes, a candle's red, a toadstool's
-// cream, snow, the snow round a hill. (Red and cream as on our own pieces.)
+// cream, snow, the snow round a hill.
 constexpr int kSquared = 0, kRock = 1, kBrick = 2, kStripes = 3, kRed = 4, kCream = 5, kSnow = 6, kFootSnow = 7;
 
 struct Plan {
@@ -67,10 +84,14 @@ struct Plan {
     std::vector<Rect> solid;      // v86: the level's own pieces, not its decoration (the valley keeps away from them)
     // v94: where the game draws a trunk's middle piece and a big or giant fir: their draws are copied (see Echoes).
     std::vector<V3> trunkMids, firs;
+    std::vector<Column> columns;  // rendering/draw_reach.hpp
+    std::vector<V3> markers;      // where a model nobody should see stands (a smoke's or an invisible wall's: a face or two that look down)
     std::vector<Faded> faded;
     bool home = false;            // Santa's own house is here (door 25), at `homeAt`
     V3 homeAt{};
     std::vector<Glow> lights;     // the lights and the star on a Christmas tree (own_pieces.hpp): they shine at night
+    bool feet = false;            // Grounded scenery on Full: walls, hills and houses go on down (Santa's levels; Rosso's have `earth`)
+    bool earth = false;           // the same for Rosso's: the columns under his ground in its own stones
     bool rosso = false;           // v98: one of Rosso's levels (importer/rosso.cpp): meadows, not snow
 };
 
@@ -110,8 +131,7 @@ inline bool KindOf(const std::string& given, Kind& k) {
     if (StartsWith(name, "Mushroom_")) { k = Kind::Mushroom; return true; }
     return false;
 }
-// Santa's levels only: what else stood on nothing. Our own tall pieces (random/own_pieces.hpp) end at a fixed depth, toys lie between the
-// trees, the game's hills are cut off below. (Torches, signs, garlands, baubles, wheels and jumpers hang or float as they should.)
+// Santa's levels only, with Grounded scenery on Full: what else stood on nothing. The game's hills are cut off below.
 inline bool MoreOf(const std::string& name, Kind& k, int& picture) {
     if (StartsWith(name, "Candy_Cane_Tall")) { k = Kind::Pole; picture = kStripes; return true; }
     if (StartsWith(name, "Candle_Tall")) { k = Kind::Pole; picture = kRed; return true; }
@@ -144,6 +164,34 @@ inline bool Pickup(levelwalk::Kind k) {
     return k == levelwalk::kPresentA || k == levelwalk::kPresentB || k == levelwalk::kPresentC || k == levelwalk::kLife || k == levelwalk::kEnemy;
 }
 
+// The columns whose pieces stick out of the game's box. Turning pieces can point anywhere; the other look of a level has models
+// of a slightly other size.
+inline void Columns(const level::Level& lv, const levelwalk::Elements& el, std::vector<Column>& out) {
+    constexpr float kSpare = 2.f;
+    for (const level::Record& r : lv.records) {
+        if (r.kind != 1) continue;
+        const levelwalk::ElementInfo& e = el.Get(r.element);
+        if (!e.hasVisual || e.Moves()) continue;   // what moves is in a list of its own, which is always drawn
+        Rect b = VisualAt(e, r);
+        if (e.randomRotation || e.cls == "SelfRotating") {
+            const float x = std::fabs(e.visual.ox) + e.visual.hx, z = std::fabs(e.visual.oz) + e.visual.hz;
+            const float y = std::max(std::fabs(e.visual.y0), std::fabs(e.visual.y1));
+            const float turn = std::sqrt(x * x + z * z), all = std::sqrt(x * x + y * y + z * z);
+            const float flat = e.randomRotation ? turn : all;
+            b = { r.a.x - flat, r.a.x + flat, r.a.z - flat, r.a.z + flat, e.randomRotation ? b.y0 : r.a.y - all, e.randomRotation ? b.y1 : r.a.y + all };
+        }
+        b = { b.x0 - kSpare, b.x1 + kSpare, b.z0 - kSpare, b.z1 + kSpare, b.y0 - kSpare, b.y1 + kSpare };
+        const int cx = ColumnOf(r.a.x), cz = ColumnOf(r.a.z);
+        const float mx = float(cx) * kColumn, mz = float(cz) * kColumn;
+        if (b.x0 >= mx - kColumnReach && b.x1 <= mx + kColumnReach && b.z0 >= mz - kColumnReach && b.z1 <= mz + kColumnReach &&
+            b.y0 >= r.a.y - kColumnReach && b.y1 <= r.a.y + kColumnReach) continue;
+        const auto had = std::find_if(out.begin(), out.end(), [&](const Column& c) { return c.x == cx && c.z == cz; });
+        if (had == out.end()) { out.push_back({ cx, cz, b }); continue; }
+        Rect& h = had->box;
+        h = { std::min(h.x0, b.x0), std::max(h.x1, b.x1), std::min(h.z0, b.z0), std::max(h.z1, b.z1), std::min(h.y0, b.y0), std::max(h.y1, b.y1) };
+    }
+}
+inline bool Marker(const std::string& resource) { return resource.find("dummy") != std::string::npos || resource.find("blockade") != std::string::npos; }
 // Takes the black patch (its corners in parts of the picture) out of a DXT5 picture, all its sizes: `left` of it stays.
 inline void SoftenFade(std::string& dds, float u0, float v0, float u1, float v1, float left) {
     const auto u32 = [&](size_t at) { uint32_t v = 0; if (at + 4 <= dds.size()) std::memcpy(&v, dds.data() + at, 4); return v; };
@@ -209,8 +257,15 @@ inline void SnowyFoot(std::string& dds, const float snow[3]) {
 }
 // The two pictures with such a patch, and how much of it stays: a little shade, a wall goes on in the light.
 struct Fade { const char* picture; float u0, v0, u1, v1, left; };
+// (The houses keep most of theirs, see HouseFade: the dark belongs to the game's look, and it lets their lit windows and the way stand out.)
 constexpr Fade kFades[2] = { { "overlays_01_c", 0.887f, 0.f, 1.f, 0.172f, 0.08f }, { "overlays_03_c", 0.f, 0.25f, 0.115f, 0.385f, 0.08f } };
-constexpr int kHillFade = 2;
+constexpr int kHillFade = 2, kHouseFade = 3;
+// How light a house is at its feet, and what stands under it; and how light a wall is where it has gone far down.
+// (The stones under a house are a little darker than its own black planks need: they are lighter in themselves.)
+constexpr float kUnderHouse = 0.835f;
+constexpr float HouseFoot(bool day) { return day ? 0.30f : 0.15f; }
+constexpr float WallDeep(bool day) { return day ? 0.45f : 0.22f; }
+constexpr Fade HouseFade(bool day) { Fade f = kFades[0]; f.left = 1.f - HouseFoot(day); return f; }
 constexpr const char* kHillPicture = "hills_01_c";
 
 // Where our own pieces (random/own_pieces.hpp) shine at night: candle flames, the windows of a castle tower, the lights of a garland.
@@ -301,8 +356,206 @@ inline std::vector<levelwalk::Edge> Plinth(const std::vector<levelwalk::Edge>& f
     return out;
 }
 
-inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
+// The snow round a hill's foot, as rings: how high, how wide (it comes out of the hill just under its rock, wider and wider down).
+inline float HillRadius(const Rect& b) { return 0.49f * std::max(b.x1 - b.x0, b.z1 - b.z0); }
+// slim: crystals, a drift they grow out of, not a mountain's foot.
+inline std::vector<std::pair<float, float>> HillRings(const Rect& b, float bottom, bool slim = false) {
+    const float r = (slim ? 0.6f : 1.f) * HillRadius(b), feet = b.y0, high = b.y1 - b.y0;
+    std::vector<std::pair<float, float>> ring;
+    for (const auto& [up, wide] : { std::pair{ 0.57f, 0.45f }, { 0.49f, 0.82f }, { 0.37f, 1.01f }, { 0.20f, 1.16f }, { 0.05f, 1.28f } }) {
+        if (feet + up * high < bottom && ring.size() > 2) break;
+        ring.emplace_back(feet + up * high, wide * r);
+    }
+    for (int k = 1; k < 24 && ring.back().first > bottom; ++k) ring.emplace_back(ring.back().first - 3.5f, ring.back().second + (slim ? 0.4f + 0.08f * float(k) : 1.1f + 0.35f * float(k)));
+    return ring;
+}
+// Where he runs and where he could jump, as lines at the height of his body: across every floor, and from each floor to those he can reach
+// from it. What goes on down must leave them free: a hall between pillars stays open.
+struct Way { V3 a, b; };
+inline std::vector<Way> Ways(const std::vector<Rect>& floors) {
+    constexpr float kJump = 5.5f, kStep = 3.5f, kBody = 0.9f, kCell = 12.f;
+    std::vector<Way> out;
+    std::unordered_map<int64_t, std::vector<uint32_t>> cells;
+    const auto key = [](int x, int z) { return int64_t(x) << 32 ^ uint32_t(z); };
+    const auto cell = [](float v) { return int(std::floor(v / kCell)); };
+    for (uint32_t i = 0; i < floors.size(); ++i) {
+        const Rect& f = floors[i];
+        const float cx = 0.5f * (f.x0 + f.x1), cz = 0.5f * (f.z0 + f.z1), y = f.y1 + kBody;
+        out.push_back({ { 0.8f * f.x0 + 0.2f * cx, y, cz }, { 0.8f * f.x1 + 0.2f * cx, y, cz } });
+        out.push_back({ { cx, y, 0.8f * f.z0 + 0.2f * cz }, { cx, y, 0.8f * f.z1 + 0.2f * cz } });
+        for (int x = cell(f.x0 - kJump); x <= cell(f.x1 + kJump); ++x) for (int z = cell(f.z0 - kJump); z <= cell(f.z1 + kJump); ++z) cells[key(x, z)].push_back(i);
+    }
+    for (uint32_t i = 0; i < floors.size(); ++i) {
+        const Rect& f = floors[i];
+        std::vector<uint32_t> close;
+        for (int x = cell(f.x0); x <= cell(f.x1); ++x) for (int z = cell(f.z0); z <= cell(f.z1); ++z) {
+            const auto c = cells.find(key(x, z));
+            if (c != cells.end()) close.insert(close.end(), c->second.begin(), c->second.end());
+        }
+        std::sort(close.begin(), close.end());
+        close.erase(std::unique(close.begin(), close.end()), close.end());
+        for (const uint32_t j : close) {
+            const Rect& g = floors[j];
+            if (j <= i || std::fabs(f.y1 - g.y1) > kStep) continue;
+            const float gx = std::max(f.x0, g.x0) - std::min(f.x1, g.x1), gz = std::max(f.z0, g.z0) - std::min(f.z1, g.z1);
+            if (std::max(gx, 0.f) * std::max(gx, 0.f) + std::max(gz, 0.f) * std::max(gz, 0.f) > kJump * kJump) continue;
+            // From a step inside the one to a step inside the other, straight over the gap where they face each other.
+            const auto across = [](float a0, float a1, float b0, float b1, float& a, float& b) {
+                const float lo = std::max(a0, b0), hi = std::min(a1, b1);
+                if (lo <= hi) { a = b = 0.5f * (lo + hi); return; }
+                const float ia = std::min(0.6f, 0.5f * (a1 - a0)), ib = std::min(0.6f, 0.5f * (b1 - b0));
+                if (a1 < b0) { a = a1 - ia; b = b0 + ib; } else { a = a0 + ia; b = b1 - ib; }
+            };
+            Way w{};
+            across(f.x0, f.x1, g.x0, g.x1, w.a.x, w.b.x);
+            across(f.z0, f.z1, g.z0, g.z1, w.a.z, w.b.z);
+            w.a.y = w.b.y = std::max(f.y1, g.y1) + kBody;
+            // (side by side without a gap: over the seam)
+            if (gx <= 0.f && gx > -0.2f) { const float m = 0.5f * (std::max(f.x0, g.x0) + std::min(f.x1, g.x1)); w.a.x = m - 0.6f; w.b.x = m + 0.6f; }
+            if (gz <= 0.f && gz > -0.2f) { const float m = 0.5f * (std::max(f.z0, g.z0) + std::min(f.z1, g.z1)); w.a.z = m - 0.6f; w.b.z = m + 0.6f; }
+            out.push_back(w);
+        }
+    }
+    return out;
+}
+// Whether an edge that goes on down from `top` cuts one of them.
+inline bool Cuts(const std::vector<Way>& ways, const levelwalk::Edge& f, float top) {
+    const auto side = [](float ax, float az, float bx, float bz, float px, float pz) { return (bx - ax) * (pz - az) - (bz - az) * (px - ax); };
+    for (const Way& w : ways) {
+        if (w.a.y > top - 0.3f) continue;
+        if (std::max(w.a.x, w.b.x) < std::min(f.ax, f.bx) - 0.01f || std::min(w.a.x, w.b.x) > std::max(f.ax, f.bx) + 0.01f ||
+            std::max(w.a.z, w.b.z) < std::min(f.az, f.bz) - 0.01f || std::min(w.a.z, w.b.z) > std::max(f.az, f.bz) + 0.01f) continue;
+        if (side(f.ax, f.az, f.bx, f.bz, w.a.x, w.a.z) * side(f.ax, f.az, f.bx, f.bz, w.b.x, w.b.z) < 0.f &&
+            side(w.a.x, w.a.z, w.b.x, w.b.z, f.ax, f.az) * side(w.a.x, w.a.z, w.b.x, w.b.z, f.bx, f.bz) <= 0.f) return true;
+    }
+    return false;
+}
+// A wall over a way through does not go on down, nor do those beside it in the same straight row: an opening stays open from pillar to pillar.
+inline void OpenRuns(std::vector<Prop>& props, std::vector<char>& hangs) {
+    hangs.resize(props.size(), 0);
+    std::vector<size_t> next;
+    for (size_t i = 0; i < props.size(); ++i) if (hangs[i]) next.push_back(i);
+    if (next.empty()) return;
+    const auto row = [](const levelwalk::Edge& a, const levelwalk::Edge& b) {
+        const float dx = a.bx - a.ax, dz = a.bz - a.az, ex = b.bx - b.ax, ez = b.bz - b.az;
+        if (std::fabs(dx * ez - dz * ex) > 0.1f * std::hypot(dx, dz) * std::hypot(ex, ez)) return false;
+        return std::hypot(a.ax - b.ax, a.az - b.az) < 0.25f || std::hypot(a.ax - b.bx, a.az - b.bz) < 0.25f || std::hypot(a.bx - b.ax, a.bz - b.az) < 0.25f || std::hypot(a.bx - b.bx, a.bz - b.bz) < 0.25f;
+    };
+    while (!next.empty()) {
+        const size_t i = next.back();
+        next.pop_back();
+        for (size_t k = 0; k < props.size(); ++k) {
+            if (hangs[k] || props[k].kind != Kind::Wall || std::fabs(props[k].box.y0 - props[i].box.y0) > 0.1f || std::hypot(props[k].pos.x - props[i].pos.x, props[k].pos.z - props[i].pos.z) > 12.f) continue;
+            bool same = false;
+            for (const levelwalk::Edge& a : props[i].foot) for (const levelwalk::Edge& b : props[k].foot) same = same || row(a, b);
+            if (same) { hangs[k] = 1; next.push_back(k); }
+        }
+    }
+    // What is left of such a hall (a piece or two between open ones, one end of it) would stand there like a screen: it opens as well,
+    // when it is less than half as long as what is open of the walls it belongs to.
+    const auto meet = [](const levelwalk::Edge& a, const levelwalk::Edge& b) {   // they touch or cross
+        const auto off = [](float x, float z, const levelwalk::Edge& e) {
+            const float dx = e.bx - e.ax, dz = e.bz - e.az, l = dx * dx + dz * dz, t = l > 1e-6f ? std::clamp(((x - e.ax) * dx + (z - e.az) * dz) / l, 0.f, 1.f) : 0.f;
+            return std::hypot(x - e.ax - t * dx, z - e.az - t * dz);
+        };
+        if (std::min({ off(a.ax, a.az, b), off(a.bx, a.bz, b), off(b.ax, b.az, a), off(b.bx, b.bz, a) }) < 0.25f) return true;
+        const auto side = [](const levelwalk::Edge& e, float x, float z) { return (e.bx - e.ax) * (z - e.az) - (e.bz - e.az) * (x - e.ax); };
+        return side(a, b.ax, b.az) * side(a, b.bx, b.bz) < 0.f && side(b, a.ax, a.az) * side(b, a.bx, a.bz) < 0.f;
+    };
+    const auto joined = [&](size_t a, size_t b) {
+        if (props[b].kind != Kind::Wall || std::fabs(props[a].box.y0 - props[b].box.y0) > 0.1f || std::hypot(props[a].pos.x - props[b].pos.x, props[a].pos.z - props[b].pos.z) > 14.f) return false;
+        for (const levelwalk::Edge& x : props[a].foot) for (const levelwalk::Edge& y : props[b].foot) if (meet(x, y)) return true;
+        return false;
+    };
+    // All that hang together with `from`, of those that are open or of those that are not; and how long they are.
+    const auto gather = [&](std::vector<size_t> from, char open, std::vector<char>& seen) {
+        float length = 0.f;
+        for (size_t q = 0; q < from.size(); ++q) {
+            for (const levelwalk::Edge& a : props[from[q]].foot) length += std::hypot(a.bx - a.ax, a.bz - a.az);
+            for (size_t k = 0; k < props.size(); ++k) if (!seen[k] && hangs[k] == open && joined(from[q], k)) { seen[k] = 1; from.push_back(k); }
+        }
+        return std::pair{ std::move(from), length };
+    };
+    const std::vector<char> first(hangs);
+    std::vector<char> seen(props.size(), 0), opens(props.size(), 0);
+    for (size_t i = 0; i < props.size(); ++i) {
+        if (first[i] || seen[i] || props[i].kind != Kind::Wall) continue;
+        seen[i] = 1;
+        const auto [strip, length] = gather({ i }, 0, seen);
+        std::vector<char> met(props.size(), 0);
+        std::vector<size_t> beside;
+        for (const size_t s : strip) for (size_t k = 0; k < props.size(); ++k) if (first[k] && !met[k] && joined(s, k)) { met[k] = 1; beside.push_back(k); }
+        if (!beside.empty() && gather(beside, 1, met).second > 2.f * length) for (const size_t s : strip) opens[s] = 1;
+    }
+    for (size_t i = 0; i < props.size(); ++i) if (opens[i]) hangs[i] = 1;
+    size_t to = 0;
+    for (size_t i = 0; i < props.size(); ++i) if (!hangs[i]) { if (to != i) props[to] = std::move(props[i]); ++to; }
+    props.resize(to);
+}
+// A bridge or a gateway: a straight row of walls between two that go at least 3 m deeper. It was made to be seen through and stays open.
+struct Sill { levelwalk::Edge at; float y = 0.f; };
+inline void OpenArches(std::vector<Prop>& props, const std::vector<Sill>& sills, const std::vector<Rect>& uprights) {
+    std::map<int, std::vector<const Sill*>> level;
+    for (const Sill& s : sills) level[int(std::lround(s.y * 4.f))].push_back(&s);
+    const auto arch = [&](const levelwalk::Edge& f, float y) {
+        const auto row = level.find(int(std::lround(y * 4.f)));
+        const float l = std::hypot(f.bx - f.ax, f.bz - f.az);
+        if (row == level.end() || l < 0.5f) return false;
+        const float dx = (f.bx - f.ax) / l, dz = (f.bz - f.az) / l;
+        float from = 0.f, to = l;   // along the edge
+        for (bool grew = true; grew;) {
+            grew = false;
+            for (const Sill* s : row->second) {
+                const levelwalk::Edge& e = s->at;
+                const float a = (e.ax - f.ax) * dx + (e.az - f.az) * dz, b = (e.bx - f.ax) * dx + (e.bz - f.az) * dz;
+                if (std::fabs((e.ax - f.ax) * dz - (e.az - f.az) * dx) > 0.15f || std::fabs((e.bx - f.ax) * dz - (e.bz - f.az) * dx) > 0.15f) continue;
+                const float lo = std::min(a, b), hi = std::max(a, b);
+                if (lo > to + 0.3f || hi < from - 0.3f || (lo >= from - 0.01f && hi <= to + 0.01f)) continue;
+                from = std::min(from, lo); to = std::max(to, hi);
+                grew = true;
+            }
+        }
+        // (Its pillars may stand a little inwards from its ends, not both be the same one.)
+        const auto stands = [&](float t) {
+            const float x = f.ax + dx * t, z = f.az + dz * t;
+            for (const Rect& u : uprights) if (u.y0 < y - 3.f && u.y1 > y - 3.f && x > u.x0 - 0.9f && x < u.x1 + 0.9f && z > u.z0 - 0.9f && z < u.z1 + 0.9f) return true;
+            return false;
+        };
+        const float in = std::min(2.f, 0.3f * (to - from));
+        return (stands(from) || stands(from + in)) && (stands(to) || stands(to - in));
+    };
+    std::erase_if(props, [&](Prop& pr) {
+        if (pr.kind != Kind::Wall) return false;
+        std::erase_if(pr.foot, [&](const levelwalk::Edge& f) { return arch(f, pr.box.y0); });
+        return pr.foot.empty();
+    });
+}
+// Whether a hill's snow buries one of them.
+inline bool Buries(const std::vector<Way>& ways, const Rect& hill) {
+    const float cx = 0.5f * (hill.x0 + hill.x1), cz = 0.5f * (hill.z0 + hill.z1), r = HillRadius(hill);
+    if (r < 1.f) return false;
+    const float sx = 0.49f * (hill.x1 - hill.x0) / r, sz = 0.49f * (hill.z1 - hill.z0) / r;
+    const auto ring = HillRings(hill, hill.y0 - 60.f);
+    for (const Way& w : ways) {
+        if (w.a.y > ring.front().first) continue;
+        float wide = ring.back().second;
+        for (size_t k = 1; k < ring.size(); ++k) if (w.a.y >= ring[k].first) {
+            const float t = (ring[k - 1].first - w.a.y) / (ring[k - 1].first - ring[k].first);
+            wide = ring[k - 1].second + t * (ring[k].second - ring[k - 1].second);
+            break;
+        }
+        const float ax = (w.a.x - cx) / sx, az = (w.a.z - cz) / sz, dx = (w.b.x - w.a.x) / sx, dz = (w.b.z - w.a.z) / sz, l = dx * dx + dz * dz;
+        const float t = l > 1e-6f ? std::clamp(-(ax * dx + az * dz) / l, 0.f, 1.f) : 0.f;
+        if (std::hypot(ax + t * dx, az + t * dz) < wide) return true;
+    }
+    return false;
+}
+
+// `full`: Grounded scenery on Full. Without it the plan is what it was before there were such feet.
+inline Plan Make(const level::Level& lv, const levelwalk::Elements& el, bool full = true) {
     Plan p;
+    Columns(lv, el, p.columns);
+    for (const level::Record& r : lv.records) if (r.kind == 1 && Marker(el.Get(r.element).resource)) p.markers.push_back(r.a);
     // Everything that can hold something up, as boxes in the world.
     std::vector<Rect> solid;
     std::vector<int> owner;
@@ -345,6 +598,8 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
         p.route = true;
     };
     for (const level::Record& r : lv.records) if (r.kind == 1 && StartsWith(el.Get(r.element).name, "RR_")) { p.rosso = true; break; }
+    p.feet = full && !p.rosso;
+    p.earth = full && p.rosso;
     addPoint(levelwalk::Spawn(lv));
     for (const level::Record& r : lv.records) {
         if (r.kind != 1) continue;
@@ -361,7 +616,7 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
         const levelwalk::ElementInfo& e = el.Get(lv.records[size_t(owner[s])].element);
         Kind k;
         house[s] = KindOf(e.name, k) && k == Kind::House;
-        if (p.rosso) continue;
+        if (!p.feet) continue;
         for (const char* turns : { "Rotating", "Propeller", "Cogwheel", "Swing", "Airship", "Hammer", "Sails", "Carousel", "Bell", "Ferris", "Vane" }) if (e.Moves() || e.name.find(turns) != std::string::npos) carries[s] = 0;
         if (e.kind != levelwalk::kDeco) continue;
         carries[s] = !KindOf(e.name, k);
@@ -428,7 +683,7 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
     };
     // What moves, as the boxes it passes through: no wall goes down through a way.
     std::vector<Rect> passing;
-    if (!p.rosso) {
+    if (p.feet) {
         for (const level::Record& r : lv.records) {
             const levelwalk::ElementInfo& e = el.Get(r.element);
             if (r.kind != 1 || !e.Moves() || !e.hasVisual) continue;
@@ -440,6 +695,29 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
         }
         for (const level::Path& w : lv.paths) for (const V3& q : w.points) passing.push_back({ q.x - 1.5f, q.x + 1.5f, q.z - 1.5f, q.z + 1.5f, q.y - 1.f, q.y + 1.f });
     }
+    std::vector<char> hangs;   // for each prop: a wall over a way through (see OpenRuns)
+    std::vector<Way> ways;
+    std::vector<Rect> floors;
+    if (p.feet) {
+        for (size_t s = 0; s < solid.size(); ++s) {
+            const levelwalk::ElementInfo& e = el.Get(lv.records[size_t(owner[s])].element);
+            if (e.kind != levelwalk::kDeco && e.Phys()) floors.push_back(solid[s]);
+        }
+        ways = Ways(floors);
+    }
+    // A wall with a floor on both sides stands in it (a tower on a roof): its feet are out of sight, and under the roof is a hall.
+    const auto standsIn = [&](const levelwalk::Edge& f, float feet, float top) {
+        const float mx = 0.5f * (f.ax + f.bx), mz = 0.5f * (f.az + f.bz), l = std::max(0.01f, std::hypot(f.bx - f.ax, f.bz - f.az));
+        const float nx = -(f.bz - f.az) / l * 0.6f, nz = (f.bx - f.ax) / l * 0.6f;
+        bool one = false, other = false;
+        for (const Rect& b : floors) {
+            if (b.y1 < feet - 0.05f || b.y1 > top + 1.1f) continue;   // (its own cap of paving is 1 m)
+            const auto over = [&](float x, float z) { return x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1; };   // (its middle is often the seam of two)
+            one = one || over(mx + nx, mz + nz);
+            other = other || over(mx - nx, mz - nz);
+        }
+        return one && other;
+    };
     // Whether a wall may go on down: nothing of the route below it or below the floor it borders, and no lower piece of the same wall.
     const auto clearUnder = [&](const Prop& pr, const V3& middle, int self) {
         Rect in{ middle.x, middle.x, middle.z, middle.z, 0.f, 0.f };
@@ -464,6 +742,8 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
         if (n == "Tree" || n == "Tree_Small" || n == "Tree_Big") p.trunkMids.push_back(r.a);
         else if (n == "DECO_Fir_Tree_Giant" || n == "DECO_Fir_Tree_Big") p.firs.push_back(r.a);
     }
+    std::vector<Sill> sills;       // every wall's lowest edges, and the walls themselves (see OpenArches)
+    std::vector<Rect> uprights;
     std::vector<char> inStack(lv.records.size(), 0);
     for (size_t i = 0; i < lv.records.size(); ++i) {
         const level::Record& r = lv.records[i];
@@ -523,24 +803,34 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
             skip.clear();
             continue;
         }
-        const bool brick = !p.rosso && (StartsWith(e.name, "BuildWall_") || StartsWith(e.name, "Wall_"));
+        const bool brick = p.feet && (StartsWith(e.name, "BuildWall_") || StartsWith(e.name, "Wall_"));
         if (brick) {
             const bool rock = StartsWith(e.name, "Wall_");
             p.faded.push_back({ r.a, rock ? 1 : 0 });
             Prop pr;
-            if (e.foot.empty() || !footOf(e, r, pr) || !clearUnder(pr, r.a, int(i))) continue;
+            if (e.foot.empty() || !footOf(e, r, pr)) continue;
+            const Rect whole = VisualAt(e, r);
+            uprights.push_back(whole);
+            for (const levelwalk::Edge& f : pr.foot) sills.push_back({ f, whole.y0 });
+            if (!clearUnder(pr, r.a, int(i))) continue;
+            pr.box = VisualAt(e, r);
+            const bool over = std::any_of(pr.foot.begin(), pr.foot.end(), [&](const levelwalk::Edge& f) { return Cuts(ways, f, pr.box.y0); });
+            if (!over) std::erase_if(pr.foot, [&](const levelwalk::Edge& f) { return standsIn(f, pr.box.y0, pr.box.y1); });
+            if (pr.foot.empty()) continue;
             pr.kind = Kind::Wall;
             pr.element = r.element;
+            pr.record = uint32_t(i);
             pr.pos = r.a;
-            pr.box = VisualAt(e, r);
             pr.piece = pr.floating = true;
             pr.picture = rock ? kRock : kSquared;
+            hangs.resize(p.props.size() + 1, 0);
+            hangs.back() = over;   // (OpenRuns takes it out again, with those beside it)
             p.props.push_back(pr);   // (not counted in `floating`: whether a level is tall goes by its houses and trees)
             continue;
         }
         Kind kind;
         int picture = 0;
-        if (!p.rosso && MoreOf(e.name, kind, picture)) {
+        if (p.feet && MoreOf(e.name, kind, picture)) {
             Prop pr;
             pr.kind = kind;
             pr.element = r.element;
@@ -556,7 +846,7 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
                 const float hx = 0.35f * (pr.box.x1 - pr.box.x0), hz = 0.35f * (pr.box.z1 - pr.box.z0);
                 pr.foot = { { r.a.x - hx, r.a.z - hz, r.a.x + hx, r.a.z + hz } };
             }
-            if (!clearUnder(pr, r.a, int(i))) continue;
+            if (!clearUnder(pr, r.a, int(i)) || (kind == Kind::Hill && Buries(ways, pr.box))) continue;
             if (!foot) pr.foot.clear();
             if (kind == Kind::Wall) { pr.foot = Plinth(pr.foot, 0.f); if (pr.foot.empty()) continue; }
             pr.floating = true;
@@ -564,7 +854,8 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
             continue;
         }
         if (!KindOf(e.name, kind)) continue;
-        if (kind == Kind::House && !p.rosso) p.faded.push_back({ r.a, 0 });
+        if (p.earth && kind == Kind::Block && e.name.ends_with("_End")) p.faded.push_back({ r.a, 1 });   // in HD they are Santa's pieces
+        if (kind == Kind::House && p.feet) p.faded.push_back({ r.a, kHouseFade });
         // v89: houses that are pieces of the level (rooftop routes stand on them) hang in the air as well.
         if (e.kind != levelwalk::kDeco && kind != Kind::House && !StartsWith(e.name, "RR_")) continue;
         Prop pr;
@@ -573,7 +864,7 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
         pr.pos = r.a;
         pr.box = VisualAt(e, r);
         pr.piece = e.kind != levelwalk::kDeco;
-        if (kind == Kind::House && !p.rosso && footOf(e, r, pr)) {
+        if (kind == Kind::House && p.feet && footOf(e, r, pr)) {
             pr.foot = Plinth(pr.foot);
             pr.picture = e.name == "Kamin" ? kBrick : kSquared;
             // The three wooden houses are painted plain black from the lowest planks up to 0.227 of their height.
@@ -583,9 +874,11 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
         }
         keep(pr, int(i));
     }
+    OpenRuns(p.props, hangs);
+    if (p.feet) OpenArches(p.props, sills, uprights);
     // v89: a tall level (see kTallClimb).
     int high = 0;
-    for (const Prop& pr : p.props) high += pr.floating && pr.kind < Kind::Wall && !(pr.piece && pr.kind == Kind::Tree && !p.rosso) && pr.box.y0 >= p.routeLow + kIsland ? 1 : 0;
+    for (const Prop& pr : p.props) high += pr.floating && pr.kind < Kind::Wall && !(pr.piece && pr.kind == Kind::Tree && p.feet) && pr.box.y0 >= p.routeLow + kIsland ? 1 : 0;
     p.tall = p.route && (p.routeHigh - p.routeLow > kTallClimb || (high >= 4 && high * 4 >= p.floating));
     return p;
 }
@@ -657,6 +950,7 @@ struct Palette {
     float stem[3], stemLow[3], bark[3], barkLow[3];
     float wall[3], wallLow[3];                           // under Rosso's walls
     float ground[3];                                     // the valley (a winter night takes it from the mist instead)
+    bool day = false;
 };
 inline const Palette kSnowNight = {
     { 0.34f, 0.36f, 0.44f }, { 0.25f, 0.26f, 0.32f }, { 0.13f, 0.12f, 0.14f }, { 0.075f, 0.07f, 0.085f },
@@ -668,12 +962,12 @@ inline const Palette kSnowDay = {
     { 0.86f, 0.90f, 0.97f }, { 0.66f, 0.71f, 0.80f }, { 0.45f, 0.43f, 0.44f }, { 0.38f, 0.38f, 0.42f },
     { 0.33f, 0.30f, 0.29f }, { 0.30f, 0.29f, 0.31f }, { 0.36f, 0.33f, 0.32f },
     { 0.80f, 0.75f, 0.66f }, { 0.64f, 0.60f, 0.55f }, { 0.42f, 0.31f, 0.22f }, { 0.34f, 0.27f, 0.22f },
-    { 0.40f, 0.36f, 0.30f }, { 0.36f, 0.34f, 0.32f }, { 0.84f, 0.89f, 0.97f } };
+    { 0.40f, 0.36f, 0.30f }, { 0.36f, 0.34f, 0.32f }, { 0.84f, 0.89f, 0.97f }, true };
 inline const Palette kMeadowDay = {
     { 0.34f, 0.54f, 0.14f }, { 0.24f, 0.36f, 0.10f }, { 0.42f, 0.32f, 0.19f }, { 0.34f, 0.28f, 0.20f },
     { 0.36f, 0.32f, 0.25f }, { 0.32f, 0.29f, 0.25f }, { 0.38f, 0.34f, 0.27f },
     { 0.40f, 0.56f, 0.15f }, { 0.31f, 0.44f, 0.17f }, { 0.47f, 0.32f, 0.14f }, { 0.36f, 0.26f, 0.15f },
-    { 0.33f, 0.29f, 0.20f }, { 0.30f, 0.28f, 0.23f }, { 0.36f, 0.54f, 0.20f } };
+    { 0.33f, 0.29f, 0.20f }, { 0.30f, 0.28f, 0.23f }, { 0.36f, 0.54f, 0.20f }, true };
 inline const Palette kMeadowNight = {
     { 0.12f, 0.20f, 0.12f }, { 0.08f, 0.13f, 0.09f }, { 0.13f, 0.11f, 0.11f }, { 0.085f, 0.075f, 0.09f },
     { 0.11f, 0.10f, 0.11f }, { 0.07f, 0.065f, 0.08f }, { 0.12f, 0.11f, 0.12f },
@@ -719,11 +1013,14 @@ inline void Stalk(std::vector<Corner>& out, float x, float z, float top, float b
 // game's light). The corners' colour says how: red how light, green how far the picture is moved up, blue which picture.
 constexpr uint32_t kOwnWall = 0x5F000000u;
 inline uint32_t OwnColour(int picture, float light, float move = 0.f) { return kOwnWall | uint32_t(200.f * light + 0.5f) << 16 | uint32_t(move * 255.f + 0.5f) << 8 | uint32_t(picture * 36); }
+// The deeper the darker, `down` metres under its start: half of it in the first 4 m.
+inline float Darker(float start, float deep, float down) { return deep + (start - deep) * std::exp2(-std::max(down, 0.f) / 4.f); }
 // Rings of `sides` corners one under the other, all of one make.
-inline void Rings(std::vector<Corner>& out, float cx, float cz, int sides, const std::vector<std::pair<float, float>>& heightRadius, int picture, float move, float sx = 1.f, float sz = 1.f, float rough = 0.f) {
+inline void Rings(std::vector<Corner>& out, float cx, float cz, int sides, const std::vector<std::pair<float, float>>& heightRadius, int picture, float move, float sx = 1.f, float sz = 1.f, float rough = 0.f, float deep = 0.f) {
     const auto at = [&](size_t k, int j) {
         const float a = 6.2831853f * (float(j % sides) + 0.5f) / float(sides), r = heightRadius[k].second * (1.f + rough * (Hash(cx, cz, int(k) * 31 + j % sides) - 0.5f));
-        return Corner{ cx + sx * r * std::cos(a), heightRadius[k].first, cz + sz * r * std::sin(a), OwnColour(picture, 1.f - 0.25f * float(k) / float(heightRadius.size()), move) };
+        const float light = deep > 0.f ? Darker(0.9f, deep, heightRadius[0].first - heightRadius[k].first) : 1.f - 0.25f * float(k) / float(heightRadius.size());
+        return Corner{ cx + sx * r * std::cos(a), heightRadius[k].first, cz + sz * r * std::sin(a), OwnColour(picture, light, move) };
     };
     for (size_t k = 0; k + 1 < heightRadius.size(); ++k) for (int j = 0; j < sides; ++j) {
         const Corner a = at(k, j), b = at(k, j + 1), c = at(k + 1, j), d = at(k + 1, j + 1);
@@ -731,18 +1028,38 @@ inline void Rings(std::vector<Corner>& out, float cx, float cz, int sides, const
         out.push_back(b); out.push_back(c); out.push_back(d);
     }
 }
-inline void WallDown(std::vector<Corner>& out, const levelwalk::Edge& f, float top, float bottom, int picture) {
+// `start`: how light it begins (0: as light as the piece above ends, at each of the edge's ends), `deep`: what it comes to.
+inline void WallDown(std::vector<Corner>& out, const levelwalk::Edge& f, float top, float bottom, int picture, float start, float deep) {
     const float high = picture == kRock ? 2.f : 3.f, move = top / high - std::floor(top / high), length = top - bottom;
     // (A few pieces, for the fog: it is reckoned in the corners.)
-    const int steps = std::clamp(int(std::ceil(length / 4.f)), 1, 24);
-    // It starts in the shade the piece above ends in (its own light is baked), and is in the open 5 m down.
-    const auto colour = [&](float t) { return OwnColour(picture, (1.f - 0.25f * t) * (0.72f + 0.28f * std::min(1.f, length * t / 5.f)), move); };
+    const int steps = std::clamp(int(std::ceil(length / 3.f)), 1, 24);
+    const auto colour = [&](float t, float end) {
+        const float from = start > 0.f ? start : end;
+        return OwnColour(picture, Darker(from, std::min(deep, 0.8f * from), length * t), move);
+    };
     for (int k = 0; k < steps; ++k) {
         const float t0 = float(k) / float(steps), t1 = float(k + 1) / float(steps), y0 = top - length * t0, y1 = top - length * t1;
-        const uint32_t a = colour(t0), b = colour(t1);
-        out.push_back({ f.ax, y0, f.az, a }); out.push_back({ f.bx, y0, f.bz, a }); out.push_back({ f.ax, y1, f.az, b });
-        out.push_back({ f.bx, y0, f.bz, a }); out.push_back({ f.bx, y1, f.bz, b }); out.push_back({ f.ax, y1, f.az, b });
+        const uint32_t a0 = colour(t0, f.la), a1 = colour(t1, f.la), b0 = colour(t0, f.lb), b1 = colour(t1, f.lb);
+        out.push_back({ f.ax, y0, f.az, a0 }); out.push_back({ f.bx, y0, f.bz, b0 }); out.push_back({ f.ax, y1, f.az, a1 });
+        out.push_back({ f.bx, y0, f.bz, b0 }); out.push_back({ f.bx, y1, f.bz, b1 }); out.push_back({ f.ax, y1, f.az, a1 });
     }
+}
+
+// How light the game's own walls are where they end (their lightmap: 0.3 in a corner, 1 in the open), for the wall that goes on from there.
+// `light(page, x, y)`: the lightmap at a place in it (0..1), under 0 where it cannot be read. Returns how many ends were read.
+template <class Light> int LightFeet(Plan& p, const level::Lightmap& lm, const Light& light) {
+    std::map<std::pair<uint32_t, uint32_t>, const level::LightEntry*> of;
+    for (const level::LightEntry& e : lm.entries) of[{ e.record, e.part }] = &e;
+    int read = 0;
+    for (Prop& pr : p.props) if (pr.kind == Kind::Wall) for (levelwalk::Edge& f : pr.foot) {
+        const auto it = f.part < 0 ? of.end() : of.find({ pr.record, uint32_t(f.part) });
+        if (it == of.end()) continue;
+        const level::LightEntry& e = *it->second;
+        const float a = light(e.page, e.x + e.w * f.au, e.y + e.h * f.av), b = light(e.page, e.x + e.w * f.bu, e.y + e.h * f.bv);
+        if (a >= 0.f) { f.la = std::clamp(a, 0.32f, 1.f); ++read; }   // (0.32: the dark corners' light, backdrop.cpp)
+        if (b >= 0.f) { f.lb = std::clamp(b, 0.32f, 1.f); ++read; }
+    }
+    return read;
 }
 
 struct Valley;
@@ -765,6 +1082,7 @@ inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<
     const float *const stone = colours.stone, *const stoneLow = colours.stoneLow, *const stoneTop = colours.stoneTop;
     const float *const snow = colours.cap;
     const float *const stem = colours.stem, *const stemLow = colours.stemLow, *const bark = colours.bark, *const barkLow = colours.barkLow;
+    const float house = kUnderHouse * HouseFoot(colours.day), deep = WallDeep(colours.day);
     for (size_t index = 0; index < p.props.size(); ++index) {
         const Prop& pr = p.props[index];
         if (!pr.floating || (pr.stray && hideStrays)) continue;
@@ -793,7 +1111,7 @@ inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<
         }
         Base got = Base::None;
         if (pr.kind == Kind::Wall) {
-            for (const levelwalk::Edge& f : pr.foot) WallDown(out, f, feet, bottom, pr.picture);
+            for (const levelwalk::Edge& f : pr.foot) WallDown(out, f, feet, bottom, pr.picture, 0.f, deep);
             if (kinds) (*kinds)[index] = Base::Column;
             if (ranges) ranges->push_back({ uint32_t(index), uint32_t(first), uint32_t(out.size() - first), Base::Column });
             continue;
@@ -810,23 +1128,16 @@ inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<
             };
             if (pr.kind == Kind::Pole) {
                 down(feet + 0.05f, 0.25f * (x1 - x0 + z1 - z0), 0.f, 4.f);
-                Rings(out, 0.5f * (x0 + x1), 0.5f * (z0 + z1), 10, h, pr.picture, 0.f);
+                Rings(out, 0.5f * (x0 + x1), 0.5f * (z0 + z1), 10, h, pr.picture, 0.f, 1.f, 1.f, 0.f, deep);
             } else if (pr.kind == Kind::Stand) {   // a round pillar like the game's own, with snow on top
                 const float r = std::clamp(0.8f * std::min(hx, hz), 1.f, 1.8f), high = 3.f, move = feet / high - std::floor(feet / high);
                 Rings(out, cx, cz, 8, { { feet + 0.12f, 0.02f }, { feet + 0.1f, 0.9f * r }, { feet - 0.06f, 1.2f * r }, { feet - 0.35f, 1.2f * r }, { feet - 0.5f, r } }, kSnow, 0.f);
                 down(feet - 0.4f, r, 0.f, 4.f);
-                Rings(out, cx, cz, 8, h, pr.picture, move);
+                Rings(out, cx, cz, 8, h, pr.picture, move, 1.f, 1.f, 0.f, deep);
             } else {   // a drift of snow round the hill's foot: it comes out of the hill just under its rock, wider and wider down into the ground
-                const float hw = 0.49f * (pr.box.x1 - pr.box.x0), hd = 0.49f * (pr.box.z1 - pr.box.z0), r = std::max(hw, hd), high = pr.box.y1 - pr.box.y0;
+                const float hw = 0.49f * (pr.box.x1 - pr.box.x0), hd = 0.49f * (pr.box.z1 - pr.box.z0), r = std::max(hw, hd);
                 if (r < 1.f) continue;
-                const bool slim = pr.picture == kFootSnow;   // crystals: a drift they grow out of, not a mountain's foot
-                const float w = slim ? 0.6f : 1.f;
-                std::vector<std::pair<float, float>> ring;
-                for (const auto& [up, wide] : { std::pair{ 0.57f, 0.45f }, { 0.49f, 0.82f }, { 0.37f, 1.01f }, { 0.20f, 1.16f }, { 0.05f, 1.28f } }) {
-                    if (feet + up * high < bottom && ring.size() > 2) break;
-                    ring.emplace_back(feet + up * high, w * wide * r);
-                }
-                for (int k = 1; k < 24 && ring.back().first > bottom; ++k) ring.emplace_back(ring.back().first - 3.5f, ring.back().second + (slim ? 0.4f + 0.08f * float(k) : 1.1f + 0.35f * float(k)));
+                const std::vector<std::pair<float, float>> ring = HillRings(pr.box, bottom, pr.picture == kFootSnow);
                 Rings(out, cx, cz, 24, ring, kFootSnow, 0.f, hw / r, hd / r, 0.05f);
             }
             if (kinds) (*kinds)[index] = pr.kind == Kind::Hill ? Base::Foundation : Base::Column;
@@ -837,6 +1148,10 @@ inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<
             if (pr.kind == Kind::Flower) {
                 Stalk(out, pr.pos.x, pr.pos.z, feet + 0.05f, bottom, std::clamp(0.018f * (pr.box.y1 - pr.box.y0), 0.10f, 0.26f), colours);
                 got = Base::Stem;
+            } else if (p.earth) {   // the wall itself going on: the same rock, in the same light
+                const float x0 = pr.box.x0, x1 = pr.box.x1, z0 = pr.box.z0, z1 = pr.box.z1;
+                for (const levelwalk::Edge& f : { levelwalk::Edge{ x1, z0, x0, z0 }, { x1, z1, x1, z0 }, { x0, z1, x1, z1 }, { x0, z0, x0, z1 } }) WallDown(out, f, feet, bottom, kRock, 0.78f, deep);
+                got = Base::Column;
             } else {
                 const float x0 = pr.box.x0, x1 = pr.box.x1, z0 = pr.box.z0, z1 = pr.box.z1;
                 const float side[4][6] = { { x0, z0, x1, z0, 0, -1 }, { x1, z0, x1, z1, 1, 0 }, { x1, z1, x0, z1, 0, 1 }, { x0, z1, x0, z0, -1, 0 } };
@@ -855,10 +1170,10 @@ inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<
         // How high it hangs over the ground (the valley's, which never comes nearer than 2.5 m under the lowest floor):
         // a prop low on the level keeps its column down into the mist.
         const bool founded = pr.kind == Kind::House && !pr.foot.empty();
-        if (!trunk && p.tall && feet - std::max(ground, p.routeLow - 2.5f) > (tree || founded ? kTreeStem : kIsland)) {
+        if (!trunk && p.tall && feet - std::max(ground, p.routeLow - 2.5f) > ((p.feet && tree) || founded ? kTreeStem : kIsland)) {
             // v89: high over a tall level: a floating island rather than a column 20 or 40 m tall.
             const float px = tree ? pr.pos.x : cx, pz = tree ? pr.pos.z : cz;
-            if (founded) for (const levelwalk::Edge& f : pr.foot) WallDown(out, f, feet + pr.band, feet - 0.05f, pr.picture);
+            if (founded) for (const levelwalk::Edge& f : pr.foot) WallDown(out, f, feet + pr.band, feet - 0.05f, pr.picture, house, 0.8f * house);
             if (pr.kind == Kind::House) Island(out, cx, cz, feet + (founded ? 0.1f : 0.4f), (founded ? 1.22f : 1.08f) * hx, (founded ? 1.22f : 1.08f) * hz, colours);
             else if (tree) Island(out, px, pz, feet + 0.25f, std::max(1.4f, 0.6f * std::min(hx, hz)), std::max(1.4f, 0.6f * std::min(hx, hz)), colours);
             else Island(out, px, pz, feet + 0.1f, std::max(0.8f, 0.5f * std::min(hx, hz)), std::max(0.8f, 0.5f * std::min(hx, hz)), colours);
@@ -868,9 +1183,9 @@ inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<
             const float y0 = feet + pr.band;
             float mx = 0.f, mz = 0.f;
             for (const levelwalk::Edge& f : pr.foot) { mx += f.ax / float(pr.foot.size()); mz += f.az / float(pr.foot.size()); }
-            const uint32_t ledge = OwnColour(pr.picture, 1.05f);
+            const uint32_t ledge = OwnColour(pr.picture, house);
             for (const levelwalk::Edge& f : pr.foot) {
-                WallDown(out, f, y0, bottom, pr.picture);
+                WallDown(out, f, y0, bottom, pr.picture, house, 0.8f * house);
                 out.push_back({ f.ax, y0, f.az, ledge }); out.push_back({ mx, y0, mz, ledge }); out.push_back({ f.bx, y0, f.bz, ledge });
             }
             got = Base::Foundation;
@@ -1190,6 +1505,11 @@ inline Palette NightColours(const float mist[3]) {
     return p;
 }
 
+// The way to the sun for the game's DirectionalLightAngles (radians), as the game reckons it (0x489070): the light goes along
+// (cos yaw cos pitch, sin pitch, sin yaw cos pitch). Not as the camera's yaw, which has sine and cosine the other way round.
+inline void ToSun(float yaw, float pitch, float out[3]) {
+    out[0] = -std::cos(yaw) * std::cos(pitch); out[1] = -std::sin(pitch); out[2] = -std::sin(yaw) * std::cos(pitch);
+}
 // The snow on a hill's foot (SnowyFoot): what the valley's is once the light on the level's own pieces is on it. `light`: scenery.hlsl's
 // around, sunlight, toSun and below, one after the other.
 inline void HillSnow(const Palette& p, const float light[16], float out[3]) {
@@ -1305,6 +1625,7 @@ inline void BuildVillages(const std::vector<Cottage>& all, const Valley& v, cons
 // The lights' soft shine: a round fan each, facing the eye, bright in the middle.
 inline std::vector<Corner> Shine(const std::vector<Glow>& glows, const float* eye) {
     std::vector<Corner> out;
+    const uint32_t mid = Shade(kWarm, 1.f), rim = mid & 0x00FFFFFFu;
     for (const Glow& g : glows) {
         const uint32_t mid = g.colour ? g.colour : Shade(kWarm, 1.f), rim = mid & 0x00FFFFFFu;
         float d[3] = { eye[0] - g.x, eye[1] - g.y, eye[2] - g.z };

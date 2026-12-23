@@ -1,5 +1,6 @@
 #include "core/presets.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace scit::core::presets {
@@ -252,6 +253,27 @@ void CopyStyle(ModConfig& to, const ModConfig& from) {
 
 bool Changed(const ModConfig& c) { return !Differences(c, Base(c)).empty(); }
 
+void SetGraphics(ModConfig& c, int i) {
+    c.hd_levels = i > 0;
+    c.santa_look = std::clamp(i, 0, 2);
+    c.plusSuit = c.santa_look == 2;
+    c.rosso_look = i > 0 ? 1 : 0;   // (there never was an HD Rosso: the remade one goes with HD levels)
+    c.santa_anims = i > 1 ? 3 : 0;
+    c.feet_ground = i > 1;
+    c.world_enabled = i > 1 ? 2 : 0;
+    if (i < 2) c.suit_colour = 0;
+}
+int GraphicsNow(const ModConfig& c) { return !c.hd_levels ? 0 : c.world_enabled ? 2 : 1; }
+
+namespace { constexpr float kDistances[3][2] = { { 0.8f, 0.85f }, { 1.f, 1.f }, { 1.3f, 1.2f } }; }   // distance, height: Near, Default, Far
+void SetCameraDistance(ModConfig& c, int i) { const auto& k = kDistances[std::clamp(i, 0, 2)]; c.camera_distance = k[0]; c.camera_height = k[1]; }
+int CameraDistance(const ModConfig& c) {
+    int best = 1;
+    const auto off = [&](int i) { return std::fabs(c.camera_distance - kDistances[i][0]) + 0.5f * std::fabs(c.camera_height - kDistances[i][1]); };
+    for (int i = 0; i < 3; ++i) if (off(i) < off(best) - 0.001f) best = i;
+    return best;
+}
+
 void Definitive(ModConfig& c) {
     const ModConfig was = c;
     Apply(c, 0);
@@ -259,19 +281,29 @@ void Definitive(ModConfig& c) {
     c.edition = 1;
     c.fpsShell = c.combinedMenu = false;
     c.world_enabled = was.world_enabled ? 2 : 0;   // on or off: there is no first-person mode here
-    c.santa_anims = was.santa_anims; c.feet_ground = was.feet_ground; c.suit_colour = was.suit_colour;
+    c.santa_anims = was.santa_anims ? 3 : 0; c.feet_ground = was.feet_ground; c.suit_colour = was.suit_colour;
     c.plusSuit = c.santa_look == 2;
     c.santa_speed = was.santa_speed;
     // The moves and the finder: extras to switch on, off until then. The levels and their creatures stay as they are.
     c.free_move = was.free_move; c.key_strafe = was.key_strafe && !was.free_move;
     c.santa_dash = was.santa_dash; c.santa_dash_style = was.santa_dash_style; c.santa_sack = was.santa_sack; c.stomp_kills = was.stomp_kills;
-    c.gift_finder = was.gift_finder; c.gift_finder_mode = was.gift_finder_mode;
+    c.gift_finder = was.gift_finder; c.gift_finder_mode = was.gift_finder_mode; c.checkpoint_travel = was.checkpoint_travel;
+    c.hd_levels = was.hd_levels;
+    // Never without a limit: left to the game's own pace, Windows' desktop at times all but stops being drawn, and the game's last picture
+    // stays on the screen for a minute after it has closed (2026-12-22, twice; never seen with 144, nor in the big mod, which has it set).
+    if (c.fps_limit <= 0) c.fps_limit = 144;
+    if (c.frame_pacing == FramePacingMode::None) c.frame_pacing = FramePacingMode::Hybrid;
     c.sound_source = was.sound_source; c.collectibles = was.collectibles;
     const int m = was.music_source;
     c.music_source = m == 1 || m == 5 || m == 9 || m == 10 ? m : 0;
-    c.fov_degrees = was.fov_degrees; c.camera_distance = was.camera_distance; c.camera_height = was.camera_height; c.camera_smoothing = was.camera_smoothing;
+    // The camera: three of them, three distances (each with its height), smooth or not. A file from before may say more: the nearest of what there is.
+    c.fov_degrees = was.fov_degrees;
+    SetCameraDistance(c, CameraDistance(was));
+    c.camera_smoothing = was.camera_smoothing > 0.01f ? kSmooth : 0.f;
     c.first_person = was.first_person;
-    c.camera_look = was.camera_look; c.camera_follow = was.camera_follow;
+    c.camera_free = (was.camera_free || was.camera_look) && !was.first_person;
+    c.camera_look = false; c.camera_follow = was.camera_follow;
+    if (was.music_mute) { c.music_mute = false; c.music_volume = 0.f; }   // the slider says it now
     c.chapter_tone = c.ranks = c.practice_mode = c.present_tracker = c.quick_restart_enabled = c.present_combo = false;
     // Co-op: who may join, the style and its rules.
     c.coop_open = was.coop_open; c.coop_local = was.coop_local; c.coop_loopback = was.coop_loopback;

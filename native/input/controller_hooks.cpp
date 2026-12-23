@@ -75,18 +75,18 @@ DWORD WINAPI Hooked_XInputGetState(DWORD dwUserIndex, XINPUT_STATE* pState) {
         if (dwUserIndex != 0 || !pState || !menu::TestPad(test)) return ERROR_DEVICE_NOT_CONNECTED;
         static DWORD packet = 0;
         static WORD was = 0;
-        if (test != was || menu::TestAhead()) { was = test; ++packet; }
+        if (test != was || menu::TestStick()) { was = test; ++packet; }
         *pState = {};
         pState->dwPacketNumber = packet;
-        pState->Gamepad.wButtons = test; if (menu::TestAhead()) pState->Gamepad.sThumbLY = 32767;
+        pState->Gamepad.wButtons = test; pState->Gamepad.sThumbLY = menu::TestStick();
         res = ERROR_SUCCESS;
     } else {
         res = ReadPad(orig, real, pState);
         if (dwUserIndex == 0 && pState && menu::TestPad(test)) {   // v17: the menu tour's controller check
             const DWORD packet = pState->dwPacketNumber;
             *pState = {};
-            pState->dwPacketNumber = packet + 1 + test + (menu::TestAhead() ? GetTickCount() : 0);
-            pState->Gamepad.wButtons = test; if (menu::TestAhead()) pState->Gamepad.sThumbLY = 32767;
+            pState->dwPacketNumber = packet + 1 + test + (menu::TestStick() ? GetTickCount() : 0);
+            pState->Gamepad.wButtons = test; pState->Gamepad.sThumbLY = menu::TestStick();
             res = ERROR_SUCCESS;
         }
     }

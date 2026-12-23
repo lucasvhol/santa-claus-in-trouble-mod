@@ -127,6 +127,7 @@ struct SideGait {
     float tip = 0.f;               // degrees the toes stand up before they leave the floor
     float knee = 0.f;              // units a boot comes higher as it swings to the front
     float flat = 0.25f, rise = 0.45f;   // shares of the planting: the sole is down, the heel comes up
+    float hop = 0.f;               // the rabbit's: how much his ears beat with it
     float transfer = 0.f; // lateral weight shift over the planted foot
 };
 inline SideGait RunSideGait() { return {}; }
@@ -170,7 +171,7 @@ inline SideGait StepSprint() {
 // v22: turning on the spot in small steps, and the steps that bring the boots together after a stop.
 constexpr float kTurnSpeed = 150.f;        // degrees a second at playback rate 1
 Clip MakeTurnSteps(const Clip& idle, const std::vector<Bone>& bones, bool right);
-Clip MakeStop(const Clip& idle, const std::vector<Bone>& bones, bool leftAhead);
+Clip MakeStop(const Clip& idle, const std::vector<Bone>& bones, bool leftAhead, const Clip* walk = nullptr);
 // v23: one long gliding step (way: degrees from where he faces, + to his right). Starts and ends low, so it blends with the run.
 Clip MakeGlide(const Clip& idle, const std::vector<Bone>& bones, float way);
 inline SideGait PlusGait(SideGait gait,int i){
@@ -187,6 +188,17 @@ inline SideGait PlusGait(SideGait gait,int i){
     gait.tuck+=5.f*pace;
     return gait;
 }
+// The rabbit's own: he bounds. As fast and with as many steps, but less time on the floor and more between, the paws tucked high.
+inline SideGait HopGait(SideGait g,int i) {
+    const float pace=i/3.f;
+    g.hop=0.8f+1.4f*pace; g.trail=0.f; g.flop=0.f;
+    g.duty*=0.93f-0.10f*pace;
+    g.bob=g.bob*1.35f+.010f+.014f*pace; g.crouch+=.006f+.010f*pace;
+    g.lift+=.010f+.022f*pace; g.knee+=.010f+.026f*pace; g.kick+=.028f*pace;
+    g.over+=.05f*pace; g.lean-=1.5f*pace; g.twist+=3.f; g.roll+=1.2f;
+    g.arms*=1.12f; g.elbow+=8.f; g.stretch+=.03f*pace;
+    return g;
+}
 inline SideGait BackWalk() {
     SideGait g = WalkSideGait(); g.hips = 0.f; g.toes = 0.f; g.chest = 0.f; g.lean = -1.f; g.land = 20.f; g.push = 6.f; g.tuck = 14.f; g.upper = 0.4f; g.trail = 0.f; return g;
 }
@@ -195,10 +207,18 @@ inline SideGait BackRun() {
 }
 // v19: standing over planted boots: breathing (a loop), coming to a stop, landing softly and from high up.
 enum StandClip { kStBreathe, kStSettle, kStLand, kStLandHard, kStCount };
-Clip MakeStand(const Clip& idle, const std::vector<Bone>& bones, int id,bool plus=false);
+Clip MakeStand(const Clip& idle, const std::vector<Bone>& bones, int id,bool plus=false,const Clip* walk=nullptr);   // walk: he looks ahead as he lands and stops, and the fall's pose runs out
+constexpr float kSoarTurn = 0.72f, kFallTurn = 0.46f;   // seconds a round
+// Deluxe, on the spot: he lands on something that moves and finds his balance; everything here is found; and what he does when
+// he has to wait (in the cold he hugs himself and shakes; or he stamps his boots).
+enum ExtraClip { kExWobble, kExCheer, kExShiver, kExStamp, kExCount };
+constexpr float kExtraTime[kExCount] = { 0.95f, 1.5f, 2.6f, 1.7f };
+Clip MakeExtra(const Clip& walk, const Clip& idle, const std::vector<Bone>& bones, int id);
+Clip MakeAir(const Clip& walk, const Clip& idle, const std::vector<Bone>& bones, bool falling);   // Deluxe: thrown up by a jump pad / a long fall (loops)
 Clip MakeJump(const Clip& walk, const Clip& idle, const std::vector<Bone>& bones,bool plus=false);   // phase = vertical speed (see the .cpp)
 // The Definitive edition's rabbit. Still: one moment of a clip, held (to build on a hero whose idle never stands still).
 Clip Still(const Clip& c, float phase);
+Clip MakeRest(const Clip& idle, const std::vector<Bone>& bones);   // he stands: the pose his Deluxe clips are built on
 bool HasEars(const std::vector<Bone>& bones);   // two chains on the head, where Santa has the one of his hat
 Clip MakeSomersault(const Clip& walk, const Clip& idle, const std::vector<Bone>& bones, bool plus=false);
 // v19.1 ledges: hanging, along the edge (one cycle = kShimmyCycle metres to his right), up, up a low block, turning
@@ -252,7 +272,7 @@ Clip MakeSwing(int id, const Clip& walk, const Clip& idle, const std::vector<Bon
 // v44: the dash in the air. The dash plays 0 .. kDiveHold, the way out of it the rest in kDiveOut seconds.
 inline bool IsDive(int id) { return id >= kMvDive && id <= kMvDiveB; }
 constexpr float kDiveHold = 0.55f, kDiveOut = 0.2f;
-Clip MakeDive(int id, const Clip& walk, const Clip& idle, const std::vector<Bone>& bones);
+Clip MakeDive(int id, const Clip& walk, const Clip& idle, const std::vector<Bone>& bones, bool plus=false);   // plus: also kMvGlide..: the dash along the ground
 // v97: the other moves again, with planted boots, a sack with weight and a hat that follows (Enhanced and Enhanced Plus). The
 // stances (guard, ready) come up until kStanceIn and then go round from there to the end.
 constexpr bool IsStunt(int id) {

@@ -69,7 +69,7 @@ void Close(uint64_t id) { g_local ? net::local::Close(id) : steam::Close(id); }
 
 std::string g_notice;
 double g_invitedUntil = 0;   // a Steam invite is out: who has it may join
-constexpr uint8_t kInMenus = 100;   // added to the pose's last byte outside levels, where it counts the heroes as the menu does
+constexpr uint8_t kInMenus = 100;   // added to the pose's last byte outside levels, where it counts the heroes as the menu does; 5 more: Rosso's game is there
 double g_noticeUntil = 0;
 
 bool Core() {
@@ -368,7 +368,7 @@ void Frame(const core::ModConfig& c, double now) {
     in.hard_version = scit::random::HardFingerprint() ^ (core::kDefinitive ? 0x5A17A055u : 0u);   // the two mods don't play together
     in.loopback = uint8_t(g_loopback);
     std::string pose = rendering::partner_santa::MyPose();
-    if (core::kDefinitive && !inLevel) pose = std::string(1, char(kInMenus + menu::CastNow()));
+    if (core::kDefinitive && !inLevel) pose = std::string(1, char(kInMenus + menu::CastNow() + (heroes::Here(heroes::kRosso) ? 5 : 0)));
     else if (core::kDefinitive && !pose.empty()) pose += char(heroes::Playing());
     in.pose = pose.empty() ? nullptr : reinterpret_cast<const uint8_t*>(pose.data());
     in.pose_len = uint32_t(pose.size());
@@ -478,11 +478,18 @@ std::string MyName() {
     return out.empty() ? "You" : out;
 }
 bool PartnerInLevel() { return Active() && g_status.partner_known && g_status.partner_in_level; }
+bool PartnerHasRosso() {
+    static bool s_last = true;
+    if (!Active()) return s_last = true;
+    const int tag = g_status.partner_tag;
+    if (tag >= kInMenus && tag < kInMenus + 10) s_last = tag >= kInMenus + 5;
+    return s_last;
+}
 int PartnerCast() {
     static int s_last = -1;
     if (!Active()) return s_last = -1;
     const int tag = g_status.partner_tag;
-    if (tag >= kInMenus && tag < kInMenus + 5) s_last = tag - kInMenus;
+    if (tag >= kInMenus && tag < kInMenus + 10) s_last = (tag - kInMenus) % 5;
     else if (g_status.partner_in_level && tag < heroes::kHeroes) s_last = tag == heroes::kClassicSanta ? 0 : tag == heroes::kRosso ? 3 : tag == heroes::kRossoPlus ? 4 : s_last < 0 || s_last > 2 ? 1 : s_last;
     return s_last;
 }

@@ -39,7 +39,7 @@ struct AnimRequest { int clip = -1; uint32_t serial = 0; float phase = 0.f; floa
                      bool fine = false; };      // v97: the newer clip of this move, if it has one; side: v18.1: the sidestep, `ground` m/s at `angle` from the facing (+ right)
 AnimRequest GetAnimRequest();
 // v19: how Santa really moves now (the mod's own moves included), for the Enhanced animations.
-struct Motion { float ground = 0.f, vy = 0.f; bool grounded = true, jump_pressed = false, live = false; float sprint = 1.f; };   // sprint: x the run speed
+struct Motion { float ground = 0.f, vy = 0.f; bool grounded = true, jump_pressed = false, live = false; float sprint = 1.f; bool riding = false; };   // sprint: x the run speed
 Motion GetMotion();
 bool HazardHit(float fromX, float fromY, float fromZ);      // v73: hit by a creature's attack on the ground: a heart, or a throw back. False: nothing happened
 struct SwingView { bool open = false; float reach = 0.f; };
@@ -67,6 +67,7 @@ struct FinderView {
     int  garden = 0;          // what lies about here: 1 carrots, turnips and cabbages, 2 Easter eggs
 };
 FinderView Finder();
+bool NearThing(const float from[3], float reach, float at[3]);   // the nearest present or creature a hero would look at
 void FinderAsk(bool hiddenFirst);   // v80 Blizzard: its own key asks; shown as long as the platform mod's
 
 // v17.1 Adventure: the presents off the trails (its heart pieces); with fewer than four, the rare kind too.

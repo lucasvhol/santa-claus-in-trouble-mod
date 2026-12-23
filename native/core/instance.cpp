@@ -14,12 +14,14 @@ namespace {
 
 int g_index = 0;
 bool g_detected = false;
-uintptr_t g_origA = 0, g_origW = 0;
+uintptr_t g_origA = 0, g_origW = 0, g_origAttributes = 0;
+FileSwitch g_switch = nullptr;
 using CreateFileAFn = HANDLE(WINAPI*)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 using CreateFileWFn = HANDLE(WINAPI*)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 
 // "...\savegame0000.bin" -> "...\savegame0000.bin.p2" (copied from the original the first time).
 bool Redirect(const std::wstring& path, std::wstring& out) {
+    if (g_switch && g_switch(path, out)) return true;
     const size_t slash = path.find_last_of(L"\\/");
     const std::wstring base = slash == std::wstring::npos ? path : path.substr(slash + 1);
     std::wstring low = base;
@@ -54,7 +56,20 @@ HANDLE WINAPI HookCreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY
     return reinterpret_cast<CreateFileAFn>(g_origA)(name, access, share, sa, disp, flags, tmpl);
 }
 
+// The game looks whether a loose file is there before it opens it, and takes its own from the pack if not.
+DWORD WINAPI HookGetFileAttributesA(LPCSTR name) {
+    using Fn = DWORD(WINAPI*)(LPCSTR);
+    if (name && g_switch) {
+        wchar_t wide[MAX_PATH * 2]{};
+        std::wstring alt;
+        if (MultiByteToWideChar(CP_ACP, 0, name, -1, wide, int(std::size(wide))) > 0 && g_switch(wide, alt)) return GetFileAttributesW(alt.c_str());
+    }
+    return reinterpret_cast<Fn>(g_origAttributes)(name);
+}
+
 } // namespace
+
+void SetFileSwitch(FileSwitch f) { g_switch = f; }
 
 void Detect() {
     if (g_detected) return;
@@ -78,6 +93,7 @@ void InstallSaveRedirect(uintptr_t exeBase) {
                                      reinterpret_cast<uintptr_t>(&HookCreateFileA), &g_origA);
     const bool w = hm.InstallIatHook("save_redirect_w", "coop", exeBase, "KERNEL32.dll", "CreateFileW",
                                      reinterpret_cast<uintptr_t>(&HookCreateFileW), &g_origW);
+    if (kDefinitive) hm.InstallIatHook("level_files", "looks", exeBase, "KERNEL32.dll", "GetFileAttributesA", reinterpret_cast<uintptr_t>(&HookGetFileAttributesA), &g_origAttributes);
     diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "instance", "save files kept apart from the game's own (%s%s)",
                                         a ? "CreateFileA" : "", w ? (a ? " + CreateFileW" : "CreateFileW") : (a ? "" : "no hook: saves NOT protected"));
 }

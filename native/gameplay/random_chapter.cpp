@@ -1,5 +1,6 @@
 // v9 Random chapter, the game side. See random_chapter.hpp.
 #include "gameplay/random_chapter.hpp"
+#include "gameplay/looks.hpp"
 #include "core/config.hpp"
 #include "core/plugin_main.hpp"
 #include "diagnostics/logger.hpp"
@@ -163,6 +164,13 @@ bool IsRandomPage(const char* n, uint32_t len) {
 
 uint32_t __fastcall CreateByNameHook(void* self, void* edx, MsvcString* name, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5,
                                      uint32_t a6, uint32_t a7, uint32_t a8) {
+    if (char other[16]; core::kDefinitive && name && looks::Page(name->c_str(), name->size, other)) {
+        MsvcString page{};
+        page.size = uint32_t(strlen(other));
+        page.cap = 15;
+        memcpy(page.buf, other, page.size + 1);
+        return g_realCreate(self, edx, &page, a2, a3, a4, a5, a6, a7, a8);
+    }
     if (name && g_tag[0] && name->size == 12 && IsRandomPage(name->c_str(), name->size)) {
         MsvcString tagged{};
         memcpy(tagged.buf, name->c_str(), 12);
@@ -560,7 +568,7 @@ bool StartHard(int c) {
     if (scit::random::IsRosso(c)) {
         LookForRosso();   // put there while the game runs?
         if (g_hardReady[c] && !core::kDefinitive) Notify(HardName(c) + " is there now: start the game again to play it", 8.0);   // (its pieces are read when the game starts)
-        else Notify(HardName(c) + " is not here yet: run " + (core::kDefinitive ? "definitive-import.exe" : "scit-rosso.exe") + " with your copy of Rosso Rabbit in Trouble", 8.0);
+        else Notify(HardName(c) + (core::kDefinitive ? " is not here yet: Extras, Add Your Old Games" : " is not here yet: run scit-rosso.exe with your copy of Rosso Rabbit in Trouble"), 8.0);
         g_hardReady[c] = false;
         return false;
     }

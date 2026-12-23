@@ -133,7 +133,7 @@ bool PatchStrings(const std::string& in, std::string& out, uint32_t& newId, uint
     if (!newId || !modeId) { note = "main.ctx: no free string id"; return false; }
 
     std::string header = in.substr(0, 16), table, data;
-    const uint32_t own = edition==6 ? 4 : core::kDefinitive && edition==4 ? 1 : 0;   // "Co-op", and "Continue", "Extras", "Back"
+    const uint32_t own = edition==6 ? 4 : core::kDefinitive && edition==4 ? 7 : 0;   // "Co-op" and the others of the mod's own main menu
     PutU32(header, 4, per + (edition>=4?6+own:fps?4:2));
     if(fps) PutU32(header,8,maxId+(edition>=4?4+own:2));
     for (auto& l : langs) {
@@ -166,7 +166,10 @@ bool PatchStrings(const std::string& in, std::string& out, uint32_t& newId, uint
         data.append(reinterpret_cast<const char*>(mode.data()), mode.size() * 2);
         if(fps){
             unsigned id=maxId;
-            for(const std::u16string text:{core::kDefinitive||edition==6?u"Restart Level":u"Restart level",u"Controls",edition==5?u"Play Platform":u"Play",core::kDefinitive?u"Characters":edition==5?u"Platform setup":u"Game Modes",u"Co-op",u"Continue",u"Extras",u"Back"}){
+            const std::vector<std::u16string> words=core::kDefinitive
+                ?std::vector<std::u16string>{u"Restart Level",u"Controls",u"Play",u"Characters",u"Co-op",u"Continue",u"Start Game",u"Extras",u"Back",u"Add Your Old Games",u" "}
+                :std::vector<std::u16string>{edition==6?u"Restart Level":u"Restart level",u"Controls",edition==5?u"Play Platform":u"Play",edition==5?u"Platform setup":u"Game Modes",u"Co-op",u"Continue",u"Extras",u"Back"};
+            for(const std::u16string& text:words){
                 if((edition==3 && id==maxId+2) || id==maxId+4+own)break;
                 data+=Le32(++id)+Le32(uint32_t(text.size()));
                 data.append(reinterpret_cast<const char*>(text.data()),text.size()*2);
@@ -513,12 +516,13 @@ MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui
             return true;
         };
         if(edition>=4){
-            // The Definitive edition keeps the game's own words on it: New Game.
             const bool both=core::kDefinitive && edition==4;
-            const bool front=edition==6;   // Continue with the last level under it, then the others 64 apart; Extras has a page of its own in the same place
-            const auto id=U32(ctx,8)-(front?4:both?1:0);
-            const int down=both?56:0;   // one more button: Co-op, under New Game
-            if(!patch("MainMenu","NewGame",front?279:164,both||front?0:id-1,0) ||
+            // The mod's own main menu: Continue with the last level under it, then the others (Rewrapped's 64 apart, the Definitive edition's
+            // six 57 apart); Extras has a page of its own in the same place.
+            const bool front=edition==6;
+            const auto id=U32(ctx,8)-(front?4:both?7:0);
+            const int down=both?56:0;
+            if(!patch("MainMenu","NewGame",front?279:both?268:164,both?id+3:front?0:id-1,0) ||
                !(edition==5||front?patch("MainMenu","ModOptions",-1,0,0):patch("MainMenu","ModOptions",220+down,id,0x45)) ||
                !patch("MainMenu","Options",276+down,r.string_id,kCmdModOptionsMain) ||
                !patch("IngameMenu","Options",445,r.string_id,kCmdModOptionsPause) ||
@@ -555,12 +559,20 @@ MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui
                 PutU32(cui,main,U32(cui,main)+5);
             }
             if(both){
+                static constexpr struct { const char* name; int y; } rows[]={{"ModOptions",382},{"Options",439},{"Leaderboards",196},{"Help",262},{"Credits",328},{"QuitGame",553}};
                 const auto main=FindWindow(cui,"MainMenu");
-                Button leave;
-                if(!FindButton(cui,main,"QuitGame",leave))return r;
-                PutU16(cui,leave.after+4,556);
-                cui.insert(credit.end,CloneButton(cui,credit,"Coop",220,id+1,kCmdCoopMain));
-                PutU32(cui,main,U32(cui,main)+1);
+                for(const auto& row:rows){
+                    Button b;
+                    if(!FindButton(cui,main,row.name,b))return r;
+                    PutU16(cui,b.after+4,uint16_t(row.y));
+                }
+                Button last;
+                if(!FindButton(cui,main,"Credits",last))return r;
+                const uint16_t x=U16(cui,last.after+2),w=U16(cui,last.after+6);
+                cui.insert(last.end,CloneButton(cui,last,"Coop",325,id+1,kCmdCoopMain)+CloneButton(cui,last,"GoOn",154,id+2,kCmdGoOn)+
+                    CloneButton(cui,last,"Extras",496,id+4,kCmdExtras)+CloneButton(cui,last,"AddGames",394,id+6,kCmdAddGames)+CloneButton(cui,last,"ExtrasBack",478,id+5,kCmdExtrasBack)+
+                    Element(2,0x01,10,1,3,"GoOnInfo",x,206,w,26,id+7,0,0xFFFFFFFF,0)+Element(2,0x01,10,1,3,"ExtrasHead",x,150,w,30,id+4,0,0xFFFFFFFF,0));
+                PutU32(cui,main,U32(cui,main)+7);
             }
         }else if(!patch("MainMenu","Leaderboards",-1,0,0) || !patch("MainMenu","Blizzard",-1,0,0) ||
            !patch("MainMenu","ModOptions",-1,0,0) ||

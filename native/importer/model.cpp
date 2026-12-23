@@ -621,6 +621,22 @@ std::string WriteCrf(const Model& m, const WriteOptions& opt) {
     return f.s;
 }
 
+bool TreeOk(const std::string& f) {
+    const auto u = [&](size_t p) { uint32_t v = 0xFFFFFFFFu; if (p + 4 <= f.size()) memcpy(&v, &f[p], 4); return v; };
+    if (f.size() < 0x40) return false;
+    size_t o = 0;
+    for (size_t t = u(8), i = 0; i < u(16) && t + 32 <= f.size(); ++i, t += 32) if (u(t) == 0x4D4A37B0u) o = u(t + 8);
+    if (!o) return true;   // none
+    const uint32_t n = u(o + 5);
+    if (n > f.size() / kTreeNode || o + 9 + n * kTreeNode + 4 > f.size()) return false;
+    for (uint32_t i = 0; i < n; ++i) {
+        const size_t p = o + 9 + i * kTreeNode;
+        for (size_t k = 0; k < 12; ++k) { float x; memcpy(&x, &f[p + k * 4], 4); if (!(std::fabs(x) < 1e6f)) return false; }
+        for (size_t k = 12; k < 14; ++k) if (const uint32_t kid = u(p + k * 4); kid && (kid <= i || kid >= n)) return false;
+    }
+    return true;
+}
+
 // ---- .caf ---------------------------------------------------------------------------------------------------
 bool BuildClips(const XNode& x, const std::vector<AniClip>& ani, float scale, Model& m, std::vector<santa_anim::Clip>& out, std::string& err) {
     const auto frames = Frames(x);

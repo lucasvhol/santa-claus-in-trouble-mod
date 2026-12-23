@@ -121,7 +121,7 @@ std::string GhostKey(int mode) {
 // ---- medals: <game>\scit-medals.ini, "level_<ep>_<lvl> = <medals> <best time> <target>" ----
 std::wstring MedalsPath() {
     std::wstring p = RecordsPath();
-    return p.substr(0, p.find_last_of(L'\\') + 1) + (core::kDefinitive ? L"santa-rosso-medals.ini" : L"scit-medals.ini");
+    return p.substr(0, p.find_last_of(L'\\') + 1) + (core::kDefinitive ? core::CheckRun() ? L"santa-rosso-medals.check.ini" : L"santa-rosso-medals.ini" : L"scit-medals.ini");
 }
 std::map<std::string, Medals> g_medals;
 bool g_medalsRead = false;

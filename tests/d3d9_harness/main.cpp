@@ -17,7 +17,31 @@ LRESULT CALLBACK HarnessWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 }
 
 
+// SCIT_UI_BACK=<file.bmp>: that picture behind the drawing instead of the made-up scene.
+bool DrawBack(IDirect3DDevice9* dev, UINT w, UINT h) {
+    char file[MAX_PATH]{};
+    if (!GetEnvironmentVariableA("SCIT_UI_BACK", file, sizeof file)) return false;
+    static IDirect3DSurface9* s = nullptr;
+    if (!s) {
+        HBITMAP b = static_cast<HBITMAP>(LoadImageA(nullptr, file, IMAGE_BITMAP, int(w), int(h), LR_LOADFROMFILE | LR_CREATEDIBSECTION));
+        HDC to = nullptr;
+        if (!b || FAILED(dev->CreateOffscreenPlainSurface(w, h, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &s, nullptr)) || FAILED(s->GetDC(&to))) return false;
+        HDC from = CreateCompatibleDC(to);
+        const HGDIOBJ was = SelectObject(from, b);
+        BitBlt(to, 0, 0, int(w), int(h), from, 0, 0, SRCCOPY);
+        SelectObject(from, was);
+        DeleteDC(from);
+        s->ReleaseDC(to);
+        DeleteObject(b);
+    }
+    IDirect3DSurface9* back = nullptr;
+    if (FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) return false;
+    const bool ok = SUCCEEDED(dev->StretchRect(s, nullptr, back, nullptr, D3DTEXF_NONE));
+    back->Release();
+    return ok;
+}
 void DrawFakeScene(IDirect3DDevice9* dev, UINT w, UINT h) {
+    if (DrawBack(dev, w, h)) return;
     // Sky gradient, snowy ground and a few coloured blocks, so overlay
     // translucency can be judged against something game-like.
     dev->Clear(0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB(40, 70, 120), 1.0f, 0);

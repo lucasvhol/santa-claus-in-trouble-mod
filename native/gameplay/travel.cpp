@@ -170,7 +170,7 @@ void BuildRows() {
     for (size_t i = 0; i < g_points.size(); ++i) {
         Row r;
         char b[48];
-        if (i == 0) snprintf(b, sizeof b, "Level start");
+        if (i == 0) snprintf(b, sizeof b, core::kDefinitive ? "Level Start" : "Level start");
         else snprintf(b, sizeof b, "Checkpoint %d", int(i));
         r.name = b;
         r.here = int(i) == g_here;
@@ -428,8 +428,9 @@ const View* PreviewView() {
         if (strstr(buf, "travel")) {
             v.open = true;
             v.open_anim = 1.f;
-            v.rows = { { "Level start", 2, false }, { "Checkpoint 1", 0, false }, { "Checkpoint 2", 3, true }, { "Checkpoint 3", 1, false } };
-            v.sel = 1;
+            v.rows = { { core::kDefinitive ? "Level Start" : "Level start", 2, false }, { "Checkpoint 1", 0, false }, { "Checkpoint 2", 3, true }, { "Checkpoint 3", 1, false } };
+            if (strstr(buf, "travel9")) for (int i = 4; i < 11; ++i) v.rows.push_back({ "Checkpoint " + std::to_string(i), i % 3, false });
+            v.sel = strstr(buf, "travel9") ? 9 : 1;
             v.left = 9;
             v.ahead = 3;
             return &v;
