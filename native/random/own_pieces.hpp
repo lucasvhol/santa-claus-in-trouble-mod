@@ -15,7 +15,7 @@ namespace scit::random::own {
 constexpr bool IsGuest(unsigned id) { return id >= 2000 && id < 2020; }
 // Pieces that move by the rules of a creature but are none: logs that roll, icicles that come down, and the guests.
 constexpr bool IsThing(unsigned id) { return id == 470 || id == 471 || id == 497 || IsGuest(id); }
-constexpr int kVersion = 4;             // bump when a line below or a model of importer/own_models changes
+constexpr int kVersion = 5;             // bump when a line below or a model of importer/own_models changes
 extern const char* const kElements;
 extern const char* const kPhysics;
 std::string Without(const std::string& list);                      // the list with no block of ours in it
