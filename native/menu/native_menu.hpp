@@ -12,6 +12,7 @@ namespace front { struct View; }
 bool OwnTitle();                    // the main menu has the mod's title: the overlay draws it
 const front::View* FrontScreen();   // the way into a level (front.hpp), while it shows; the overlay draws it whole
 namespace book { struct View; }
+std::vector<std::wstring> SettingsNotKept(int& seen);   // for the tests: settings that a save and a new start of the game would lose
 std::vector<std::wstring> SettingsWithoutPlace();   // for the tests: the old pages' rows the Definitive edition's Settings do not have
 const book::View* BookScreen();     // the Definitive edition's Settings (definitive_front.hpp), while it shows; the overlay draws it whole
 bool UsingPad();                    // the pad was used last, not the keys or the mouse: which button a hint shows

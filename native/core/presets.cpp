@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/choices.hpp"
+
 namespace scit::core::presets {
 namespace {
 
@@ -295,7 +297,7 @@ void Definitive(ModConfig& c) {
     if (c.frame_pacing == FramePacingMode::None) c.frame_pacing = FramePacingMode::Hybrid;
     c.sound_source = was.sound_source; c.collectibles = was.collectibles;
     const int m = was.music_source;
-    c.music_source = m == 1 || m == 5 || m == 9 || m == 10 ? m : 0;
+    c.music_source = m == 1 || (m >= 5 && m <= 10) ? m : 0;   // the old games', the three made for the mod, the player's own
     // The camera: three of them, three distances (each with its height), smooth or not. A file from before may say more: the nearest of what there is.
     c.fov_degrees = was.fov_degrees;
     SetCameraDistance(c, CameraDistance(was));
@@ -313,6 +315,38 @@ void Definitive(ModConfig& c) {
     if (c.window_mode == WindowMode::Vanilla) c.window_mode = WindowMode::Borderless;   // nothing chosen yet: the game's own fullscreen gave trouble
     if (c.chapter_levels < 6 || c.chapter_levels > 8) c.chapter_levels = 0;
     NormalizeMasters(c);
+}
+
+// v64: the platform game is the original one here, with the fixes and nothing else.
+void BlizzardAlone(ModConfig& c) {
+    const ModConfig before = c;
+    Apply(c, 0);
+    CopyShared(c, before);
+    CopyBlizzard(c, before);
+    c.world_enabled = before.world_enabled;   // v90: the World look is the player's choice here too
+    c.fpsShell = before.fpsShell;
+    c.edition = 2;
+    c.mouse_sensitivity = before.mouse_sensitivity;
+    c.right_stick_sensitivity = before.right_stick_sensitivity;
+    c.left_stick_deadzone = before.left_stick_deadzone;
+    c.right_stick_deadzone = before.right_stick_deadzone;
+    c.invert_camera_y = before.invert_camera_y;
+    c.invert_camera_x = before.invert_camera_x;
+    c.music_source = before.music_source;
+    c.game_mode = 0;
+    c.chapter_levels = 0;
+    c.chapter_tone = true;   // The Long Way Home in its own light
+    c.practice_mode = c.present_tracker = c.quick_restart_enabled = c.ranks = false;
+    if (c.fps_limit <= 0) c.fps_limit = 144;   // as in the other mods: there is no "off" any more
+    c.world_sky = c.world_solid = c.world_bases = c.world_mist_surface = c.world_valley = true;   // the scenery's repairs: no rows for them either
+    c.world_dark_mist = false;
+    NormalizeMasters(c);
+}
+
+void AtStart(ModConfig& c) {
+    if (kDefinitive) Definitive(c);
+    else if (BlizzardOnly(c)) BlizzardAlone(c);
+    else if (c.edition == 1 && !c.fpsShell) choices::KeepFixes(c);   // its menus have no rows for them
 }
 
 void NormalizeMasters(ModConfig& c) {

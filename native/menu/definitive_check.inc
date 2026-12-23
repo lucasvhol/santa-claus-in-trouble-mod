@@ -139,6 +139,7 @@ void RunDefinitiveCheck() {
         g_testPad = now - since > 0.3 && now - since < 0.42 ? XINPUT_GAMEPAD_A : 0;
         if (now - since < 1.5) return;
         if (!g_bookOpen) { g_testPad = 0; next(5); return; }
+        if (std::getenv("SCIT_CHECK_JUMP")) { POINT pt{}; GetCursorPos(&pt); Log("check: press %s", (std::to_string(tries) + ": screen " + std::to_string(g_book.screen) + ", focus " + std::to_string(g_book.focus) + ", pointer " + std::to_string(pt.x) + " " + std::to_string(pt.y)).c_str()); }
         if (++tries > 5) { Log("check: the level did not take the press (focus %s)", std::to_string(g_book.focus).c_str()); ++at; CloseBook(false); next(1); return; }
         since = now;
         return;
@@ -187,10 +188,17 @@ void RunDefinitiveCheck() {
         float air = 0.f;
         uint32_t flags = 0;
         if (const uint8_t* p = game::Player()) { game::ReadF(p + 0x1574, air); game::ReadU32(p + game::kPlayerFlags, flags); }
+        if (static double said = 0; std::getenv("SCIT_CHECK_JUMP") && now - said > 0.045) {   // what the jump does, for the log
+            said = now;
+            game::Vec3 at3{};
+            game::GetPos(at3);
+            char w[130]; std::snprintf(w, sizeof w, "check: jump t %.2f pad %X air %.2f flags %X height %.2f z %.2f", t, unsigned(g_testPad.load()), double(air), unsigned(flags), double(at3.y), double(at3.z));
+            Log("%s", w);
+        }
         if (t < 0.2) { seen = 0; up = spent = 0; return; }
         if (!up && air > 0.f) up = now;
         if (up && !spent && (flags & 4u)) { spent = now; from = air; Log("check: the second jump after %s ms in the air", std::to_string(int((now - up) * 1000)).c_str()); }
-        g_testPad = (t < 0.32 || (up && !spent && now - up > 0.42)) ? XINPUT_GAMEPAD_A : 0;
+        g_testPad = (t < 0.32 || (up && !spent && now - up > 0.55)) ? XINPUT_GAMEPAD_A : 0;   // (the game takes no second jump within 0.5 s: JumpRepeatMinDelay)
         static constexpr double kWhen[4] = { 0.08, 0.20, 0.32, 0.44 };
         if (spent && seen < 4 && air - from >= float(kWhen[seen])) { shot((L"flip" + std::to_wstring(seen)).c_str()); ++seen; return; }
         if (seen < 4 && t < 4.0) return;
@@ -305,7 +313,7 @@ void RunDefinitiveCheck() {
     case 15: {   // the free camera
         static int step = 0;
         const double t = now - since;
-        if (t < 0.3) { if (step == 0) { SetCamera(c, 2); c.camera_follow = 1.f; NormalizeMasters(c); step = 1; } return; }
+        if (t < 0.3) { if (step == 0) { SetCamera(c, 1); c.camera_follow = 1.f; NormalizeMasters(c); step = 1; } return; }
         const auto tilt = [&](long d) { gameplay::LookMouse(d); };
         static double said = 0;
         if (step == 4 && now - said > 0.3) {
@@ -325,7 +333,7 @@ void RunDefinitiveCheck() {
         static const Shot kShots[] = { { 1.4, L"eyes-stand" }, { 2.4, L"eyes-run1" }, { 2.52, L"eyes-run2" }, { 2.64, L"eyes-run3" }, { 3.1, L"eyes-jump" }, { 4.6, L"eyes-down" } };
         static int step = 0;
         const double t = now - since;
-        if (step == 0) SetCamera(c, 4);
+        if (step == 0) SetCamera(c, 2);
         NormalizeMasters(c);
         g_testAhead = t > 1.7 && t < 3.6;
         g_testPad = t > 2.8 && t < 2.95 ? XINPUT_GAMEPAD_A : 0;
@@ -513,7 +521,7 @@ void RunDefinitiveCheck() {
             since = now;
             SetCursorPos(4, 4);
             if (s.set >= 0) UseLevels(s.set);
-            if (s.cmd) HookDeskCommand(game::Desk(), nullptr, 0, s.cmd, 0);   // the button, as the game sends it
+            if (s.cmd || s.set >= 0) HookDeskCommand(game::Desk(), nullptr, 0, s.cmd, 0);   // the button, as the game sends it (New Game is 0)
             return;
         }
         if (now - since < s.wait) return;

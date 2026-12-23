@@ -3556,7 +3556,7 @@ int TestCreatures() {
                 x.music_source = m;
                 x = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(x)).config;
                 scit::core::presets::Definitive(x);
-                CHECK(x.music_source == (m == 1 || m == 5 || m == 9 ? m : m >= 10 ? 10 : 0));
+                CHECK(x.music_source == (m == 1 || m >= 5 ? std::min(m, 10) : 0));
             }
         }
         using WM = scit::core::WindowMode;
@@ -8390,7 +8390,24 @@ static int TestBook() {
         const auto left = scit::menu::SettingsWithoutPlace();
         for (const auto& l : left) printf("no place in Settings: %ls\n", l.c_str());
         CHECK(left.empty());
+        for (int m : { 0, 1, 5, 6, 7, 8, 9, 10 }) {   // every soundtrack of its menu stays chosen
+            scit::core::ModConfig c;
+            c.music_source = m;
+            scit::core::presets::Definitive(c);
+            CHECK(c.music_source == m);
+        }
     }
+    return 0;
+}
+
+// Every setting of the menus, chosen, saved and read again at the next start.
+static int TestSettingsKept() {
+    int seen = 0;
+    const auto lost = scit::menu::SettingsNotKept(seen);
+    printf("%d settings stepped through\n", seen);
+    CHECK(seen > 40);
+    for (const auto& l : lost) printf("not kept: %ls\n", l.c_str());
+    CHECK(lost.empty());
     return 0;
 }
 
@@ -8417,7 +8434,7 @@ int main(int argc, char** argv) {
         GROUP(TestGameFont),
         GROUP(TestKeyHold),
         GROUP(TestMenuV17),
-        GROUP(TestBook), GROUP(TestFlow),
+        GROUP(TestBook), GROUP(TestSettingsKept), GROUP(TestFlow),
         GROUP(TestAdventureV171),
         GROUP(TestLockOn),
         GROUP(TestCameraV192),

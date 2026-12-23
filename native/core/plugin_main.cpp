@@ -135,29 +135,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         presets::Definitive(config_);
     }
     if (BlizzardOnly(config_)) {   // v64: the platform game is the original one here, with the fixes and nothing else
-        const auto before=config_;
-        const auto music = config_.music_source;
-        presets::Apply(config_, 0);
-        CopyShared(config_,before);
-        CopyBlizzard(config_,before);
-        config_.world_enabled = before.world_enabled;   // v90: the World look is the player's choice here too
-        config_.fpsShell=before.fpsShell;
-        config_.edition=2;
-        config_.mouse_sensitivity=before.mouse_sensitivity;
-        config_.right_stick_sensitivity=before.right_stick_sensitivity;
-        config_.left_stick_deadzone=before.left_stick_deadzone;
-        config_.right_stick_deadzone=before.right_stick_deadzone;
-        config_.invert_camera_y=before.invert_camera_y;
-        config_.invert_camera_x=before.invert_camera_x;
-        config_.music_source = music;
-        config_.game_mode = 0;
-        config_.chapter_levels = 0;
-        config_.chapter_tone = true;   // The Long Way Home in its own light
-        config_.practice_mode = config_.present_tracker = config_.quick_restart_enabled = config_.ranks = false;
-        if (config_.fps_limit <= 0) config_.fps_limit = 144;   // as in the other mods: there is no "off" any more
-        config_.world_sky = config_.world_solid = config_.world_bases = config_.world_mist_surface = config_.world_valley = true;   // the scenery's repairs: no rows for them either
-        config_.world_dark_mist = false;
-        presets::NormalizeMasters(config_);
+        presets::BlizzardAlone(config_);
         diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "core", "Blizzard only: the platform game plays as the original");
     }
     auto& log = diagnostics::Logger::Instance();

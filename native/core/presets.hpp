@@ -41,6 +41,8 @@ int GraphicsNow(const ModConfig& c);      // the Definitive edition: everything 
 constexpr float kSmooth = 0.33f;
 void SetCameraDistance(ModConfig& c, int i);
 int CameraDistance(const ModConfig& c);
+void BlizzardAlone(ModConfig& c);                         // what the first-person mod alone makes of the settings when it starts
+void AtStart(ModConfig& c);                               // what each mod does to the settings it read, at every start: no choice of the menus may be lost there
 void NormalizeMasters(ModConfig& c);   // gameplay / camera / controls on or off as a whole, from what is set. Needed before saving or using a preset
 void CopyStyle(ModConfig& to, const ModConfig& from);   // all a preset sets, and what Classic resets besides
 

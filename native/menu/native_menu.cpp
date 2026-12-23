@@ -4146,11 +4146,15 @@ void RunMenuCheck() {
 #include "menu/definitive_check.inc"
 #else
 void RunDefinitiveCheck() {}
+#include "menu/front_check.inc"
 #endif
 
 void RunTour() {
     RossoTexts();
     if (core::kDefinitive) RunDefinitiveCheck();
+#ifndef SCIT_DEFINITIVE_BUILD
+    else if (FrontMode()) RunFrontCheck();
+#endif
     else RunCheck();
     RunMenuCheck();
     if (RunPadTest()) return;
@@ -4518,6 +4522,36 @@ const front::View* FrontScreen() { return FrontPreview() || g_front ? &g_view3 :
 const book::View* BookScreen() { return nullptr; }
 std::vector<std::wstring> SettingsWithoutPlace() { return {}; }
 #endif
+// For the tests: every setting there is, stepped through, saved, read again as a start of the game does it. What is not kept is named.
+std::vector<std::wstring> SettingsNotKept(int& seen) {
+    std::vector<std::wstring> v;
+    seen = 0;
+    auto& c = Cfg();
+    const core::ModConfig first = c;
+    for (const Page& p : Pages()) for (const Row& r : p.rows) {
+        if (r.header || r.button || r.action || r.display || r.open || !r.step || !r.value) continue;
+        if (core::kDefinitive && r.label == L"Mute Music") continue;   // not in its menus: the volume says it
+        ++seen;
+        const int n = r.names.empty() ? 3 : int(r.names.size());
+        for (int i = 0; i < n; ++i) {
+            r.step(1);
+            const std::wstring chosen = r.value();
+            const core::ModConfig now = c;
+            const int edition = c.edition;
+            const bool shell = c.fpsShell, combined = c.combinedMenu;
+            c = core::ParseConfigToml(core::SerializeConfigToml(now)).config;
+            c.edition = edition; c.fpsShell = shell; c.combinedMenu = combined;   // (from which files there are, not from the settings)
+            core::presets::AtStart(c);
+            const std::wstring later = r.value();
+            c = now;
+            if (later == chosen) continue;
+            v.push_back(std::wstring(p.name) + L"/" + LabelOf(r) + L": " + chosen + L" becomes " + later);
+            break;
+        }
+        c = first;
+    }
+    return v;
+}
 bool UsingPad() {
     static const int preview = [] { char b[8]{}; return GetEnvironmentVariableA("SCIT_UI_PAD", b, sizeof b) ? atoi(b) : -1; }();   // developer pictures
     if (preview >= 0) return preview != 0;
