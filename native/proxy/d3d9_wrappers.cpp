@@ -2,6 +2,7 @@
 #include "gameplay/first_person.hpp"
 #include "rendering/partner_santa.hpp"
 #include "rendering/foot_fit.hpp"
+#include "rendering/creature_skin.hpp"
 #include "rendering/suit.hpp"
 #include "rendering/backdrop.hpp"
 #include "menu/menu_tour.hpp"
@@ -536,7 +537,9 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::DrawIndexedPrimitive(D3DPRIMITIVETY
     const bool bothSides = rendering::backdrop::BeforeDraw(real_);
     rendering::suit::BeforeDraw(real_, NumVertices, primCount);   // v17.1: your own suit colour
     rendering::foot_fit::BeforeDraw(real_, NumVertices, primCount);   // v22.1
+    rendering::creature_skin::BeforeDraw(real_, NumVertices, primCount);   // v117
     const HRESULT hr = real_->DrawIndexedPrimitive(PrimitiveType, BaseVertexIndex, MinVertexIndex, NumVertices, startIndex, primCount);
+    rendering::creature_skin::AfterDraw(real_);
     rendering::foot_fit::AfterDraw(real_);
     rendering::suit::AfterDraw(real_);
     if (bothSides) rendering::backdrop::AfterDraw(real_);

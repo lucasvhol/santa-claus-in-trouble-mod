@@ -123,6 +123,8 @@ struct ModConfig {
     int blizzard_weapon = 0;       // the weapon in the picture: 0 right, 1 middle, 2 not shown
     bool blizzard_bob = true;      // it sways with his steps
     bool blizzard_returns = false; // v77: creatures shot come back after a while (and at a new start from a checkpoint)
+    bool blizzard_cut = false;     // v112: the original chapters as made for this mode (more ground, cover, creatures); off: as they were (v113: the default)
+    bool blizzard_paths = true;    // v113: creatures fight from their own paths, a hard hit throws them over an edge, a kill gives the dash back; off: they hunt him
     int blizzard_extra = 0;        // v77: creatures the mod adds ahead of him: 0 off, 1 some, 2 many
     bool blizzard_reload = true;   // v62: weapons have clips that are changed (R / X); off: one store, as before
     bool blizzard_dash = true;     // v83: the dodge dash (Left Shift; pad: B twice)
@@ -161,14 +163,17 @@ struct ModConfig {
     // all of them, and its three groups on top (0 .. 1).
     int blizzard_effects = 0;
     int blizzard_hit_effects = 1; // 0 full, 1 reduced, 2 minimal, 3 off (enemy hit bursts & sparkles)
+    int blizzard_creature_fx = 0; // v103: the loose snow, smoke, feathers and sparks of the creatures' attacks: 0 full, 1 calm, 2 minimal
+    int blizzard_marks = 0;       // v103: the marks over a creature about to act: 0 normal, 1 small, 2 off
+    int blizzard_parry_star = 0;  // v103: the gold star "parry now": 0 normal, 1 small, 2 off
     int blizzard_traces = 1;      // 0 off, 1 launcher only (3D trails), 2 all (includes 2D bullet tracers)
     bool blizzard_bullet_holes = false; // legacy 2D wall circles (no depth check)
     struct BlizzardKeys { int v[bkeys::kCount]; BlizzardKeys() { bkeys::SetDefaults(v); } };
     BlizzardKeys blizzard_keys;   // v80: a key or mouse button for every action of Blizzard (core/blizzard_keys.hpp)
-    int blizzard_tone = 1;
     int blizzard_flourish = 0;    // v80: the knife drawn with a trick: 0 thrown or spun, 1 a short spin only, 2 none
-    int blizzard_style = 0;       // v81: the weapons' look: 0 Festive (Christmas things, round and rich), 1 Minimal (real outlines, plain)
-    bool blizzard_rim = true;     // v81: the Festive weapons' drawn dark rim
+    int blizzard_style = 2;       // the weapons' look: 2 Detailed, 3 Simple (v110: the Original ones with and without their decoration), 1 Minimal (real outlines, plain); 0 was Festive
+    bool blizzard_slide_legs = true;   // v105: his own legs before him in a slide
+    int blizzard_gloves = 0;      // v104: his gloves in every weapon style: 0 red, 1 brown, 2 green, 3 blue, 4 black, 5 white
     int blizzard_finder = 1;      // v80: the present finder in Blizzard: 0 off, 1 hidden presents first, 2 the nearest
     int blizzard_parry_key = 0;   // v68: 0 E, 1 Q, 2 V, 3 middle mouse, 4 mouse 4, 5 mouse 5 (the pad: B)
     float blizzard_snd_all = 1.f, blizzard_snd_weapons = 1.f, blizzard_snd_hits = 0.8f, blizzard_snd_pickups = 0.9f;
@@ -348,14 +353,14 @@ inline void CopyBlizzard(ModConfig& to, const ModConfig& from) {
     to.swayAmount=from.swayAmount; to.damageArrows=from.damageArrows; to.hitMarkers=from.hitMarkers;
     to.blizzard_balance = from.blizzard_balance;
     to.blizzard_level = from.blizzard_level; to.blizzard_weapon = from.blizzard_weapon; to.blizzard_bob = from.blizzard_bob;
-    to.blizzard_returns = from.blizzard_returns; to.blizzard_extra = from.blizzard_extra;
+    to.blizzard_cut = from.blizzard_cut; to.blizzard_paths = from.blizzard_paths; to.blizzard_returns = from.blizzard_returns; to.blizzard_extra = from.blizzard_extra;
     to.blizzard_reload = from.blizzard_reload; to.blizzard_hop = from.blizzard_hop; to.blizzard_dash = from.blizzard_dash; to.blizzard_slide = from.blizzard_slide; to.blizzard_ledge = from.blizzard_ledge; to.blizzard_fov = from.blizzard_fov;
     to.blizzard_gun_fov = from.blizzard_gun_fov; to.blizzard_gun_light = from.blizzard_gun_light; to.blizzard_in_world = from.blizzard_in_world; to.blizzard_gun_x = from.blizzard_gun_x; to.blizzard_gun_y = from.blizzard_gun_y;
     to.blizzard_gun_z = from.blizzard_gun_z; to.blizzard_left = from.blizzard_left;
     to.blizzard_cross_style = from.blizzard_cross_style; to.blizzard_cross_dynamic = from.blizzard_cross_dynamic;
     to.blizzard_cross_size = from.blizzard_cross_size; to.blizzard_cross_thick = from.blizzard_cross_thick; to.blizzard_cross_gap = from.blizzard_cross_gap;
-    to.blizzard_parry_key = from.blizzard_parry_key; to.blizzard_keys = from.blizzard_keys; to.blizzard_finder = from.blizzard_finder; to.blizzard_tone = from.blizzard_tone; to.blizzard_flourish = from.blizzard_flourish; to.blizzard_style = from.blizzard_style; to.blizzard_rim = from.blizzard_rim;
-    to.blizzard_effects = from.blizzard_effects; to.blizzard_hit_effects = from.blizzard_hit_effects; to.blizzard_traces = from.blizzard_traces; to.blizzard_bullet_holes = from.blizzard_bullet_holes;
+    to.blizzard_parry_key = from.blizzard_parry_key; to.blizzard_keys = from.blizzard_keys; to.blizzard_finder = from.blizzard_finder; to.blizzard_flourish = from.blizzard_flourish; to.blizzard_style = from.blizzard_style; to.blizzard_gloves = from.blizzard_gloves; to.blizzard_slide_legs = from.blizzard_slide_legs;
+    to.blizzard_effects = from.blizzard_effects; to.blizzard_hit_effects = from.blizzard_hit_effects; to.blizzard_creature_fx = from.blizzard_creature_fx; to.blizzard_marks = from.blizzard_marks; to.blizzard_parry_star = from.blizzard_parry_star; to.blizzard_traces = from.blizzard_traces; to.blizzard_bullet_holes = from.blizzard_bullet_holes;
     to.blizzard_snd_all = from.blizzard_snd_all; to.blizzard_snd_weapons = from.blizzard_snd_weapons;
     to.blizzard_snd_hits = from.blizzard_snd_hits; to.blizzard_snd_pickups = from.blizzard_snd_pickups;
     to.blizzard_cross_outline = from.blizzard_cross_outline; to.blizzard_cross_colour = from.blizzard_cross_colour; to.blizzard_cross_alpha = from.blizzard_cross_alpha;

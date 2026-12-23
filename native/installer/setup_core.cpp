@@ -393,7 +393,7 @@ bool ChapterReady(const fs::path& dir, int id) {   // as random_chapter.cpp's Ha
 
 std::vector<int> MissingChapters(const fs::path& dir) {
     std::vector<int> out;
-    for (int base : { random::kMachinations, random::kHome, random::kHard2, random::kNewHard, 0 })
+    for (int base : { random::kCut, random::kMachinations, random::kHome, random::kHard2, random::kNewHard, 0 })
         for (int c = 1; c <= 5; ++c) if (random::HardExists(base + c) && !ChapterReady(dir, base + c)) out.push_back(base + c);
     return out;
 }

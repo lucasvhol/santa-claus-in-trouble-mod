@@ -222,4 +222,31 @@ bool Cut(const Model& m, int side, const Pose& pose, const std::vector<uint8_t>&
     return !out.ix.empty();
 }
 
+bool Boot(const Model& m, int side, Arm& out, std::string& note) {
+    const std::string pre = side ? "Bip01L" : "Bip01R";
+    const auto bone = [&](const char* nm) { for (size_t i = 0; i < m.bones.size(); ++i) if (m.bones[i].name == pre + nm) return int(i); return -1; };
+    const int part[4] = { bone("Thigh"), bone("Calf"), bone("Foot"), bone("Toe0") };
+    if (part[2] < 0 || part[3] < 0) { note = "the foot's bones were not found"; return false; }
+    const float* o = m.bones[size_t(part[2])].at;
+    std::vector<int> map(m.v.size(), -1);
+    for (size_t i = 0; i < m.v.size(); ++i) {
+        const Vert& v = m.v[i];
+        float mine = 0.f;
+        for (int a = 0; a < 4; ++a) if (std::find(part, part + 4, int(v.b[a])) != part + 4) mine += v.w[a];
+        // Boot and rolled edge are the lowest pieces of his picture; his trousers lie above them.
+        const float u = v.u / 65534.f + 0.5f, t = v.v / 65534.f + 0.5f;
+        if (mine < 0.5f || v.p[1] > 0.22f || t < 0.703f || u < 0.37f || u > 0.89f || out.v.size() >= 65000) continue;
+        map[i] = int(out.v.size());
+        // The model: y up, he faces -z, his right along -x. Half a turn about y.
+        out.v.push_back({ { o[0] - v.p[0], v.p[1] - o[1], o[2] - v.p[2] }, { -v.n[0], v.n[1], -v.n[2] }, u, t, 0 });
+    }
+    for (size_t t = 0; t + 2 < m.ix.size(); t += 3) {
+        const int a = map[m.ix[t]], b = map[m.ix[t + 1]], c = map[m.ix[t + 2]];
+        if (a < 0 || b < 0 || c < 0) continue;
+        out.ix.push_back(uint16_t(a)); out.ix.push_back(uint16_t(b)); out.ix.push_back(uint16_t(c));
+    }
+    note = std::string(side ? "left" : "right") + " boot: " + std::to_string(out.v.size()) + " corners, " + std::to_string(out.ix.size() / 3) + " triangles";
+    return out.ix.size() > 300;
+}
+
 } // namespace scit::shooter::arms

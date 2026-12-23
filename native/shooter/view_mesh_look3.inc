@@ -45,27 +45,6 @@ void Wound(Maker& m, const Bend* in, int count, uint32_t a, uint32_t b, int red 
     if (capA) m.Ball(0.f, p[0].y, p[0].z, p[0].r, p[0].r, p[0].r, b, 14, 8);
     if (capB) m.Ball(0.f, p[size_t(n - 1)].y, p[size_t(n - 1)].z, p[size_t(n - 1)].r, p[size_t(n - 1)].r, p[size_t(n - 1)].r, b, 14, 8);
 }
-// A sprig of holly on a weapon's left side (the side he sees): two leaves and two berries, big enough to read.
-void Holly(Maker& lac, float x, float y, float z, float size = 1.f) {
-    // Folded leaves with pointed lobes and a raised central vein.
-    for (float side : {-1.f,1.f}) {
-        constexpr float width[]={1,6,4,8,5,7,3,4,0};
-        for (int j=0;j<=8;++j) {
-            const float t=j/8.f, dz=side*(.002f+.028f*t), arch=std::sin(t*kPi);
-            for (int k=-1;k<=1;++k) {
-                const float p[]={x-size*(.001f+arch*(k?.0008f:.003f)),
-                    y+size*(.003f*t+.001f*k*width[j]),z+dz*size};
-                const float normal[]={-1.f,.55f*k,side*.24f*(t-.5f)};
-                const uint16_t v=lac.Add(p,normal,k<0?0xff125c3a:k?0xff258557:0xff65b568);
-                if (j && k>-1) {
-                    if (side>0) lac.Quad(v-4,v-1,v,v-3);
-                    else lac.Quad(v-3,v,v-1,v-4);
-                }
-            }
-        }
-    }
-    for (float dz : { -0.0035f, 0.0035f }) lac.Ball(x - 0.0012f * size, y + (dz > 0.f ? 0.0024f : -0.0018f) * size, z + dz * size, 0.0038f * size, 0.0038f * size, 0.0038f * size, 0xFFD2281E, 10, 8);
-}
 // A ribbon tied in a bow, lying across the top of something at (y, z).
 void Bow(Maker& lac, float y, float z, uint32_t c, uint32_t dark, float size = 1.f) {
     for (float side : { -1.f, 1.f }) {
@@ -98,17 +77,18 @@ Model Pistol() {
     sl.RBox(0,by,.028f,.013f,.015f,.087f,.004f,berry);
     sl.RBox(0,.047f,.028f,.009f,.0015f,.083f,.001f,garnet);
     for(float side:{-1.f,1.f}){
-        sl.RBox(side*.0129f,by,.031f,.0006f,.0085f,.047f,.0005f,garnet);
-        for(float y:{.024f,.042f}) sm.RBox(side*.0132f,y,.037f,.0005f,.00055f,.059f,.0004f,kFoilL);
+        // v101: one cream panel in a gold frame and one big star: seen from where his eye is (it was three specks).
+        sl.RBox(side*.0129f,by,.036f,.0007f,.0108f,.0500f,.0006f,kFoilL);
+        sl.RBox(side*.0133f,by,.036f,.0007f,.0092f,.0484f,.0006f,ivory);
         for(int j=0;j<3;++j){
-            Maker inlay{sm.part,Mul(Move(side*.0137f,by,.009f+.019f*j),RotY(90))};
-            inlay.Star(0,0,0,j==1?.006f:.0036f,.0018f,4,ivory,kFoil);
+            Maker inlay{sm.part,Mul(Move(side*.0142f,by,.008f+.028f*j),RotY(-side*90.f))};
+            inlay.Star(0,0,0,j==1?.0100f:.0060f,j==1?.0044f:.0027f,5,0xffd23a34,0xffa81c26,kPi*.5f);
         }
     }
     sm.RBox(0,.020f,.028f,.0132f,.001f,.086f,.0007f,kFoil);
     sm.RBox(0,by,-.059f,.010f,.012f,.001f,.001f,kFoil);
     sl.RBox(0,by,-.060f,.0087f,.0107f,.0007f,.0006f,pine);
-    sm.Star(0,by,-.061f,.006f,.0024f,6,kFoilL,kFoil);
+    sm.Star(0,by,-.0612f,.0088f,.0038f,5,kFoilL,kFoil,kPi*.5f);
     sm.RBox(.007f,.044f,.054f,.0063f,.0043f,.017f,.002f,dark);
     sm.RBox(.007f,.044f,.054f,.005f,.0045f,.014f,.002f,kFoil);
     sm.RBox(.013f,.036f,.032f,.001f,.002f,.009f,.001f,dark);
@@ -131,9 +111,10 @@ Model Pistol() {
     lac.Bar(0,by,.131f,.253f,.014f,.014f,kRedD,32);
     for(float z:{.133f,.141f,.237f,.249f})
         met.Ring(0,by,z,.014f,.0011f,kFoilL,32);
-    for(int i=0;i<5;++i){
-        float z=.151f+i*.017f;
-        lac.Bar(0,by,z,z+.003f,.0142f,.0142f,i%2?ivory:berry,32);
+    for(int i=0;i<3;++i){   // v101: three broad bands of paper (five thin lines)
+        const float z=.150f+i*.027f;
+        lac.Bar(0,by,z,z+.017f,.0146f,.0146f,i%2?ivory:berry,32);
+        for(float e:{0.f,.017f}) met.Ring(0,by,z+e,.0144f,.0008f,kFoilL,32,6);
     }
     met.Ring(0,by,.253f,.009f,.004f,dark,32);
     met.Bar(0,by,.253f,.2535f,.006f,.006f,0xff090c0b);

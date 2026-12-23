@@ -170,10 +170,10 @@ void Make(Mat m, std::vector<uint32_t>& out) {
             case kBrick: {  // four rows of two bricks, every other row half a brick on; mortar lighter and a little lower
                 const float rows = 4.f, row = std::floor(v * rows), bu = u * 2.f + (int(row) & 1 ? 0.5f : 0.f), fu = bu - std::floor(bu), fv = v * rows - row;
                 const float edge = std::min({ fu, 1.f - fu }) * 0.5f * 4.f, edgeV = std::min(fv, 1.f - fv);
-                const float joint = std::min(edge / 0.07f, edgeV / 0.11f);
+                const float joint = std::min(edge / 0.10f, edgeV / 0.13f);
                 const int id = int(std::floor(bu)) % 2 + int(row) * 2;
                 const float own = Rand(id, 7, 21) * 0.07f - 0.035f, grit = Cloud(u, v, 24, 24, 3, 22) * 0.03f - 0.015f;   // v80: clean bricks
-                if (joint < 1.f) px = Grey(0.60f + 0.10f * joint + grit * 0.5f, 1.f, 0.99f, 0.95f);
+                if (joint < 1.f) px = Grey(0.94f - 0.10f * joint + grit, 0.46f, 0.86f, 1.06f);   // v101: pale mortar whatever the brick's own red (it was a faint line)
                 else px = Grey(0.47f + own + grit + 0.05f * std::min(1.f, (joint - 1.f) * 0.6f), 1.03f, 0.98f, 0.96f);
                 break;
             }
@@ -193,10 +193,8 @@ void Make(Mat m, std::vector<uint32_t>& out) {
             case kMetal: {  // brushed along u, with a few fine scratches
                 const float brush = Noise(u * 4.f, v * 128.f, 4, 128, 51) * 0.5f + Noise(u * 8.f, v * 256.f, 8, 256, 52) * 0.5f;
                 const float scratch = Noise(u * 32.f + v * 6.f, v * 20.f, 32, 20, 53) > 0.965f ? 0.10f : 0.f;
-                const float satin = .018f * std::sin(6.283185f * (v * 48.f + .3f * brush));
-                // Fine engine-turned scallops, cut across the satin finish.
-                const float etch=std::pow(.5f+.5f*std::cos(kTwoPi*(18*v+.8f*std::sin(kTwoPi*6*u))),10.f);
-                px = Grey(0.441f + .078f*etch + satin + .3f * scratch + 0.075f * brush + 0.02f * Cloud(u, v, 5, 5, 3, 54), 1.02f, 1.f, 0.97f);   // v79: the dark patches were hard-edged blots; a soft, faint tarnish now
+                const float satin = .006f * std::sin(6.283185f * (v * 48.f + .3f * brush));
+                px = Grey(0.472f + satin + .2f * scratch + 0.040f * brush + 0.02f * Cloud(u, v, 5, 5, 3, 54), 1.02f, 1.f, 0.97f);   // v79: the dark patches were hard-edged blots; a soft, faint tarnish now
                 break;
             }
             case kLacquer: {  // thick toy paint: nearly even, a slow change, and small chips where it has been knocked
@@ -223,10 +221,9 @@ void Make(Mat m, std::vector<uint32_t>& out) {
                 px = Grey(0.43f + 0.045f * thread + 0.025f * cross * thread + 0.10f * Cloud(u, v, 4, 4, 3, 95) + 0.035f * Noise(u * 128.f, v * 128.f, 128, 128, 96), 1.f, 0.99f, 0.98f);
                 break;
             }
-            case kGlove: {  // v64: a white knitted glove: fine ribs, soft, the stitches only just seen
-                const float n = 10.f, cu = u * n, fu = cu - std::floor(cu), rib = std::sin(fu * 3.14159f);
-                const float st = std::sin((v * 14.f - .85f * std::abs(fu - .5f)) * 6.28318f) * 0.5f + 0.5f;
-                px = Grey(0.409f + 0.085f * rib + 0.077f * st * rib + 0.063f * Cloud(u, v, 5, 5, 3, 91) + 0.03f * Noise(u * 64.f, v * 64.f, 64, 64, 92), 1.f, 0.995f, 0.97f);
+            case kGlove: {  // v101: pressed felt: soft cloudy wool with a short nap (the knitted ribs read as lines drawn round his hand)
+                const float cloud = Cloud(u, v, 5, 5, 4, 91), nap = Noise(u * 72.f + 5.f * Cloud(u, v, 6, 6, 2, 94), v * 40.f, 72, 40, 92), fine = Noise(u * 128.f, v * 128.f, 128, 128, 93);
+                px = Grey(0.400f + 0.150f * cloud + 0.050f * nap + 0.030f * fine, 1.f, 0.985f, 0.97f);
                 break;
             }
             case kSack: {   // coarse cloth: threads over and under

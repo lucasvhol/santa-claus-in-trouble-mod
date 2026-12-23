@@ -48,7 +48,7 @@ inline const Stats& Of(Role r) { return kStats[std::clamp(int(r), 0, int(Role::C
 // then, and by the mode's difficulty.
 // v76: the later chapters on Hard took whole clips for one creature (a brute of chapter 3: 936, of chapter 5: 1152).
 // A chapter adds 7 % now, not 15; the difficulty 80 / 100 / 110 / 120 % (Nightmare had Hard's); the brute starts lower.
-constexpr int kBlizzardHealth[int(Role::Count)] = { 180, 130, 100, 520, 140, 40 };   // a raven: one shot of anything
+constexpr int kBlizzardHealth[int(Role::Count)] = { 180, 130, 130, 520, 140, 40 };   // a raven: one shot of anything (v119: the leapers had 100, and were down before their first leap)
 inline int HealthAt(Role r, int chapter, int level, bool trial=false) {
     if (trial && r==Role::Flyer && level==1) return 40;
     static constexpr int kLevel[4] = { 80, 100, 110, 120 };
@@ -65,12 +65,16 @@ inline float TimeToKill(math::Gun g, int health) {
     return float((health + a_shot - 1) / a_shot - 1) * d.interval;
 }
 // The mode's own difficulty (0 easy, 1 normal, 2 hard): what a hit of theirs costs.
-inline int RecoveryFor(Role role,int level,int hp) {
-    if(level>=3)return 0;
-    const int base=level<=0?7:level==1?5:4;
+// v114: and what a kill gives him back: more from close by, little from far off (but never less when he is nearly gone).
+inline int RecoveryFor(Role role,int level,int hp,float dist=10.f) {
+    if(level>=3)return dist<7.f?6:0;   // v115: Nightmare gives only to who goes near
+    const bool low=hp<=25 && level<=1;
+    const int base=(level<=0?7:level==1?5:4)+(dist<7.f?4:dist>15.f && !low?-3:0);
     return base+(role==Role::Brute?4:0)+(hp<=25 && level<=1?3:0);
 }
-inline int TouchAt(int damage, int level) { return level <= 0 ? std::max(1, damage * 3 / 5) : level == 1 ? damage : level == 2 ? damage * 3 / 2 : damage * 2; }   // v69: Nightmare twice
+// v116: but never more than this at once. A bear's charge took 98 of his 100 on Nightmare: one mistake, and it was over.
+constexpr int kMostAtOnce[4] = { 40, 50, 60, 72 };
+inline int TouchAt(int damage, int level) { return std::min(kMostAtOnce[std::clamp(level, 0, 3)], level <= 0 ? std::max(1, damage * 3 / 5) : level == 1 ? damage : level == 2 ? damage * 3 / 2 : damage * 2); }   // v69: Nightmare twice
 
 // v58: how they hunt in this mode, on top of the creature brain's hunt (made for Nightmare). They see as far as a
 // shooter's fights are fought, hear a shot from nearly as far, leave their paths for good, run nearly as fast as he does,
@@ -179,6 +183,9 @@ inline int Dealt(int damage, const HitBy& by, const HitOn& on, bool* weak = null
     case Role::Roller:
         if (on.rolled) { if (by.blast || by.stab) w = true; else if (!icicle) d *= 0.3f; }
         else if (on.opening) { d *= 1.5f; w = true; }
+        break;
+    case Role::Leaper:                                       // v119: a penguin that has slid past him lies on its belly
+        if (on.opening) { d *= 1.5f; w = true; }
         break;
     case Role::Brute:
         if (icicle) { d *= 1.25f; w = true; }

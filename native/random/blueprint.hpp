@@ -73,4 +73,14 @@ std::string BlueprintOf(int id);
 bool BuildBlueprints(const levelgen::ReadFn& read, const std::string& plans, levelgen::Chapter& out,
                      std::vector<BlueprintReport>& reports, std::string& err);
 
+// v112 the Blizzard cut (blueprint_cut.inc): original levels with changes on top, for the first-person mode.
+struct CutReport {
+    int number = 0, from = 0;
+    std::string name;
+    int tiles = 0, retiled = 0, dropped = 0, moved = 0, put = 0, foes = 0, creatures = 0;
+    std::vector<std::string> problems;       // empty = fine
+};
+bool BuildCuts(const levelgen::ReadFn& read, const std::string& plans, levelgen::Chapter& out, std::vector<CutReport>& reports,
+               std::string& err);
+
 } // namespace scit::random

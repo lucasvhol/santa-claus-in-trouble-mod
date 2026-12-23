@@ -155,12 +155,38 @@ struct Rules {
     // v62 Blizzard
     float commit = 0.f;                      // s after it left its path in which it doesn't give him up
     float flank = 0.f;                       // m to his side that one waiting for its turn makes for, so they come from two sides
-    float Chase(float walk) const { return std::max(ChaseSpeed(walk), run * 1.1f); }      // he outruns it only by sprinting
+    float guard = 0.f;                       // v113: it holds its own path and attacks along it; m it goes from it at most. 0: it hunts
+    float alert = kAlert;                    // v114: s from noticing him to doing something about it
+    V vel;                                   // v115: his speed over the ground, and how much of it its strikes reckon with
+    float lead = 0.f, press = 0.f, fix = kFixTime;   // x its run while it winds up a strike; s before the touch from which a rush goes straight
+    float air = 0.f, high = 0.f, up = 0.f;   // v116: s until he lands, m above the floor, m/s upwards
+    bool timed = false;                      // ... and a strike that would pass under him waits
+    bool waits = false;                      // v116: another big one is at him: it comes near, but its turn is later
+    // v118 (guard.hpp "the raven's measure"), all off as they stand:
+    float top = 0.f;                         // m/s: no charge is faster
+    float least = 0.f;                       // s from the first sign of a charge until it is there, at least: one from near shows it longer
+    float chargeMin = kChargeMin;            // m out of reach from which it charges
+    float holds = 0.f;                       // s a charge that is ready waits while he is in the air, to meet him as he comes down
+    float runUp = 0.f;                       // x its run while it winds up a charge: it comes on meanwhile
+    float rushRest = 0.f;                    // s between two; 0: RushRest
+    float apart = 0.f, due[6] = {};          // s between two arrivals; and in how many s others are at him already
+    int dues = 0;
+    bool hush = false;                       // it is not its turn to throw
+    // v119 (guard.hpp "the others"), off as they stand:
+    float stride = 0.f;                      // m/s: it goes no faster than this on foot (the sleds have 12 of their own)
+    float past = kChargePast;                // m a charge runs on past where he stood
+    bool askFloor = false;                   // one that had no floor under it when it was asked is asked again
+    float weave = 0.f;                       // radians it goes to and fro on its way to him
+    bool Clash(float in) const { for (int i = 0; i < dues; ++i) if (std::fabs(due[i] - in) < apart) return true; return false; }
+    bool Behind(float in) const { for (int i = 0; i < dues; ++i) if (due[i] <= in && in - due[i] < apart * 0.8f) return true; return false; }   // somebody is there just before
+    bool again = false;                      // v114: he shoots at it, or is near: no rest at home, and no way home while it sees him
+    float Chase(float walk) const { const float v = std::max(ChaseSpeed(walk), run * 1.1f); return stride > 0.f ? std::min(v, stride) : v; }      // he outruns it only by sprinting
     float Lunge(float walk) const { return std::max(LungeSpeed(walk), run * 1.4f); }
-    float Charge(float walk) const { return std::max(ChargeSpeed(walk), run * 1.6f); }
-    float Rush(float walk) const { return std::max(RushSpeed(walk), run * 2.f); }         // about as fast as his dash
+    float Capped(float v) const { return top > 0.f ? std::min(v, top) : v; }
+    float Charge(float walk) const { return Capped(std::max(ChargeSpeed(walk), run * 1.6f)); }
+    float Rush(float walk) const { return Capped(std::max(RushSpeed(walk), run * 2.f)); }         // about as fast as his dash
     float TossPause() const { return tossRest > 0.f ? tossRest : TossRest(fierce); }
-    float Leash() const { return std::max(6.f, sight - 4.f) + (fierce ? 2.f : 0.f) + roam; }   // m around its own path
+    float Leash() const { return guard > 0.f ? guard : std::max(6.f, sight - 4.f) + (fierce ? 2.f : 0.f) + roam; }   // m around its own path
 };
 
 // Keep the selected moves and difficulty. Distinguish a running cut, a
@@ -244,6 +270,12 @@ struct Body {
     V knockFrom, knockTo, away;
     float cant = 0.f, leapWait = 0.f, tossWait = 0.f;   // v26: s out of its reach, until the next try
     float hunt = 0.f;                        // v62: s since it left its path
+    float warn = 0.f;                        // v118: how long this charge is wound up (as `t` counts); 0: as the rules say
+    float floorAsk = 0.f;                    // v119: s until it is asked again; how often there was a floor, one after the other; it does not go where it is sent
+    int floorYes = 0;
+    bool rooted = false;
+    float steady = 0.f;                      // v119: s it goes straight, after a step aside that found no floor
+    float shut = 0.f;                        // v118: s until it asks again whether it could run at him from where it is
     float special = 0.f;                     // hold position while announcing a ground attack
     float side = 1.f;                        // v62: which side of him it makes for while it waits (1 or -1)
     // v70: round what is in its way. A step that was refused (a fence, a block, an edge) is tried again turned further
@@ -257,6 +289,7 @@ struct Body {
     V leapTo, flyFrom;
     bool flying = false, tossed = false;
     float fly = 0.f, flyTime = 0.f, landStagger = 0.f;
+    bool runAsk = false;                     // v118: `want` asks whether it could run at him
     bool strikeWay = false, shorter = false; // v49: `want` is the strike's way, not its next step; the lunge was cut short
     float wayAge = 0.f;                      // s the answer still counts
     bool wayOk = false;
@@ -305,8 +338,9 @@ inline void Set(Body& b, St st, int& active) {
     if (b.token && !fights) { b.token = false; --active; }
     b.st = st;
     b.special = 0.f;
+    b.warn = 0.f;
     b.t = 0.f;
-    b.strikeWay = b.shorter = false;
+    b.strikeWay = b.shorter = b.runAsk = false;
     b.wayAge = 0.f;
     b.hasWant = b.going = b.knocking = b.leapAsk = b.leapOk = b.tossed = false;
     b.leapTry = 0;
@@ -325,7 +359,7 @@ inline void CantReach(Body& b, V santa) {
     b.noWayAt = santa;
     b.cant = std::max(b.cant, 0.31f);        // it starts looking for another way at once
 }
-inline void Want(Body& b, V p) { b.want = p; b.hasWant = true; b.probed = b.strikeWay = false; }
+inline void Want(Body& b, V p) { b.want = p; b.hasWant = true; b.probed = b.strikeWay = b.runAsk = false; }
 inline void Crumb(Body& b) {
     if (b.nCrumbs > 0 && HDist(b.crumbs[b.nCrumbs - 1], b.pos) < 1.f && std::fabs(b.crumbs[b.nCrumbs - 1].y - b.pos.y) < kStep) return;
     if (b.nCrumbs == Body::kCrumbs) {        // thin out, the first one stays
@@ -443,6 +477,9 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
     b.rushWait = std::max(0.f, b.rushWait - dt);
     b.flinchWait = std::max(0.f, b.flinchWait - dt);
     b.leapWait = std::max(0.f, b.leapWait - dt);
+    b.shut = std::max(0.f, b.shut - dt);
+    b.steady = std::max(0.f, b.steady - dt);
+    b.floorAsk = std::max(0.f, b.floorAsk - dt);
     b.tossWait = std::max(0.f, b.tossWait - dt * r.pace);
     b.unseen = b.los ? 0.f : b.unseen + dt;
     if (b.engaged) b.hunt += dt;
@@ -451,6 +488,14 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
     if (b.noWay > 0.f && (HDist(santa, b.noWayAt) > 1.f || std::fabs(santa.y - b.noWayAt.y) > 0.5f)) b.noWay = 0.f;
     const V to = HDir(b.pos, santa);
     const float d = HDist(b.pos, santa), dy = std::fabs(santa.y - b.pos.y);
+    const auto ahead = [&](float s) { return V{ santa.x + r.vel.x * r.lead * s, santa.y, santa.z + r.vel.z * r.lead * s }; };   // v115: where he will be
+    // v116: he is in the air and a strike that takes `takes` s would pass under him: not yet.
+    const auto tooSoon = [&](float takes) { return r.Clash(takes) || (r.timed && takes < r.air && r.high + r.up * takes - 4.6f * takes * takes > reach * 0.62f); };
+    // v118: how long a charge from here is wound up: the nearer, the longer, so that it is never there before `least`.
+    const float onWay = r.runUp * r.Chase(walk);
+    const auto windUp = [&](float v) { return std::max(r.StrikeTime(true, 0), (r.least - std::max(0.f, d - reach) / v) / std::max(0.3f, 1.f - onWay / v) * r.pace); };
+    const auto rushTime = [&](float v) { const float w = windUp(v) / std::max(0.5f, r.pace); return w + std::max(0.f, d - reach - w * onWay) / v; };
+    const float strikeTime = r.StrikeTime(false, 0) / std::max(0.5f, r.pace) + 0.12f;
     const auto hold = [&](V dir, float rate) {   // stands, with the target ahead so it never "arrives"
         o.drive = true;
         o.target = Add(b.pos, dir, 0.6f);
@@ -500,19 +545,20 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
     if (!r.on && b.engaged && b.st != St::Return) Set(b, St::Return, active);
     switch (b.st) {
     case St::Patrol: {
-        if (!r.on || r.wait || b.rest > 0.f || !b.floorKnown || b.noFloor || (!b.los && !r.roused) || d > r.sight || dy > (tries ? r.noticeUp : 2.5f)) break;
+        if (!r.on || r.wait || (b.rest > 0.f && !r.again) || !b.floorKnown || b.noFloor || (!b.los && (!r.roused || r.guard > 0.f)) || d > r.sight || dy > (tries ? r.noticeUp : 2.5f)) break;
         const V facing = HDir(prev, target);
         const bool sees = r.roused || HDist(prev, target) < 0.05f || facing.x * to.x + facing.z * to.z > 0.5f || d < reach + 1.f ||
                           (r.noise >= 0 && d < HearAt(r.sight, r.noise, reach));   // v24
-        if (!sees || SegDist(santa, prev, target) > r.Leash() + (r.toss ? 6.f : 2.f) || !Engage(b, prev, target, speed)) break;
+        if (!sees || (r.guard <= 0.f && SegDist(santa, prev, target) > r.Leash() + (r.toss ? 6.f : 2.f)) || !Engage(b, prev, target, speed)) break;
         Set(b, St::Alert, active);
+        b.unseen = 0.f;                      // v114: (one that only heard him gave up again at once)
         hold(to, 0.5f);
         o.cue = Cue::Notice;
         break;
     }
     case St::Alert:
         hold(to, 0.5f);
-        if (b.t >= kAlert) Set(b, St::Chase, active);
+        if (b.t >= r.alert) Set(b, St::Chase, active);
         break;
     case St::Chase: {
         if (b.special > 0.f) {
@@ -521,6 +567,61 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
             break;
         }
         Crumb(b);
+        if (r.guard > 0.f) {                 // v113: from its own path, along it
+            if (b.token) { b.token = false; --active; }
+            if (b.unseen > 3.f * r.patience || d > r.sight + 8.f || b.blocked > 2.5f) {
+                Set(b, St::Return, active);
+                hold(to, 0.5f);
+                o.cue = Cue::GaveUp;
+                break;
+            }
+            const bool level = dy < kUneven;
+            const auto begin = [&](St st, float rate, Cue cue) { b.token = true; ++active; Set(b, st, active); hold(to, rate); o.cue = cue; };
+            if (!r.deferAttack && !r.waits && b.los && (r.attackers <= 0 || active < r.attackers)) {
+                const bool strikes = SegDist(Add(b.pos, to, r.lungeLen), b.prev, b.target) <= r.guard;   // v114: (at the end of its leash it only warned, for ever)
+                if (level && d < reach + 0.9f && strikes && !tooSoon(strikeTime)) { begin(St::Windup, 2.2f, Cue::Warn); break; }
+                // A charge only where it may get to him, and only when the rays have found the floor there; else it throws.
+                const bool inside = level && b.wayAge <= 0.f && SegDist(santa, b.prev, b.target) <= r.guard + kRushLeash + 0.5f;
+                const bool rushes = r.rush > 0 && b.rushWait <= 0.f && d < r.rushFrom;
+                if (inside && (rushes || (r.fierce && b.chargeWait <= 0.f && d < kChargeFrom)) && d > reach + r.chargeMin && !tooSoon(rushTime(rushes ? r.Rush(walk) : r.Charge(walk)))) {
+                    if (!(b.hasWant && b.strikeWay)) { Want(b, Add(b.pos, to, std::min(4.f, d - reach))); b.strikeWay = true; b.going = false; }
+                    if (!b.probed) { hold(to, 0.5f); break; }       // a frame or two
+                    b.hasWant = b.strikeWay = false;
+                    if (b.wantOk) {
+                        begin(St::Windup, 2.6f, Cue::Charge);
+                        b.charging = true;
+                        b.rushing = rushes;
+                        b.chargeWait = kChargeRest;
+                        b.warn = windUp(rushes ? r.Rush(walk) : r.Charge(walk));
+                        if (rushes) b.rushWait = r.rushRest > 0.f ? r.rushRest : RushRest(r.rush);
+                        break;
+                    }
+                    b.wayAge = 1.5f;                                 // a gap or a wall: it asks again later
+                }
+                if (r.toss && !r.hush && b.tossWait <= 0.f && d > (inside && b.wayAge <= 0.f && (strikes || d > reach + 0.9f) ? r.tossNear : 1.f) && d < r.tossFrom) {
+                    begin(St::Throw, 0.4f, Cue::Aim);
+                    b.tossWait = r.TossPause();
+                    break;
+                }
+            }
+            if (b.strikeWay) b.hasWant = b.strikeWay = false;
+            // Where it stands: the place on its path nearest to him, and a few steps up and down there while he is far.
+            const float ax = b.target.x - b.prev.x, az = b.target.z - b.prev.z, long2 = ax * ax + az * az, length = std::sqrt(long2);
+            float u = long2 > 0.01f ? std::clamp(((santa.x - b.prev.x) * ax + (santa.z - b.prev.z) * az) / long2, 0.f, 1.f) : 0.f;
+            if (length > 1.5f && d > 6.f) {
+                const float steps = std::min(1.8f, length * 0.35f) / length;
+                u = std::clamp(u, steps, 1.f - steps) + (std::sin(b.hunt * 1.3f + b.side) > 0.f ? steps : -steps);
+            }
+            const V post{ b.prev.x + ax * u, b.prev.y + (b.target.y - b.prev.y) * u, b.prev.z + az * u };
+            const float pace = std::clamp(walk * 1.6f, 1.8f, 3.6f), off = HDist(b.pos, post);
+            if (off < 0.35f) { b.hasWant = b.going = false; b.blocked = 0.f; hold(to, 0.5f); break; }
+            if (SegDist(b.pos, b.prev, b.target) < 0.3f) { b.hasWant = b.going = false; b.blocked = 0.f; walkTo(post, pace); o.yaw = Yaw(to); break; }   // the game walks it here itself: there is floor
+            if (b.hasWant && b.probed) { b.hasWant = false; b.going = b.wantOk; if (b.wantOk) b.go = b.want; }   // thrown or run off it: back, where there is floor
+            if (!b.hasWant) Want(b, Add(b.pos, HDir(b.pos, post), std::min(1.5f, off)));
+            if (b.going && HDist(b.pos, b.go) > 0.05f) { b.blocked = 0.f; walkTo(b.go, pace); }
+            else { b.blocked += dt; hold(to, 0.5f); }
+            break;
+        }
         const float from = SegDist(santa, b.prev, b.target);
         const bool stays = tries && b.los && d < r.tossFrom + 1.f && from < r.Leash() + 8.f && (r.toss || b.cant < 6.f * r.patience);   // v26: it has other ways
         b.rounding = std::max(0.f, b.rounding - dt);
@@ -558,7 +659,7 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
             }
             if (r.jump && stuck && !b.leapAsk && b.cant > r.leapAfter && b.leapWait <= 0.f && b.nCrumbs + 2 <= Body::kCrumbs) { b.leapAsk = true; b.leapTry = 0; }
             const bool onTheWay = r.tossNear > 0.f && d > r.tossNear;   // v58
-            if (!r.deferAttack && r.toss && ((stuck && b.cant > r.tossAfter) || onTheWay) && b.los && b.tossWait <= 0.f && !b.leapAsk && d > 1.f && d < r.tossFrom && (b.token || r.attackers <= 0 || active < r.attackers)) {
+            if (!r.deferAttack && !r.hush && r.toss && ((stuck && b.cant > r.tossAfter) || onTheWay) && b.los && b.tossWait <= 0.f && !b.leapAsk && d > 1.f && d < r.tossFrom && (b.token || r.attackers <= 0 || active < r.attackers)) {
                 if (!b.token) { b.token = true; ++active; }
                 Set(b, St::Throw, active);
                 b.tossWait = r.TossPause();
@@ -577,28 +678,40 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
         // A turn is taken from further out than where the others wait, or a lone one would wait for ever.
         const bool rush = r.rush > 0 && b.rushWait <= 0.f;   // v38
         const float turnFrom = std::max(reach + 2.6f, rush ? r.rushFrom : r.fierce ? kChargeFrom : 0.f);
-        if (!b.token && (!tries || b.cant <= 0.3f) && d < turnFrom && (r.attackers <= 0 || active < r.attackers)) { b.token = true; ++active; }
+        if (!b.token && !r.waits && (!tries || b.cant <= 0.3f) && d < turnFrom && (r.attackers <= 0 || active < r.attackers)) { b.token = true; ++active; }
         else if (b.token && d > std::max(reach + 4.f, rush ? r.rushFrom + 2.f : r.fierce ? kChargeFrom + 2.f : 0.f)) { b.token = false; --active; }
         if (r.deferAttack && b.token && close) { hold(to,.3f); break; }
-        if (b.token && close && (!uneven || (b.wayOk && b.wayAge > 0.f && b.noWay <= 0.f))) {
+        if (b.token && close && !tooSoon(strikeTime) && (!uneven || (b.wayOk && b.wayAge > 0.f && b.noWay <= 0.f))) {
             Set(b, St::Windup, active);
             hold(to, 2.2f);
             o.cue = Cue::Warn;
             break;
         }
-        if (!r.deferAttack && rush && b.token && b.los && d > reach + kChargeMin && d < r.rushFrom && dy < 1.f) {
+        const bool runs = !r.deferAttack && rush && b.token && b.los && d > reach + r.chargeMin && d < r.rushFrom && dy < 1.f && !tooSoon(rushTime(r.Rush(walk)));
+        const bool charges = !r.deferAttack && r.fierce && b.token && b.chargeWait <= 0.f && b.los && d > reach + r.chargeMin && d < kChargeFrom && dy < 1.f && !tooSoon(rushTime(r.Charge(walk)));
+        bool free = r.least <= 0.f || b.shut <= 0.f;
+        if (r.least > 0.f && free && (runs || charges)) {    // v118: a sign never lies: whether it can run at all is asked first
+            if (!(b.hasWant && b.runAsk)) { Want(b, Add(b.pos, to, std::min(4.f, d - reach))); b.runAsk = true; b.going = false; }
+            if (!b.probed) { hold(to, 0.5f); break; }        // a frame or two
+            b.hasWant = b.runAsk = false;
+            free = b.wantOk;
+            if (!free) b.shut = 1.2f;                        // an edge or a wall: it goes on, leaps, throws
+        } else if (b.runAsk) b.hasWant = b.runAsk = false;
+        if (runs && free) {
             Set(b, St::Windup, active);
             b.charging = b.rushing = true;
-            b.rushWait = RushRest(r.rush);
+            b.rushWait = r.rushRest > 0.f ? r.rushRest : RushRest(r.rush);
             b.chargeWait = kChargeRest;
+            b.warn = windUp(r.Rush(walk));
             hold(to, 2.6f);
             o.cue = Cue::Charge;
             break;
         }
-        if (!r.deferAttack && r.fierce && b.token && b.chargeWait <= 0.f && b.los && d > reach + kChargeMin && d < kChargeFrom && dy < 1.f) {
+        if (charges && free) {
             Set(b, St::Windup, active);
             b.charging = true;
             b.chargeWait = kChargeRest;
+            b.warn = windUp(r.Charge(walk));
             hold(to, 2.6f);
             o.cue = Cue::Charge;
             break;
@@ -611,7 +724,8 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
                 b.go = b.want; b.blocked = 0.f;
                 if (b.turn > 0.f) { b.rounding = 3.f; if (b.turnHold <= 0.f) { b.turnHold = 0.7f; ++b.rounds; } b.turnKeep = b.turn; b.turnFlips = 0; }
                 else b.turnKeep = 0.f;
-            } else if (!back && dy < kUneven && (b.wantWall || !r.jump)) {   // on his floor, and a thing in the way (or an edge and it cannot leap): a climb or a leap is another matter
+            } else if (r.weave > 0.f && b.steady <= 0.f && !back && d > reach + 2.f) b.steady = 0.7f;   // v119: it was the step aside that had no floor
+            else if (!back && dy < kUneven && (b.wantWall || !r.jump)) {   // on his floor, and a thing in the way (or an edge and it cannot leap): a climb or a leap is another matter
                 if (b.turnSide == 0.f) b.turnSide = b.side;
                 if (b.turn <= 0.f && b.turnKeep > 0.f) b.turn = b.turnKeep;        // the straight way is still shut: on along it
                 else b.turn += 0.70f;                                               // 40 degrees further round
@@ -624,10 +738,12 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
         }
         if (b.turn > 0.f && b.going && b.turnHold > 0.f && (b.turnHold -= dt) <= 0.f) b.turn = 0.f;   // look straight again
         if (dy >= kUneven) b.turn = b.turnKeep = 0.f;
-        const float step = back ? 1.2f : std::min(1.5f, d - (b.token || b.cant > 0.f ? reach + 0.5f : reach + 2.f));   // out of reach: keep trying the way
+        const V lands = r.timed && r.air > 0.15f ? ahead(r.air) : santa;   // v116: that is where it runs
+        const float gap = r.timed && r.air > 0.15f ? HDist(b.pos, lands) : d;
+        const float step = back ? 1.2f : std::min(1.5f, gap - (b.token || b.cant > 0.f ? reach + 0.5f : reach + 2.f));   // out of reach: keep trying the way
         if (step < 0.25f) { b.hasWant = b.going = false; b.blocked = 0.f; hold(to, 0.5f); break; }
         // v62: while another has the turn it doesn't queue up behind it: it makes for a place to his side.
-        V aim = to;
+        V aim = back ? to : HDir(b.pos, lands);
         if (!back && !b.token && r.flank > 0.f && d > reach + 3.f) {
             const V beside{ santa.x + to.z * b.side * r.flank, santa.y, santa.z - to.x * b.side * r.flank };
             aim = HDir(b.pos, beside);
@@ -636,6 +752,11 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
         if (r.roused && !back && d > 12.f) {
             const float a = std::sin(b.hunt * 2.3f + b.side) * 0.65f * std::min(1.f, (d - 12.f) / 8.f) * b.side;
             const float cs = std::cos(a), sn = std::sin(a);
+            aim = V{ aim.x * cs - aim.z * sn, 0.f, aim.x * sn + aim.z * cs };
+        }
+        // v119: the small ones hop to and fro as they come: a moving mark.
+        if (r.weave > 0.f && b.steady <= 0.f && !back && d > reach + 2.f && b.turn <= 0.f) {
+            const float a = std::sin(b.hunt * 5.2f + b.side) * r.weave, cs = std::cos(a), sn = std::sin(a);
             aim = V{ aim.x * cs - aim.z * sn, 0.f, aim.x * sn + aim.z * cs };
         }
         if (b.turn > 0.f && !back) {
@@ -650,29 +771,63 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
         break;
     }
     case St::Windup: {
-        const float length = r.StrikeTime(b.charging, b.strikes);
+        const float length = b.warn > 0.f ? b.warn : r.StrikeTime(b.charging, b.strikes);
         const float commit = r.platformCombat ? length - std::min(length * .65f, .22f * r.pace) : length - (kWindup - kAim);
+        // v118: when it would be there if it ran now, and what keeps it: it was not seen for long enough (he came nearer), he
+        // is in the air, or somebody else is there just before. It waits, bowed and ready, at most `holds` s.
+        const float way = b.charging && r.least > 0.f ? std::max(0.f, d - reach) / (b.rushing ? r.Rush(walk) : r.Charge(walk)) : 0.f, since = b.t / std::max(0.5f, r.pace);
+        const bool early = since + way < r.least, up = r.air > 0.f && std::max(0.f, d - reach * 0.5f) / (b.rushing ? r.Rush(walk) : r.Charge(walk)) < r.air - 0.04f;
+        const bool waits = b.charging && r.least > 0.f && (early || (b.t < length + r.holds * r.pace && (up || r.Behind(way))));
+        if (b.charging && r.least > 0.f) {
+            const float left = std::max({ (length - b.t) / std::max(0.5f, r.pace) + way, r.least - since, up && b.t > length - 0.2f ? r.air : 0.f });
+            if (!b.signalled && left <= r.chargeSign) { b.signalled = true; o.cue = Cue::Strike; }
+        }
         if (b.charging) {
-            if (b.t < (r.platformCombat ? commit : kChargeAim)) { hold(to, 2.6f); break; }
+            if (b.t < (r.platformCombat ? commit : std::max(kChargeAim, commit))) {
+                if (r.runUp <= 0.f || dy >= kUneven || d < reach + 1.5f) { hold(to, 2.6f); break; }
+                if (b.hasWant && b.probed) { b.going = b.wantOk && onLeash(b.want); if (b.going) b.go = b.want; b.hasWant = b.strikeWay = false; }   // v118: it comes on, from one checked point to the next
+                if (!b.hasWant) { Want(b, Add(b.pos, to, 1.f)); b.strikeWay = true; }
+                if (b.going && HDist(b.pos, b.go) > 0.05f) { walkTo(b.go, onWay); o.yaw = Yaw(to); o.rate = 2.f; } else hold(to, 2.6f);
+                break;
+            }
+            if (b.strikeWay) b.hasWant = b.strikeWay = b.going = false;
             if (!b.hasWant) {
-                b.dir = to;
-                b.left = d + kChargePast;
+                b.dir = HDir(b.pos, ahead(std::min(0.6f, std::max(0.f, d - reach) / (b.rushing ? r.Rush(walk) : r.Charge(walk)))));
+                b.left = d + r.past;
                 Want(b, Add(b.pos, b.dir, 2.f));
             }
             hold(b.dir, 2.6f);
             if (b.t < length) break;
+            if (waits) {                     // like the raven with its wings up
+                b.dir = to;
+                b.left = d + r.past;
+                if (b.probed) Want(b, Add(b.pos, b.dir, 2.f));
+                break;
+            }
             const bool ok = b.probed && b.wantOk && onLeash(b.want);
             const V go = b.want;
+            const bool heard = b.signalled && r.least > 0.f;
             Set(b, ok ? St::Charge : St::Chase, active);
+            b.signalled = ok && heard;               // v118: once is enough
+            if (!ok) b.shut = 1.2f;
             if (!ok && dy >= kUneven) CantReach(b, santa);
             if (ok) { b.go = go; walkTo(b.go, b.rushing ? r.Rush(walk) : r.Charge(walk)); }
             break;
         }
         if (r.fierce && !b.signalled && b.t >= length - r.Sign()) { b.signalled = true; o.cue = Cue::Strike; }
-        if (b.t < commit) { hold(to, 2.2f); break; }
+        if (b.t < commit) {
+            if (r.press <= 0.f || dy >= kUneven || d < reach * 0.7f) { hold(to, 2.2f); break; }
+            // v115: it comes on while it winds up, from one checked point to the next.
+            if (b.hasWant && b.probed) { b.going = b.wantOk && onLeash(b.want); if (b.going) b.go = b.want; b.hasWant = b.strikeWay = false; }
+            if (!b.hasWant) { Want(b, Add(b.pos, to, std::min(1.f, d - reach * 0.5f))); b.strikeWay = true; }
+            if (b.going && HDist(b.pos, b.go) > 0.05f) { walkTo(b.go, r.Chase(walk) * r.press); o.yaw = Yaw(to); o.rate = 2.2f; } else hold(to, 2.2f);
+            break;
+        }
+        if (b.strikeWay) b.hasWant = b.strikeWay = b.going = false;
         if (!b.hasWant) {                    // from here the direction is fixed: step aside
-            b.dir = to;
-            b.lungeTo = Add(b.pos, to, r.lungeLen);
+            const float far_ = r.lungeLen + r.lead * std::min(1.2f, 0.2f * HDist({}, r.vel));
+            b.dir = HDir(b.pos, ahead((length - b.t) / std::max(0.5f, r.pace) + std::max(0.f, d - reach) / r.Lunge(walk)));
+            b.lungeTo = Add(b.pos, b.dir, far_);
             Want(b, b.lungeTo);
         } else if (b.probed && !b.wantOk && !b.shorter && dy < kUneven) {   // v49: an edge or a wall right behind him: the same way, not as far
             b.shorter = true;
@@ -709,11 +864,11 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
             // v39 in the hunt it goes by time: from a Santa who runs away it doesn't turn its eyes too early.
             const float closing = b.lastGap > 0.f ? std::max(0.5f, (b.lastGap - d) / std::max(dt, 1e-4f)) : v;
             b.lastGap = d;
-            if ((r.run > 0.f ? d - reach < closing * kFixTime : d - reach < kRushFix) || dy > 1.5f) b.fixed = true;
-            else { b.dir = Turn(b.dir, to, r.rushTurn * dt); b.left = d + kChargePast; }
+            if ((r.run > 0.f ? d - reach < closing * r.fix : d - reach < kRushFix) || dy > 1.5f) b.fixed = true;
+            else { b.dir = Turn(b.dir, r.lead > 0.f ? HDir(b.pos, ahead(std::min(0.6f, std::max(0.f, d - reach) / v))) : to, r.rushTurn * dt); b.left = d + r.past; }
         }
         const float ahead = (santa.x - b.pos.x) * b.dir.x + (santa.z - b.pos.z) * b.dir.z;
-        if (!b.signalled && ahead > 0.f && ahead - reach < v * r.chargeSign) { b.signalled = true; o.cue = Cue::Strike; }
+        if (!b.signalled && ahead > 0.f && ahead - reach < (r.least > 0.f ? std::max(v, v + (r.vel.x * -b.dir.x + r.vel.z * -b.dir.z)) : v) * r.chargeSign) { b.signalled = true; o.cue = Cue::Strike; }
         if (b.hasWant && b.probed) {
             b.hasWant = false;
             if (b.wantOk && onLeash(b.want)) b.go = b.want;
@@ -780,6 +935,12 @@ inline Out Tick(Body& b, const Rules& r, V santa, float reach, float walk, V pre
         if (b.t >= b.staggerLen) Set(b, r.on ? St::Chase : St::Return, active);
         break;
     case St::Return: {
+        if (r.again && b.los && b.t > 0.5f && !r.wait && SegDist(santa, b.prev, b.target) <= (r.guard > 0.f ? r.tossFrom : r.Leash() + 2.f)) {   // v114
+            Set(b, St::Chase, active);
+            b.hunt = b.unseen = 0.f;
+            hold(to, 0.5f);
+            break;
+        }
         while (b.nCrumbs > 1 && HDist(b.pos, b.crumbs[b.nCrumbs - 1]) < 0.35f) {
             const bool hop = b.hops[--b.nCrumbs];
             if (hop) { Fly(b, b.crumbs[b.nCrumbs - 1]); hold(HDir(b.pos, b.leapTo), 0.2f); return o; }
@@ -857,6 +1018,15 @@ template <class Ray> bool Probe(Body& b, V santa, const Rules& rules, Ray&& ray)
         const int r = ray(V{ b.pos.x, b.pos.y + 1.f, b.pos.z }, down, 2.5f, hit);
         if (r == 1) { b.floorOff = hit - 1.f; b.floorKnown = true; }
         if (r == 0 || (r == 1 && std::fabs(b.floorOff) > 0.6f)) b.noFloor = true;   // in the air, or on something that moves
+    }
+    // v119: it was asked just once, wherever it was at that moment: over a gap or a step, and it never left its path again.
+    if (b.noFloor && !b.rooted && rules.askFloor && b.st == St::Patrol && b.floorAsk <= 0.f && d < sight + 5.f) {
+        const int r = ray(V{ b.pos.x, b.pos.y + 1.f, b.pos.z }, down, 2.5f, hit);
+        const bool yes = r == 1 && std::fabs(hit - 1.f) <= 0.6f;
+        b.floorYes = yes ? b.floorYes + 1 : 0;
+        b.floorAsk = yes ? 0.35f : 0.9f;
+        if (b.floorYes >= 3) { b.floorOff = hit - 1.f; b.floorKnown = true; b.noFloor = false; b.floorYes = 0; }
+        return true;
     }
     if (b.noFloor || !b.floorKnown) return used;
     if (b.flying) return used;

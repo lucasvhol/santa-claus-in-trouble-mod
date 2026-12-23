@@ -84,6 +84,16 @@ inline V2 Wish(float yaw, float fwd, float side) {
     return w;
 }
 
+// v114: on the ground he backs away a little slower than he runs. Shooting while he backs off is still possible, but
+// what comes at him gains on him; turning round and running, a dash or a jump gets him away.
+constexpr float kBack = 0.85f;
+inline V2 Backing(V2 wish, float yaw) {
+    const float ahead = wish.x * std::sin(yaw * kDeg) + wish.z * std::cos(yaw * kDeg), l = Len(wish);
+    if (ahead >= 0.f || l < 1e-4f) return wish;
+    const float k = 1.f - (1.f - kBack) * (-ahead / l);
+    return { wish.x * k, wish.z * k };
+}
+
 inline void Friction(V2& v, float run, const Tune& t, float dt) {
     const float speed = Len(v);
     if (speed < 0.02f) { v = {}; return; }
@@ -170,7 +180,7 @@ struct GunDef {
 constexpr GunDef kGuns[int(Gun::Count)] = {
     { "Candy Knife",     Ammo::None,    0, 0.52f, true,  1, 0.f,  82,  2.6f, 0.f,  false, true,  0.f },
     // v76: the later creatures took too many shots: the SMG and the rifle hit harder and keep their strength further out.
-    { "Cracker Pistol",  Ammo::None,    0, 0.38f, false, 1, 0.20f, 40, 60.f, 1.15f, false, false, 0.f, 18.f, 0.60f },
+    { "Cracker Pistol",  Ammo::None,    0, 0.38f, false, 1, 0.20f, 40, 60.f, 1.15f, false, false, 0.f, 14.f, 0.55f, 45.f },   // v114: whole to 14 m (it was 18)
     { "Tinsel SMG",      Ammo::Pellets, 1, 0.075f, true, 1, 1.15f, 16, 24.f,  0.5f, false, false, 0.f, 10.f, 0.50f },
     { "Candy Cane Rifle", Ammo::Pellets, 2, 0.16f, true, 1, 0.32f, 38, 70.f, 0.9f, false, false, 0.f, 20.f, 0.50f, 68.f },
     { "Chimney Shotgun", Ammo::Shells,  1, 0.95f, false, 8, 5.1f, 20, 14.f,  4.0f, false, false, 0.f, 7.f, 0.40f },
@@ -472,6 +482,7 @@ struct Moves {
     float dash = -1.f, dashRest = 0.f, slide = -1.f, slideRest = 0.f, safe = 0.f;
     V2 dashDir{}, slideDir{};
     bool airUsed = false;
+    bool halt = false;       // v113: the slide met something and ends there
 };
 inline bool StartDash(Moves& m, V2 wish, V2 ahead, bool grounded) {
     if (m.dash >= 0.f || m.dashRest > 0.f || (!grounded && m.airUsed)) return false;
@@ -489,6 +500,7 @@ inline bool StartSlide(Moves& m, V2 vel, bool grounded, float run) {
     if (!grounded || m.slide >= 0.f || m.dash >= 0.f || m.slideRest > 0.f || l < 0.6f * run) return false;
     m.slideDir = { vel.x / l, vel.z / l };
     m.slide = 0.f;
+    m.halt = false;
     m.slideRest = kSlideTime + kSlideRest;
     return true;
 }
@@ -504,13 +516,14 @@ inline void StepMoves(Moves& m, V2& vel, bool grounded, float run, float dt) {
         vel.z = m.dashDir.z * speed;
         if ((m.dash += dt) >= kDashTime) m.dash = -1.f;
     } else if (m.slide >= 0.f) {
-        const float k = m.slide / kSlideTime, speed = run * (kSlideSpeed - 0.75f * k);
+        const float k = m.slide / kSlideTime, speed = run * (m.halt ? 0.12f : kSlideSpeed - 0.75f * k);
         vel.x = m.slideDir.x * speed;
         vel.z = m.slideDir.z * speed;
         if ((m.slide += dt) >= kSlideTime || !grounded) m.slide = -1.f;
     }
 }
 inline bool Sliding(const Moves& m) { return m.slide >= 0.f; }
+inline void HaltSlide(Moves& m) { if (m.slide >= 0.f) { m.halt = true; m.slide = std::max(m.slide, kSlideTime - 0.22f); } }   // v113: he stops, and is up again softly
 // How far down he is (0 .. 1): down quickly, up at the end.
 inline float Duck(const Moves& m) {
     if (m.slide < 0.f) return 0.f;
@@ -536,9 +549,9 @@ constexpr int ParryGrade(float since, bool gold) {
 }
 constexpr float kProtect = 0.7f;              // s after a hit in which nothing else hurts
 constexpr int kTrapDamage = 30, kBallDamage = 20;
-// What a hit takes: two thirds of it from the armour while there is some.
+// What a hit takes: half of it from the armour while there is some (v114: it was two thirds, and nothing hurt).
 inline void Hurt(int& health, int& armour, int damage) {
-    const int saved = std::min(armour, damage * 2 / 3);
+    const int saved = std::min(armour, damage / 2);
     armour -= saved;
     health = std::max(0, health - (damage - saved));
 }

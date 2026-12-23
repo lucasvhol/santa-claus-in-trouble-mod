@@ -137,6 +137,7 @@ add_dependencies(scit_coop scit_coop_build)
 # Core shared library (static) for unit testing and proxy inclusion
 add_library(scit_core STATIC
     native/shooter/baked.cpp
+    native/shooter/original_art.cpp
     native/core/version_detect.cpp
     native/core/aob_scanner.cpp
     native/core/config.cpp
@@ -191,6 +192,7 @@ add_library(scit_core STATIC
     native/rendering/partner_santa.cpp
     native/rendering/partner_hero.cpp
     native/rendering/foot_fit.cpp
+    native/rendering/creature_skin.cpp
     native/gameplay/analog_move.cpp
     native/gameplay/travel.cpp
     native/gameplay/adventure.cpp
@@ -212,6 +214,9 @@ add_library(scit_core STATIC
     native/menu/native_menu.cpp
     native/shooter/view_mesh.cpp
     native/shooter/shooter.cpp
+    native/shooter/attack_art.cpp
+    native/shooter/attack_fx.cpp
+    native/shooter/surface.cpp
     native/shooter/santa_arms.cpp
     native/shooter/paint.cpp
     native/shooter/viewmodel.cpp
@@ -271,7 +276,10 @@ target_link_libraries(scit_core PUBLIC
 )
 
 # x86 d3d9.dll proxy
-add_executable(scit_bake_blizzard tools/bake_blizzard.cpp)
+# v100: the Original style's models and own surfaces, in every program that draws the weapons.
+set(SCIT_ORIGINAL_WEAPONS native/resources/original_weapons.rc)
+set_source_files_properties(${SCIT_ORIGINAL_WEAPONS} PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/native/resources/original_weapons.bin")
+add_executable(scit_bake_blizzard tools/bake_blizzard.cpp ${SCIT_ORIGINAL_WEAPONS})
 target_link_libraries(scit_bake_blizzard PRIVATE scit_core)
 set(blizzard_dir "${CMAKE_CURRENT_BINARY_DIR}/gen/blizzard")
 file(MAKE_DIRECTORY "${blizzard_dir}")
@@ -281,6 +289,7 @@ add_custom_command(OUTPUT "${blizzard_dir}/blizzard.rc"
     DEPENDS scit_bake_blizzard VERBATIM)
 add_library(scit_d3d9_proxy SHARED
     "${blizzard_dir}/blizzard.rc"
+    ${SCIT_ORIGINAL_WEAPONS}
     native/proxy/d3d9_proxy.cpp
     native/proxy/d3d9_wrappers.cpp
     native/proxy/d3d9.def
@@ -304,6 +313,7 @@ enable_testing()
 
 add_executable(scit_native_tests
     tests/native_tests/test_main.cpp
+    ${SCIT_ORIGINAL_WEAPONS}
 )
 target_link_libraries(scit_native_tests PRIVATE scit_core scit_setup_core)
 # v49: in parts, so `ctest -j 6` runs them side by side; the program without arguments runs everything.
@@ -333,9 +343,13 @@ target_link_libraries(scit_level_tool PRIVATE scit_core)
 # v18.1: Santa's generated clips, drawn on the real model.
 add_executable(scit_anim_view tools/anim_view.cpp)
 target_link_libraries(scit_anim_view PRIVATE scit_core)
+add_executable(scit_fight_lab tools/fight_lab.cpp)
+target_include_directories(scit_fight_lab PRIVATE native)   # headers only, so that it builds in seconds
+add_executable(scit_creature_view tools/creature_view.cpp)
+target_link_libraries(scit_creature_view PRIVATE scit_core)
 
 # v54: the Blizzard mode's weapons as the player sees them.
-add_executable(scit_shooter_view tools/shooter_view.cpp)
+add_executable(scit_shooter_view tools/shooter_view.cpp ${SCIT_ORIGINAL_WEAPONS})
 target_link_libraries(scit_shooter_view PRIVATE scit_core)
 
 # v9: builds level sets (v10: Hard chapters; Random off) in its own process, installed next to d3d9.dll as scit-levels.exe.

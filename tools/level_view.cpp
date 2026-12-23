@@ -73,7 +73,12 @@ struct World {
     const std::vector<Part>& Model(const std::string& name) {
         auto [it, fresh] = model.emplace(name, std::vector<Part>{});
         if (!fresh) return it->second;
-        const std::string d = Read(root + "/assets/" + name);
+        std::string d = Read(root + "/assets/" + name);
+        if (d.empty()) {   // the packed files have every name in small letters
+            std::string low = name;
+            std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return char(tolower(c)); });
+            d = Read(root + "/assets/" + low);
+        }
         std::vector<std::string> pics;
         for (const char* pre : { "rr_", "ct_", "ag_" }) for (size_t i = 0; pics.empty() || i; ++i) {
             if ((i = d.find(pre, i)) == std::string::npos) break;

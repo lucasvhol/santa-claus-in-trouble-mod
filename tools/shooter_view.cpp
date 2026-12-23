@@ -6,6 +6,7 @@
 //   scit_shooter_view <out.bmp> [gun 0..7] [centre]
 #include <windows.h>
 #include "menu/menu_files.hpp"
+#include "shooter/original_art.hpp"
 #include "shooter/paint.hpp"
 #include "shooter/santa_arms.hpp"
 #include "shooter/sfx.hpp"
@@ -41,7 +42,71 @@ void WriteBmp(const char* out, const Image& im) {
 }
 
 bool g_orbit = false;
+// v100: SCIT_BACK=<24-bit .bmp>: what is behind the weapon; its colours also light the Original style, as in the game (toy.hlsl).
+std::vector<uint8_t> g_back;
+int g_backW = 0, g_backH = 0;
+void LoadBack(const char* path) {
+    std::ifstream in(path, std::ios::binary);
+    const std::string d((std::istreambuf_iterator<char>(in)), {});
+    if (d.size() < 54 || d[0] != 'B' || d[28] != 24) { std::printf("no 24-bit picture: %s\n", path); return; }
+    int32_t at = 0, w = 0, h = 0;
+    memcpy(&at, d.data() + 10, 4); memcpy(&w, d.data() + 18, 4); memcpy(&h, d.data() + 22, 4);
+    const int H = std::abs(h), row = (w * 3 + 3) & ~3;
+    if (d.size() < size_t(at) + size_t(row) * H) return;
+    g_backW = w; g_backH = H; g_back.resize(size_t(w) * H * 3);
+    for (int y = 0; y < H; ++y) for (int x = 0; x < w; ++x) for (int k = 0; k < 3; ++k)
+        g_back[(size_t(y) * w + x) * 3 + k] = uint8_t(d[size_t(at) + size_t(h > 0 ? H - 1 - y : y) * row + size_t(x) * 3 + 2 - k]);
+}
+void Room(float u, float v, float out[3]) {   // the level's colour round a place of the picture
+    for (int k = 0; k < 3; ++k) out[k] = 0.62f;
+    if (g_back.empty()) return;
+    float sum[3] = {};
+    for (int j = 0; j < 6; ++j) for (int i = 0; i < 6; ++i) {
+        const int x = std::clamp(int((u + (float(i) - 2.5f) * 0.035f) * float(g_backW)), 0, g_backW - 1), y = std::clamp(int((v + (float(j) - 2.5f) * 0.035f) * float(g_backH)), 0, g_backH - 1);
+        for (int k = 0; k < 3; ++k) sum[k] += float(g_back[(size_t(y) * g_backW + x) * 3 + k]) / 255.f;
+    }
+    for (int k = 0; k < 3; ++k) out[k] = sum[k] / 36.f;
+}
 float g_yaw = 0.f, g_pitch = 0.f, g_far = 0.6f;
+
+// One pixel of the Original style. False: seen through.
+bool Painted(const vm::Vtx& A, const vm::Vtx& B, const vm::Vtx& C, float qa, float qb, float qc, const std::vector<uint32_t>& tex, uint32_t tw, uint32_t th, float px, float py, uint8_t* o) {
+    const float q = qa + qb + qc;
+    qa /= q; qb /= q; qc /= q;
+    const float u = qa * A.u + qb * B.u + qc * C.u, v = qa * A.v + qb * B.v + qc * C.v;
+    const float fx = (u - std::floor(u)) * float(tw) - 0.5f + float(tw), fy = (v - std::floor(v)) * float(th) - 0.5f + float(th);
+    const float tx = fx - std::floor(fx), ty = fy - std::floor(fy);
+    float map[4] = {};
+    for (int k = 0; k < 4; ++k) {
+        const uint32_t t = tex[size_t((uint32_t(fy) + uint32_t(k >> 1)) % th) * tw + (uint32_t(fx) + uint32_t(k & 1)) % tw];
+        const float w = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? ty : 1 - ty);
+        map[0] += w * float((t >> 16) & 255) / 255.f; map[1] += w * float((t >> 8) & 255) / 255.f; map[2] += w * float(t & 255) / 255.f; map[3] += w * float(t >> 24) / 255.f;
+    }
+    if (map[3] < 0.4f) return false;
+    float n[3], p[3], c[4];
+    for (int k = 0; k < 3; ++k) { n[k] = qa * A.n[k] + qb * B.n[k] + qc * C.n[k]; p[k] = -(qa * A.p[k] + qb * B.p[k] + qc * C.p[k]); }
+    for (int k = 0; k < 4; ++k) { const int s = k < 3 ? 16 - 8 * k : 24; c[k] = (qa * float((A.c >> s) & 255) + qb * float((B.c >> s) & 255) + qc * float((C.c >> s) & 255)) / 255.f; }
+    const auto unit = [](float* a) { const float l = std::max(1e-6f, std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])); for (int k = 0; k < 3; ++k) a[k] /= l; };
+    unit(n); unit(p);
+    float sun[3] = { -.33f, .72f, -.61f }, hv[3];
+    unit(sun);
+    for (int k = 0; k < 3; ++k) hv[k] = p[k] + sun[k];
+    unit(hv);
+    const auto dot = [](const float* a, const float* b) { return std::max(0.f, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]); };
+    const float up = n[1] * .5f + .5f, d = dot(n, sun), sp = 0.10f * std::pow(dot(n, hv), 14.f);
+    float local[3], bounce[3], key[3];
+    Room(px, py, local); Room(px, .84f, bounce); Room(.5f, .42f, key);
+    constexpr float lo[3] = { .40f, .41f, .52f }, hi[3] = { .70f, .76f, .90f }, warm[3] = { .60f, .57f, .50f };
+    float rgb[3];
+    for (int k = 0; k < 3; ++k) {
+        const float tint = .48f * local[k] + .32f * bounce[k] + .20f * key[k], light = std::clamp(.56f + tint * .86f, .58f, 1.22f), al = map[k] * 2.f * c[k];
+        const float lit = al * (lo[k] + (hi[k] - lo[k]) * up + d * warm[k]) * light + sp * .42f * (.4f + .6f * tint);
+        rgb[k] = lit * c[3] + al * 1.15f * (1.f - c[3]);
+    }
+    const float peak = std::max({ rgb[0], rgb[1], rgb[2] });
+    for (int k = 0; k < 3; ++k) o[k] = uint8_t(std::clamp(rgb[k] / (1.f + std::max(0.f, peak - .8f) * .82f), 0.f, 1.f) * 255.f + .5f);
+    return true;
+}
 
 void Cell(Image& im, int ox, int oy, int W, int H, math::Gun gun, const vm::Anim& a, const vm::Look& look) {
     // A winter picture behind it: sky above, snow below, a crosshair in the middle.
@@ -49,6 +114,11 @@ void Cell(Image& im, int ox, int oy, int W, int H, math::Gun gun, const vm::Anim
         for (int x = 0; x < W; ++x) {
             uint8_t* o = &im.rgb[(size_t(oy + y) * im.w + ox + x) * 3];
             const float t = float(y) / float(H);
+            if (!g_back.empty()) {   // v100: a level's picture behind it
+                const uint8_t* b = &g_back[(size_t(y * g_backH / H) * g_backW + x * g_backW / W) * 3];
+                for (int k = 0; k < 3; ++k) o[k] = b[k];
+                continue;
+            }
             static const bool allGround = std::getenv("SCIT_FX") && std::atoi(std::getenv("SCIT_FX")) == 3;   // v78: looking down
             if (t < (allGround ? 0.06f : 0.52f)) { o[0] = uint8_t(96 + 90 * t); o[1] = uint8_t(140 + 90 * t); o[2] = uint8_t(200 + 60 * t); }
             else if (std::getenv("SCIT_FLOOR")) { const float g = std::max(0.f, t - 0.52f); o[0] = uint8_t(58 - 20 * g); o[1] = uint8_t(52 - 18 * g); o[2] = uint8_t(50 - 16 * g); }   // v78: a dark floor (planks, rock)
@@ -155,6 +225,8 @@ void Cell(Image& im, int ox, int oy, int W, int H, math::Gun gun, const vm::Anim
                 tex[m].assign(size_t(std::max(1u, w)) * std::max(1u, h), 0xFF808080u);
                 for (size_t i = 0; i < size_t(w) * h; ++i) tex[m][i] = 0xFF000000u | uint32_t(px[i * 4]) << 16 | uint32_t(px[i * 4 + 1]) << 8 | px[i * 4 + 2];
                 tw[m] = std::max(1u, w); th[m] = std::max(1u, h);
+            } else if (scit::shooter::art::Is(m)) {
+                if (!scit::shooter::art::Pixels(m, tex[m], tw[m], th[m])) { tex[m].assign(1, 0xFF808080u); tw[m] = th[m] = 1; }
             } else scit::shooter::paint::Make(scit::shooter::paint::Mat(m), tex[m]);
         }
     std::vector<int> matOf(d.ix.size() / 3, 0);
@@ -190,6 +262,11 @@ void Cell(Image& im, int ox, int oy, int W, int H, math::Gun gun, const vm::Anim
                 const float z = 1.f / (wa / sz[ia] + wb / sz[ib] + wc / sz[ic]);
                 float& zb = im.z[size_t(y) * im.w + x];
                 if (z >= zb) continue;
+                if (!glow && scit::shooter::art::Is(matOf[t/3])) {   // v100: as toy.hlsl does it
+                    if (Painted(d.v[ia], d.v[ib], d.v[ic], wa / sz[ia], wb / sz[ib], wc / sz[ic], tex[matOf[t/3]], tw[matOf[t/3]], th[matOf[t/3]],
+                                float(x - ox) / float(W), float(y - oy) / float(H), &im.rgb[(size_t(y) * im.w + x) * 3])) zb = z;
+                    continue;
+                }
                 if (!glow && matOf[t/3]<scit::shooter::paint::kFrostMark) zb = z;   // what glows is added to the picture and hides nothing
                 float n[3], c[3];
                 for (int k = 0; k < 3; ++k) n[k] = wa * d.v[ia].n[k] + wb * d.v[ib].n[k] + wc * d.v[ic].n[k];
@@ -221,7 +298,7 @@ void Cell(Image& im, int ox, int oy, int W, int H, math::Gun gun, const vm::Anim
                     float hv[3] = { L[0] - px3[0] / pl, L[1] - px3[1] / pl, L[2] - px3[2] / pl };
                     const float hl = std::sqrt(hv[0] * hv[0] + hv[1] * hv[1] + hv[2] * hv[2]);
                     const float nh = std::max(0.f, (n[0] * hv[0] + n[1] * hv[1] + n[2] * hv[2]) / (hl * std::max(nl, 1e-6f)));
-                    const auto g = scit::shooter::paint::kGloss[mat];
+                    const auto g = scit::shooter::paint::GlossOf(mat);
                     spec = g.strength > 0.f ? g.strength * std::pow(nh, g.power) * 255.f : 0.f;
                     // The cold light from behind on the left.
                     const float R[3] = { -0.75f, -0.25f, 0.6f };
@@ -331,20 +408,24 @@ int ArmSheet(int argc, char** argv) {
 // Nothing is played here.
 static int Sounds(const char* dir) {
     namespace sfx = scit::shooter::sfx;
-    static const char* kName[int(sfx::Id::Count)] = { "shot_pistol", "shot_smg", "shot_rifle", "shot_shotgun", "shot_icicle", "shot_bauble", "shot_star", "swing", "stab", "dry",
-        "clip_out", "clip_in", "slide", "bolt", "shell", "break", "draw", "hit", "head", "kill", "ammo", "weapon", "blast", "warp_out", "warp_in", "spine", "hurt", "parry" };
-    for (int i = 0; i < int(sfx::Id::Count); ++i) {
-        const std::vector<int16_t> pcm = sfx::Make(sfx::Id(i));
+    namespace voice = scit::shooter::voice;
+    const auto save = [&](const std::string& name, const std::vector<int16_t>& pcm, uint16_t ways, uint32_t rate) {
         int peak = 0; double sum = 0;
         for (int16_t v : pcm) { peak = std::max(peak, std::abs(int(v))); sum += double(v) * v; }
-        std::ofstream f(std::string(dir) + "/" + kName[i] + ".wav", std::ios::binary);
-        const uint32_t bytes = uint32_t(pcm.size() * 2), rate = sfx::kRate;
+        std::ofstream f(std::string(dir) + "/" + name + ".wav", std::ios::binary);
+        const uint32_t bytes = uint32_t(pcm.size() * 2);
         const auto u32 = [&](uint32_t v) { f.write(reinterpret_cast<const char*>(&v), 4); };
         const auto u16 = [&](uint16_t v) { f.write(reinterpret_cast<const char*>(&v), 2); };
-        f.write("RIFF", 4); u32(36 + bytes); f.write("WAVEfmt ", 8); u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16); f.write("data", 4); u32(bytes);
+        f.write("RIFF", 4); u32(36 + bytes); f.write("WAVEfmt ", 8); u32(16); u16(1); u16(ways); u32(rate); u32(rate * ways * 2); u16(uint16_t(ways * 2)); u16(16); f.write("data", 4); u32(bytes);
         f.write(reinterpret_cast<const char*>(pcm.data()), bytes);
-        std::printf("%-13s %.2f s  peak %5d  rms %5.0f\n", kName[i], double(pcm.size()) / rate, peak, std::sqrt(sum / std::max<size_t>(1, pcm.size())));
-    }
+        std::printf("%-16s %.2f s  peak %5d  rms %5.0f\n", name.c_str(), double(pcm.size()) / ways / rate, peak, std::sqrt(sum / std::max<size_t>(1, pcm.size())));
+    };
+    static const char* kName[int(sfx::Id::Count)] = { "break", "ammo", "weapon", "blast", "warp_out", "warp_in", "spine", "hurt", "parry" };
+    for (int i = 0; i < int(sfx::Id::Count); ++i) save(kName[i], sfx::Make(sfx::Id(i)), 1, sfx::kRate);
+    static const char* kSet[voice::kSets] = { "knife", "pistol", "smg", "rifle", "shotgun", "icicle", "bauble", "star", "hit" };
+    for (int g = 0; g < voice::kSets; ++g)
+        for (int s = 0; s < voice::kSlots; ++s)
+            if (const auto pcm = voice::Make(g, s); !pcm.empty()) save(std::string(kSet[g]) + "_" + std::to_string(s), pcm, 2, voice::kStored);
     sfx::Prepare();
     std::printf("sound device: %s\n", sfx::Ready() ? "ready" : "NOT there");
     sfx::Shutdown();
@@ -364,6 +445,7 @@ int main(int argc, char** argv) {
     const math::Gun gun = math::Gun(argc > 2 ? std::clamp(atoi(argv[2]), 0, int(math::Gun::Count) - 1) : 1);
     vm::Look look;
     if (const char* lk = std::getenv("SCIT_LOOK")) vm::SetLook(atoi(lk));   // v64: 1: the second look
+    if (const char* e = std::getenv("SCIT_BACK")) LoadBack(e);
     look.centre = argc > 3 && !strcmp(argv[3], "centre");
     if (const char* e = std::getenv("SCIT_VIEW")) {   // v65: the player's weapon view: lens, right, up, away (cm), left hand
         float v[5] = { 54.f, 0.f, 0.f, 0.f, 0.f };

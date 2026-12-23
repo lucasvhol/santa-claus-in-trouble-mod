@@ -139,7 +139,7 @@ int GenerateMany(const std::wstring& dir, int count) {
     return failed || badIds || noExit || overlaps ? 1 : 0;
 }
 
-int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bool relit = true, int hardChapter = 0, const char* plan = nullptr) {
+int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bool relit = true, int hardChapter = 0, const char* plan = nullptr, bool cut = false) {
     GameData g;
     if (!OpenGame(dir, g)) return 1;
     std::string err;
@@ -155,8 +155,17 @@ int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bo
             for (size_t p = 0; (p = text.find("//", p)) != std::string::npos;)   // v93: a blueprints/*.inc as it is (its C++ comment lines)
                 if (p == 0 || text[p - 1] == '\n') text.erase(p, text.find('\n', p) - p); else p += 2;
         }
+        if (cut) {   // v112: the Blizzard cut
+            std::vector<scit::random::CutReport> cr;
+            if (!scit::random::BuildCuts(Reader(g), text, ch, cr, err)) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
+            for (auto& r : cr) {
+                printf("%d from %d \"%s\": %d tiles laid, %d changed beside them, %d pieces out, %d moved, %d put, %d creatures added, %d in all, %zu problems\n", r.number, r.from,
+                       r.name.c_str(), r.tiles, r.retiled, r.dropped, r.moved, r.put, r.foes, r.creatures, r.problems.size());
+                for (auto& p : r.problems) printf("   ! %s\n", p.c_str());
+            }
+        }
         std::vector<scit::random::BlueprintReport> br;
-        if (!scit::random::BuildBlueprints(Reader(g), text, ch, br, err)) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
+        if (!cut && !scit::random::BuildBlueprints(Reader(g), text, ch, br, err)) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
         for (auto& r : br) {
             printf("%d \"%s\": %d records (%d tiles, %d wall blocks), %d + %d + %d presents, %d creatures, %d checkpoints, %.0f m to the exit, %zu problems\n", r.number, r.name.c_str(),
                    r.records, r.tiles, r.walls, r.presents[0], r.presents[1], r.presents[2], r.creatures, r.saves, double(r.length), r.problems.size());
@@ -178,7 +187,7 @@ int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bo
     scit::random::Relighter relight;
     // Experiments: SCIT_RELIGHT="rays step distance threads".
     if (const char* e = getenv("SCIT_RELIGHT")) sscanf(e, "%d %d %f %d", &relight.rays, &relight.step, &relight.distance, &relight.threads);
-    relight.fresh = plan != nullptr;
+    relight.fresh = plan != nullptr && !cut;
     std::vector<scit::random::RelightReport> rr;
     if (relit && (!relight.Load(Reader(g), err) || !relight.Apply(ch, rr, err))) {
         fprintf(stderr, "relight: %s\n%s", err.c_str(), levelgen::Describe(ch).c_str());
@@ -1265,7 +1274,11 @@ int main(int argc, char** argv) {
         uint32_t w = 0, h = 0;
         if (!scit::overlay::skin::DecodeDds(dds, rgba, w, h)) { std::printf("can't decode\n"); return 1; }
         std::vector<uint8_t> green = rgba;
-        const size_t n = scit::anim::skin::RecolourSuit(green, w, h, argc > 4 ? float(atof(argv[4])) : 120.f);
+        const auto cloth = scit::anim::skin::FindCloth(rgba, w, h);
+        uint8_t dye[3];
+        scit::anim::skin::HueColour(argc > 4 ? float(atof(argv[4])) : 120.f, dye);
+        scit::anim::skin::DyeCloth(rgba, cloth, dye, green);
+        const size_t n = cloth.pixels;
         std::printf("%ux%u, %zu of %zu pixels recoloured (%.1f%%)\n", w, h, n, size_t(w) * h, 100.0 * double(n) / double(size_t(w) * h));
         const int side = 512;
         Img im;
@@ -1287,6 +1300,8 @@ int main(int argc, char** argv) {
         return Generate(dir, argc > 5 ? uint32_t(strtoul(argv[5], nullptr, 0)) : 0u, W(argv[4]), true, atoi(argv[3]));
     if (cmd == "plan" && argc > 4)   // <chapter 1-5 or plan file> <out dir or -> [norelight]
         return Generate(dir, 0u, W(argv[4]), !(argc > 5), 0, argv[3]);
+    if (cmd == "cut" && argc > 4)    // v112: <chapter id 81-85 or a file> <out dir or -> [norelight]: the Blizzard cut
+        return Generate(dir, 0u, W(argv[4]), !(argc > 5), 0, argv[3], true);
     if (cmd == "signs") {
         GameData g;
         levelgen::Library lib;

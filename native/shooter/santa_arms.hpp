@@ -45,4 +45,7 @@ struct Pose {
 // hand's bone, but the cuff is the sleeve's end and goes with the arm.
 bool Cut(const Model& m, int side, const Pose& pose, const std::vector<uint8_t>& picture, uint32_t w, uint32_t h, Arm& out, std::string& note);
 
+// v105: his boot up to its rolled edge, for a slide. The origin in his ankle, x right, y up, z where its toe points (metres of the model).
+bool Boot(const Model& m, int side, Arm& out, std::string& note);
+
 } // namespace scit::shooter::arms

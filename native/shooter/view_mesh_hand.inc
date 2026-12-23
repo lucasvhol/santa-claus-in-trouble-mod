@@ -20,7 +20,7 @@ constexpr float kFingerX[4] = { -0.0285f, -0.0095f, 0.0095f, 0.0275f };   // ind
 constexpr float kFingerLen[4] = { 0.96f, 1.f, 0.95f, 0.80f };
 constexpr float kBone[3] = { 0.033f, 0.023f, 0.019f };
 constexpr float kFingerR = 0.0146f, kWristR = 0.0280f, kPalmY = -0.0150f;   // kPalmY: where the palm's skin is
-constexpr uint32_t kKnit = 0xffcf2638u;
+constexpr uint32_t kKnit = 0xffb8202bu;
 
 // How a hand is closed.
 struct Pose {
@@ -144,10 +144,8 @@ struct Knit {
             const V3 p=Point(x,y,z)+centre*(step/float(crossings)), n=Unit(normal);
             ids[cell]=uint16_t(mesh.v.size());
             const float shade=.82f+.18f*std::clamp(n.y+.45f,0.f,1.f);
-            const float band=std::clamp(1.f-std::abs(p.z-.014f)/.0045f,0.f,1.f);
             const unsigned colour=kKnit;
-            auto tint=[&](int shift){const float a=float((colour>>shift)&255),b=float((0xffffe2a5u>>shift)&255);
-                return unsigned((a+(b-a)*band)*shade)<<shift;};
+            auto tint=[&](int shift){ return unsigned(float((colour>>shift)&255)*shade)<<shift; };   // (v101: plain felt, no stripe and no flake)
             mesh.v.push_back({{p.x,p.y,p.z},{n.x,n.y,n.z},0xff000000u|tint(16)|tint(8)|tint(0),
                               (p.x+.34f*p.y)*21.f,p.z*20.f});
             for(int axis=0;axis<3;++axis) {
@@ -204,15 +202,6 @@ inline Mesh Make(const Pose& pose) {
         cloth.Pad(a1,a2,.0175f,.016f);
     }
     cloth.Build(m);
-    // A cream snowflake sewn directly into the back of the mitten.
-    for (int i=0; i<6; ++i) {
-        const float a = float(i)*kPi/3.f;
-        const V3 d{std::sin(a),0,std::cos(a)}, side{d.z,0,-d.x};
-        const V3 c{0,.024f,.058f};
-        Capsule(m,c,c+d*.014f,.0015f,.001f,0xfffff7ddu);
-        for(float sign : {-1.f,1.f})
-            Capsule(m,c+d*.006f,c+d*.009f+side*(sign*.0035f),.001f,.0009f,0xfffff7ddu);
-    }
     return m;
 }
 
