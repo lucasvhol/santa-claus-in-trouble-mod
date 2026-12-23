@@ -112,8 +112,8 @@ void Refresh() {
     const std::wstring size = g_game.game ? L" (about " + std::to_wstring(def::CopyBytes(g_dir) >> 20) + L" MB)" : L"";
     Text(kCopy, L"In a &separate copy of the game" + size + L". The Steam game stays as it is.");
     std::wstring f;
-    if (g_old.empty()) f = g_at.rosso || g_at.classic ? L"Already converted. Choose the folder only to do it again." : L"Everything works without them. They can also be added later, in the game: Extras, Add Your Old Games.";
-    else f = std::wstring(L"Rosso Rabbit in Trouble: ") + (g_oldGames.rosso.empty() ? L"not found" : L"found") + L".   Santa Claus in Trouble (2002): " + (g_oldGames.classic.empty() ? L"not found" : L"found") + L".   Again (2005): " + (g_oldGames.again.empty() ? L"not found" : L"found") + L".";
+    if (g_old.empty()) f = g_at.rosso || g_at.classic ? L"Already converted. Choose the folder only to do it again." : L"Everything works without them. You can add them later, in the game under Extras.";
+    else f = std::wstring(L"Rosso Rabbit (2004): ") + (g_oldGames.rosso.empty() ? L"not found" : L"found") + L".   Santa (2002): " + (g_oldGames.classic.empty() ? L"not found" : L"found") + L".   Again (2005): " + (g_oldGames.again.empty() ? L"not found" : L"found") + L".";
     Text(kFound, f);
     Text(kClose, g_busy ? L"Cancel" : L"Close");
     ShowWindow(Item(kBar), g_busy ? SW_SHOW : SW_HIDE);

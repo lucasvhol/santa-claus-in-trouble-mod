@@ -2,7 +2,7 @@
 
 An unofficial, open-source mod for **Santa Claus in Trouble (HD)** on Steam. Not affiliated with Joymania Development.
 
-- **The original game stays the original game.** Pick *Classic* and it plays exactly as it did.
+- **The original game stays the original game.** With the four choices on *Original* it plays exactly as it did.
 - **New animations and moves** for Santa: full analog controls, a dash, ledge grabs, a sack swing. Each one can be switched on its own.
 - **A new way through the menus**: *New Game* shows the levels with their medals, and one page before a level has four choices: Controls, Moves,
   Creatures and Bells. All on *Original* is the game as it was.
