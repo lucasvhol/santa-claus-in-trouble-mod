@@ -68,6 +68,7 @@
 #include "importer/own_models.hpp"
 #include "gameplay/ghost.hpp"
 #include "gameplay/ride_math.hpp"
+#include "gameplay/moving_math.hpp"
 #include "gameplay/pit_rescue.hpp"
 #include "gameplay/strafe.hpp"
 #include "rendering/shader_ahead.hpp"
@@ -140,6 +141,12 @@ __declspec(noinline) int DummyTarget(int x) {
 
 using DummyFn = int (*)(int);
 DummyFn g_orig_dummy = nullptr;
+
+// SCIT_GAME_DIR: a copy of the game that is not three folders above the tests. Without the game's files several groups test only a part.
+void GivenGameDir(std::wstring& dir) {
+    wchar_t given[MAX_PATH]{};
+    if (GetEnvironmentVariableW(L"SCIT_GAME_DIR", given, MAX_PATH)) dir = given;
+}
 
 int DummyDetour(int x) {
     return g_orig_dummy(x) + 100;
@@ -494,7 +501,8 @@ int TestMenuFiles() {
     wchar_t exe[MAX_PATH] = {};
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring dir(exe);
-    for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));   // build\<preset>\exe -> game folder
+    for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));
+    GivenGameDir(dir);   // build\<preset>\exe -> game folder
     const std::wstring pak = dir + L"\\data_win32.pak";
     std::string ctx, cui;
     if (!scit::menu::PakReadFile(pak, "ui/main.ctx", ctx) || !scit::menu::PakReadFile(pak, "ui/interface.cui", cui)) {
@@ -690,9 +698,11 @@ int TestMenuFiles() {
             std::string c7,u7;
             CHECK(scit::menu::BuildMenuFiles(ctx,cui,c7,u7,7).ok);
             std::vector<El> own;
-            for(const auto& e:windows(u7)["MainMenu"]) if(e.name!="TitleLogo" && e.name!="GoOnInfo" && std::find(more.begin(),more.end(),e.name)==more.end()) own.push_back(e);
+            auto lone=windows(u7);
+            for(const auto& e:lone["MainMenu"]) if(e.name!="TitleLogo" && e.name!="GoOnInfo" && std::find(more.begin(),more.end(),e.name)==more.end()) own.push_back(e);
             std::sort(own.begin(),own.end(),[](const El& a,const El& b){return a.y<b.y;});
             const std::vector<std::string> alone={"GoOn","NewGame","Options","Extras","QuitGame"};
+            if(own.size()!=alone.size()) for(const auto& e:own) std::printf("  Blizzard's main menu: %s at %d\n",e.name.c_str(),int(e.y));
             CHECK(own.size()==alone.size());
             for(size_t k=0;k<own.size() && k<alone.size();++k) CHECK(own[k].name==alone[k] && (!k || own[k].y==rows[k].y) && own[k].x==rows[0].x);
             CHECK(windows(u7)["MainMenu"].size()+1==all.size() && windows(u7)["IngameMenu"].size()==front["IngameMenu"].size() && c7==c3);
@@ -1037,6 +1047,7 @@ int TestSkinAndConfigV5() {
         GetModuleFileNameW(nullptr, exe, MAX_PATH);
         std::wstring dir = exe;
         std::wstring pak;
+        if (std::wstring given; GivenGameDir(given), !given.empty()) dir = given + L"\\tests.exe";
         for (int up = 0; up < 5 && pak.empty(); ++up) {
             dir = dir.substr(0, dir.find_last_of(L"\\/"));
             const std::wstring cand = dir + L"\\data_textures_win32.pak";
@@ -1206,8 +1217,7 @@ int TestMenuV17() {
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring dir = exe;
     for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));
-    wchar_t given[MAX_PATH]{};   // SCIT_GAME_DIR: a game copy that is not three folders up
-    if (GetEnvironmentVariableW(L"SCIT_GAME_DIR", given, MAX_PATH)) dir = given;
+    GivenGameDir(dir);
     std::string jff;
     namespace gf = scit::overlay::gamefont;
     gf::Font font;
@@ -4116,6 +4126,7 @@ static int TestPlans(std::initializer_list<int> chapters) {
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring dir(exe);
     for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));
+    GivenGameDir(dir);
     sr::GameData g;
     std::string err;
     if (!g.Open(dir, err)) { std::printf("  (plans: game paks not found, skipped)\n"); return 0; }
@@ -4323,6 +4334,7 @@ int TestRandomV9() {
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring dir(exe);
     for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));
+    GivenGameDir(dir);
     scit::random::GameData g;
     std::string err;
     if (!g.Open(dir, err)) { std::printf("  (random: game paks not found, skipped)\n"); return 0; }
@@ -4483,7 +4495,7 @@ int TestRandomV9() {
     }
     // v13 co-op: the Rust core as linked into the proxy (32-bit, static CRT); its rules are tested in Rust.
     {
-        CHECK(scit_coop_abi(sizeof(ScFrameIn), sizeof(ScElem), sizeof(ScCmd), sizeof(ScStatus), sizeof(ScPartner), sizeof(ScTeam)) == 1);
+        CHECK(scit_coop_abi(sizeof(ScFrameIn), sizeof(ScElem), sizeof(ScCmd), sizeof(ScStatus), sizeof(ScPartner), sizeof(ScTeam), sizeof(ScPiece)) == 1);
         ScCoop* core = scit_coop_new();
         CHECK(core != nullptr && !scit_coop_poisoned(core));
         const ScWhere here{ 1, 2, 0 };
@@ -4491,6 +4503,7 @@ int TestRandomV9() {
         scit_coop_set_level(core, here, { 0, 0, 0 }, elems, 2);
         ScFrameIn in{};
         in.at = here; in.in_level = 1; in.lives = 3; in.loopback = 1; in.game_stamp = 1; in.hard_version = 2;
+        in.board = kScNone;
         uint8_t flags[2] = { 0, 0 };
         int logs = 0, sends = 0;
         for (int i = 0; i < 120; ++i) {
@@ -4509,6 +4522,68 @@ int TestRandomV9() {
         CHECK(logs > 0 && sends == 0);                     // loopback never touches Steam
         scit_coop_free(core);
         std::printf("  coop: Rust core linked, loopback connected, echo drawn at x=%.2f\n", double(v.x));
+    }
+    // v122: two games of one level whose moving pieces are apart, put in step as the co-op does it (moving_math.hpp). The steps are the game's
+    // own (0x42FD14, 0x4383F0, 0x4387E0).
+    {
+        namespace mv = scit::gameplay::moving;
+        const auto swing = [](const mv::Track& k, mv::State& s, float dt) {   // a platform to and fro: it eases to its speed, and turns at the ends
+            const float to = s.phase == 1 ? -k.speed : k.speed;
+            const float next = s.a + s.v * dt;
+            if ((s.phase == 1 && (std::fabs(s.v) * dt > std::fabs(s.a) || next < 0.f)) || (s.phase == 0 && (std::fabs(s.v) * dt > std::fabs(k.length - s.a) || next > k.length))) s.phase ^= 1;
+            s.v = std::clamp(s.v + (to - s.v) * 10.f * dt, -k.speed, k.speed);
+            s.a += s.v * dt;
+        };
+        const auto flip = [](const mv::Track& k, mv::State& s, float dt) {
+            s.a += dt;
+            const float t = s.phase & 1 ? k.odd : k.even;
+            if (s.a >= t) { s.phase = (s.phase + 1) & 3; if (s.a > t) s.a -= t; }
+        };
+        const auto push = [](const mv::Track& k, mv::State& s, float dt) {
+            s.a += dt;
+            if (s.a >= k.even) { s.a = 0.f; s.phase ^= 1; }
+        };
+        const auto turn = [](const mv::Track&, mv::State& s, float dt) { s.a += dt; };
+        struct Case { const char* name; mv::Track k; void (*step)(const mv::Track&, mv::State&, float); float round; };
+        const Case cases[] = { { "platform", { mv::Kind::Swing, 9.f, 3.f }, swing, 6.f }, { "flap", { mv::Kind::Flipper, 0.f, 0.f, 1.5f, 0.4f }, flip, 3.8f },
+                               { "pusher", { mv::Kind::Pusher, 0.f, 0.f, 1.2f }, push, 2.4f }, { "hammer", { mv::Kind::Turner }, turn, 0.f } };
+        for (const Case& c : cases)
+            for (float late = 0.f; late < 7.f; late += 0.37f) {
+                mv::State a, b;
+                a.v = b.v = c.k.speed;
+                for (int i = 0; i < int(late * 144.f); ++i) c.step(c.k, a, 1.f / 144.f);
+                const float apart = mv::Behind(c.k, b, a), want = mv::Wrap(late, c.round);
+                CHECK(c.k.kind == mv::Kind::Swing ? std::fabs(apart) < 3.4f : std::fabs(std::fabs(apart) - std::fabs(want)) < 0.05f);
+                CHECK(mv::Sane(c.k, a) && mv::Sane(c.k, b));
+                // Once a second how the other stands, 0.05 s old, at another frame rate.
+                mv::Judge judge;
+                int put = 0;
+                double worst = 0;
+                for (int s = 0; s < 40; ++s) {
+                    const mv::State sent = a;
+                    for (int i = 0; i < 7; ++i) c.step(c.k, a, 1.f / 144.f);
+                    for (int i = 0; i < 3; ++i) c.step(c.k, b, 1.f / 60.f);
+                    if (judge.Due(mv::Behind(c.k, b, sent))) { b = sent; ++put; }
+                    for (int i = 0; i < 137; ++i) c.step(c.k, a, 1.f / 144.f);
+                    for (int i = 0; i < 57; ++i) c.step(c.k, b, 1.f / 60.f);
+                    if (s > 2) worst = std::max(worst, double(std::fabs(mv::Behind(c.k, b, a))));
+                }
+                const int most = c.k.kind == mv::Kind::Pusher ? 4 : 2;   // a pusher loses the rest of a picture at each turn: at two frame rates it runs apart by itself
+                if (put > most || worst > 0.3) std::printf("  %s %.2f s apart: put right %d times, then %.2f s\n", c.name, double(late), put, worst);
+                CHECK(put <= most && worst <= 0.3);
+            }
+        // The short way round: just before and just after the turn is next to nothing.
+        const mv::Track k{ mv::Kind::Swing, 10.f, 2.f };
+        CHECK(std::fabs(mv::Behind(k, { 9.9f, 2.f, 0.f, 0 }, { 9.8f, -2.f, 0.f, 1 }) - 0.15f) < 1e-3f);
+        CHECK(std::fabs(mv::Behind(k, { 0.1f, -2.f, 0.f, 1 }, { 0.1f, 2.f, 0.f, 0 }) - 0.1f) < 1e-3f);
+        // From another PC comes only what such a piece can be.
+        const float nan = std::nanf("");
+        CHECK(!mv::Sane(k, { nan, 0, 0, 0 }) && !mv::Sane(k, { 5.f, nan, 0, 0 }) && !mv::Sane(k, { 400.f, 0, 0, 0 }) && !mv::Sane(k, { 5.f, 900.f, 0, 0 }) && !mv::Sane(k, { 5.f, 1.f, 0, 2 }) && mv::Sane(k, { 5.f, 2.f, 0, 1 }));
+        CHECK(!mv::Sane({ mv::Kind::Turner }, { 1e9f, 0, 0, 0 }) && !mv::Sane({ mv::Kind::Turner }, { -1.f, 0, 0, 0 }) && !mv::Sane({ mv::Kind::None }, {}));
+        // A late message once is no reason to move a piece; twice the same way is.
+        mv::Judge j;
+        CHECK(!j.Due(0.3f) && !j.Due(-0.3f) && j.Due(-0.3f) && !j.Due(0.3f) && !j.Due(0.05f) && !j.Due(0.3f) && j.Due(2.f));
+        std::printf("  moving pieces: platforms, flaps, pushers and hammers come in step within two messages and stay there\n");
     }
     // v15 local co-op: two endpoints on 127.0.0.1 find each other, and two Rust cores connect over them.
     {
@@ -5493,6 +5568,7 @@ static int TestNight() {
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring dir(exe);
     for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));
+    GivenGameDir(dir);
     sr::GameData g;
     std::string err;
     if (!g.Open(dir, err)) { std::printf("  (night: game paks not found, levels skipped)\n"); return 0; }
@@ -8316,6 +8392,7 @@ int TestCut() {
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring dir(exe);
     for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));
+    GivenGameDir(dir);
     sr::GameData g;
     std::string err;
     if (!g.Open(dir, err)) { std::printf("  (cut: game paks not found, levels skipped)\n"); return 0; }

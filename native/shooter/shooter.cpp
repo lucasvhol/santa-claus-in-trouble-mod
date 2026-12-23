@@ -2768,10 +2768,12 @@ void Frame(double dtIn) {
 
     // v63: a new level is another number, not only another level object: the game keeps the object from level to
     // level (v61 and v62 never saw the second level begin, so nothing was ever handed over or laid out after the first).
-    // The same level begun again: its presents are all back.
+    // The same level begun again: the game put it back (v122: before he found a present too), or its presents are all back.
     int e = 0, l = 0, presentsAll = 0, presentsGot = 0;
     game::SessionLevel(e, l);
-    const bool again = game::CountPresents(presentsAll, presentsGot) && g_presentsSeen > 0 && presentsGot == 0;
+    static uint32_t s_run = 0;
+    const bool again = (game::CountPresents(presentsAll, presentsGot) && g_presentsSeen > 0 && presentsGot == 0) || s_run != game::LevelRuns();
+    s_run = game::LevelRuns();
     if (void* lvl = game::Level(); lvl != g_level || e != g_episode || l != g_levelNo || again) {
         g_level = lvl;
         ResetForLevel();

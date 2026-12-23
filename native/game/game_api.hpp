@@ -149,7 +149,12 @@ void*    Level();
 bool InLevel();                  // a level is being played (desk mode 2)
 bool LevelShown();   // InLevel, and still in the window after a level (the desk is back in its first mode there)
 bool WindowVisible(uint32_t desk_offset);   // a desk window (main / pause / game over) is shown
-bool Paused();                   // pause menu or game over on screen
+bool PauseWindow();              // pause menu or game over on screen
+bool Paused();                   // that, or the game is held
+void SetHeld(bool held);         // v122: the partner is in a menu, so this game waits as well (gameplay/coop.cpp)
+bool Held();
+bool WatchLevels();              // v122
+uint32_t LevelRuns();            // goes up each time the level was put back to its start (Restart, playing on after a game over)
 bool SessionLevel(int& episode, int& level);
 void CountClassicLevels(bool on);   // Classic Mode's ten (episode 0) are levels like any other then: Rewrapped, the Definitive edition
 

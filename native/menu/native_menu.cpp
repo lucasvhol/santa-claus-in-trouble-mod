@@ -62,6 +62,7 @@
 #include "gameplay/modes.hpp"
 #include "gameplay/pit_rescue.hpp"
 #include "gameplay/coop.hpp"
+#include "gameplay/moving.hpp"
 #include "gameplay/camera_control.hpp"
 #include "gameplay/creature_ai.hpp"
 #include "gameplay/creature_brain.hpp"
@@ -3590,6 +3591,10 @@ bool OpenGames() { return false; }
 void RunRestart() {
     if (g_restartStage == 0) return;
     if (!game::InLevel()) { g_restartStage = 0; return; }
+    if (g_restartStage < 0) {   // v122: asked for by the partner's game
+        if (!ClosePausePage()) return;
+        g_restartStage = 1;
+    }
     if (g_restartStage == 1) {
         if (game::WindowVisible(game::kDeskPauseMenu)) GameCommand(kCmdContinue, 0);
         g_restartStage = 2;
@@ -3597,12 +3602,12 @@ void RunRestart() {
         return;
     }
     if (g_restartStage == 2) {
-        if (game::Paused() && Now() - g_restartAt < 1.5) return;   // give the pause menu time to go
+        if (game::PauseWindow() && Now() - g_restartAt < 1.5) return;   // give the pause menu time to go
         g_restartStage = 3;
     }
     g_restartStage = 0;
     int e = 0, l = 0;
-    if (game::Paused() || !game::SessionLevel(e, l)) { Log("Restart skipped (paused or no level)"); return; }
+    if (game::PauseWindow() || !game::SessionLevel(e, l)) { Log("Restart skipped (paused or no level)"); return; }
     char buf[64];
     snprintf(buf, sizeof buf, "%d-%d", e, l);
     Log("Restarting level %s", buf);
@@ -4254,10 +4259,12 @@ void RunMenuCheck() {
 void RunDefinitiveCheck() {}
 #include "menu/front_check.inc"
 #endif
+#include "menu/coop_check.inc"
 
 void RunTour() {
     RossoTexts();
-    if (core::kDefinitive) RunDefinitiveCheck();
+    if (RunCoopCheck()) {}
+    else if (core::kDefinitive) RunDefinitiveCheck();
 #ifndef SCIT_DEFINITIVE_BUILD
     else if (FrontMode()) RunFrontCheck();
 #endif
@@ -4680,8 +4687,15 @@ bool ContinueGame() {
 
 bool RequestRestartLevel() {
     if (!game::InLevel()) return false;
+    if (gameplay::coop::AskRestart()) {   // the partner leads: their game does it, and this one follows
+        if (game::WindowVisible(game::kDeskPauseMenu)) ContinueGame();
+        return true;
+    }
     g_restartStage = 1;
     return true;
+}
+void RestartForPartner() {
+    if (game::InLevel() && !g_restartStage) g_restartStage = -1;
 }
 
 void MenuSound(int id) { PlayMenuSound(id); }

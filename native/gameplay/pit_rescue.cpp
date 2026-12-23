@@ -53,7 +53,9 @@ bool SameLevel() {
     void* first = nullptr;
     int e = 0, l = 0;
     if (!game::FirstElement(first) || !game::SessionLevel(e, l)) return false;
-    if (first != g_level || e != g_episode || l != g_number) {
+    static uint32_t s_run = 0;
+    if (first != g_level || e != g_episode || l != g_number || s_run != game::LevelRuns()) {
+        s_run = game::LevelRuns();
         g_level = first;
         g_episode = e;
         g_number = l;

@@ -21,6 +21,8 @@ pub struct Level {
     pub items: Vec<Tracked>,
     /// The furthest checkpoint (route order) that set my respawn point.
     pub my_furthest: i32,
+    /// v122: that checkpoint, and where the one who reached it stood.
+    pub stood: Option<(u32, [f32; 3], f32)>,
 }
 
 pub fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
@@ -77,7 +79,7 @@ impl Level {
         }
         let my_furthest =
             items.iter().filter(|t| t.kind == ElemKind::Checkpoint && t.had).map(|t| t.order).max().unwrap_or(-1);
-        Level { at, items, my_furthest }
+        Level { at, items, my_furthest, stood: None }
     }
 
     /// The partner's element: by index, checked by where it is; else the nearest of that kind within
@@ -116,7 +118,7 @@ mod tests {
 
     #[test]
     fn matching() {
-        let at = Where { episode: 1, level: 1, hard: 0 };
+        let at = Where { episode: 1, level: 1, ..Where::default() };
         let l = Level::new(
             at,
             [0.0; 3],

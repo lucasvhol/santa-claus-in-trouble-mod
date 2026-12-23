@@ -13,8 +13,9 @@ use std::collections::VecDeque;
 
 use crate::interp::{At, Sample, SeqFilter, Trail};
 use crate::progress::{moves_respawn, Level};
-use crate::proto::{self, Body, ElemKind, Message, Where, Why};
+use crate::proto::{self, Body, ElemKind, Message, Piece, Where, Why};
 use crate::team::Team;
+use crate::together::Together;
 
 /// No word from the partner this long: gone.
 pub const TIMEOUT: f64 = 12.0;
@@ -56,6 +57,10 @@ pub struct FrameIn {
     pub loopback: bool,
     /// Santa's bone pose this frame, packed (native/anim/santa_skin); empty when he isn't drawn.
     pub pose: Vec<u8>,
+    /// v122: a menu is open over the level.
+    pub paused: bool,
+    /// v122: the moving piece Santa stands on (its element) and where on it, in its own frame.
+    pub board: Option<(u16, [f32; 3])>,
 }
 
 /// What the proxy must do.
@@ -66,7 +71,8 @@ pub enum Cmd {
     Accept(u64),
     Close(u64),
     /// A present the partner took: collect and count it here too (sparkle and sound included).
-    CollectPresent { index: u32 },
+    /// `quiet`: one of many they had before (catching up).
+    CollectPresent { index: u32, quiet: bool },
     /// Set these bits in the element's flags (bit 0: collected / defeated / reached).
     MarkElement { index: u32, bits: u32 },
     SetRespawn { pos: [f32; 3], yaw: f32 },
@@ -86,6 +92,12 @@ pub enum Cmd {
     Respawn,
     /// v18: the partner bounced off my head.
     Bounced,
+    /// v122: start this level again.
+    Restart,
+    /// v122: tell `Core::moving` how the moving pieces stand (all, or this one).
+    ReadMoving { only: Option<u16> },
+    /// v122: how they stand in the partner's game: bring mine in step.
+    Moving(Vec<Piece>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,6 +119,9 @@ pub struct PartnerPresence {
     pub down: bool,
     pub dying: bool,
     pub used: u8,
+    /// v122: in a menu; on this moving piece.
+    pub paused: bool,
+    pub board: Option<(u16, [f32; 3])>,
     /// The last byte of the pose they sent (the Definitive edition: who they play as), 255: none.
     pub tag: u8,
 }
@@ -162,6 +177,7 @@ pub struct Core {
     pub(crate) level: Option<Level>,
     pub(crate) out: VecDeque<Cmd>,
     pub(crate) team: Team,
+    pub(crate) together: Together,
     last_follow: f64,
     last_elsewhere: f64,
     // lives
@@ -203,6 +219,7 @@ impl Core {
             level: None,
             out: VecDeque::new(),
             team: Team::default(),
+            together: Together::default(),
             last_follow: -100.0,
             last_elsewhere: -100.0,
             lives_seen: -1,
@@ -310,6 +327,7 @@ impl Core {
             self.log(format!("twin presents: {}", places.join(", ")));
         }
         self.level = Some(l);
+        self.new_run();
         self.exit_sent = false;
         self.was_at_exit = false;
         self.lives_seen = -1; // a new level may come with a new session: read lives afresh
@@ -335,6 +353,7 @@ impl Core {
     pub fn frame(&mut self, inp: &FrameIn, flags: &[u8]) {
         let now = inp.now;
         self.inp = inp.clone();
+        self.inp.at.run = if inp.in_level { self.together.run } else { 0 };
 
         if inp.loopback != self.loopback_was {
             self.reset("loopback switched");
@@ -345,6 +364,7 @@ impl Core {
                 self.name = "Echo".into();
                 self.leader = true;
                 self.last_heard = now;
+                self.runs_begin();
                 self.log("loopback on: playing with your own echo".into());
             }
         }
@@ -399,14 +419,16 @@ impl Core {
             self.seq = self.seq.wrapping_add(1);
             let body = Body::Presence {
                 seq: self.seq,
-                at: if inp.in_level { inp.at } else { Where::default() },
+                at: if inp.in_level { self.inp.at } else { Where::default() },
                 in_level: inp.in_level,
                 pos: if inp.in_level { inp.feet } else { [0.0; 3] },
                 yaw: inp.yaw,
                 airborne: inp.airborne,
                 down: self.team.down(),
                 dying: inp.in_level && inp.dying,
+                paused: inp.in_level && inp.paused,
                 used: self.team.used,
+                board: if inp.in_level { inp.board } else { None },
                 pose: inp.pose.clone(),
             };
             self.send(body);
@@ -414,6 +436,7 @@ impl Core {
         self.follow();
         self.lives();
         self.level_end();
+        self.together_tick();
     }
 
     // ---- internals ----
@@ -430,9 +453,10 @@ impl Core {
         let reliable = body.reliable();
         if self.inp.loopback {
             let mut body = body;
-            if let Body::Presence { pos, down, dying, used, .. } = &mut body {
+            if let Body::Presence { pos, down, dying, used, paused, board, .. } = &mut body {
                 pos[0] += 2.0; // beside you, so you can see it
                 (*down, *dying, *used) = (false, false, 0); // the echo itself never falls
+                (*paused, *board) = (false, None); // and never holds you up
             }
             let data = proto::encode(&Message { sender: ECHO_ID, body });
             self.echo.push_back((self.inp.now + 1.0, data));
@@ -546,6 +570,7 @@ impl Core {
             self.last_heard = now;
             if self.state != State::Connected {
                 self.state = State::Connected;
+                self.runs_begin();
                 self.presence(format!("with:{}", self.partner));
                 let who = if self.leader { "you lead" } else { "they lead" };
                 if self.name.is_empty() {
@@ -576,7 +601,7 @@ impl Core {
         let here = self.inp.at;
         let in_level = self.inp.in_level;
         match m.body {
-            Body::Presence { seq, at, in_level: their_in, pos, yaw, airborne, down, dying, used, pose } => {
+            Body::Presence { seq, at, in_level: their_in, pos, yaw, airborne, down, dying, paused, used, board, pose } => {
                 if !self.seq_in.accept(seq) {
                     return;
                 }
@@ -588,10 +613,11 @@ impl Core {
                         self.send(Body::LifeCount { count: self.lives_seen as i16 });
                     }
                 }
-                self.partner_last = Some(PartnerPresence { at, in_level: their_in, pos, yaw, airborne, down, dying, used, tag: pose.last().copied().unwrap_or(255) });
+                self.partner_last = Some(PartnerPresence { at, in_level: their_in, pos, yaw, airborne, down, dying, used, paused, board, tag: pose.last().copied().unwrap_or(255) });
                 if their_in {
-                    self.trail.add_sample(Sample { t: now, pos, yaw, pose });
+                    self.trail.add_sample(Sample { t: now, pos, yaw, pose, board });
                 }
+                self.meet();
             }
             Body::Element { kind, at, index, pos, yaw } => {
                 if in_level && at == here {
@@ -629,6 +655,11 @@ impl Core {
                     self.team_message(m.body);
                 }
             }
+            Body::AskRestart { at } | Body::Taken { at, .. } | Body::Moving { at, .. } => {
+                if in_level && at == here && !self.inp.loopback {
+                    self.together_message(m.body);
+                }
+            }
             Body::Refuse { .. } => {} // too late: already playing together
             Body::Hello { .. } => unreachable!(),
         }
@@ -638,7 +669,7 @@ impl Core {
     /// some bits on a respawn, which is nothing to tell).
     fn watch(&mut self, flags: &[u8]) {
         let Some(level) = self.level.as_mut() else { return };
-        if !self.inp.in_level || level.at != self.inp.at {
+        if !self.inp.in_level || !level.at.same_place(self.inp.at) {
             return;
         }
         let mut events = Vec::new();
@@ -647,7 +678,10 @@ impl Core {
             let now = f & 1 != 0;
             if now && !t.had {
                 if t.kind == ElemKind::Checkpoint {
-                    level.my_furthest = level.my_furthest.max(t.order);
+                    if t.order >= level.my_furthest {
+                        level.my_furthest = t.order;
+                        level.stood = Some((t.index, self.inp.feet, self.inp.yaw));
+                    }
                 }
                 events.push((t.kind, t.index, t.pos, t.order));
             }
@@ -678,7 +712,7 @@ impl Core {
         let what = match kind {
             ElemKind::Present if had => "taken here already",
             ElemKind::Present => {
-                cmds.push(Cmd::CollectPresent { index: my_index });
+                cmds.push(Cmd::CollectPresent { index: my_index, quiet: false });
                 "collected here"
             }
             ElemKind::Creature | ElemKind::ExtraLife if had => "gone here already",
@@ -696,6 +730,7 @@ impl Core {
                 if moves {
                     cmds.push(Cmd::SetRespawn { pos, yaw });
                     level.my_furthest = order;
+                    level.stood = Some((my_index, pos, yaw));
                     notice = Some(format!("{name} reached a checkpoint - you'll come back there"));
                 }
                 if !had {
@@ -720,7 +755,7 @@ impl Core {
         }
         let lead = p.at;
         if self.inp.in_level {
-            if self.inp.at != lead && now - self.last_elsewhere > 20.0 {
+            if !self.inp.at.same_place(lead) && now - self.last_elsewhere > 20.0 {
                 self.last_elsewhere = now;
                 self.notify(format!("{} is in {} - quit to the menu to join", self.name, lead.label()), 6.0);
             }
@@ -738,7 +773,7 @@ impl Core {
             return;
         }
         self.log(format!("following {} into {}", self.name, lead.label()));
-        self.out.push_back(Cmd::StartLevel { at: lead });
+        self.out.push_back(Cmd::StartLevel { at: Where { run: 0, ..lead } });
     }
 
     /// The lives pool. Only while both know their lives (in a level, a session running).
@@ -852,7 +887,7 @@ mod tests {
     #[test]
     fn loopback_connects_and_echoes() {
         let mut c = Core::new();
-        let at = Where { episode: 1, level: 2, hard: 0 };
+        let at = Where { episode: 1, level: 2, ..Where::default() };
         c.set_level(at, [0.0; 3], &[]);
         let mut inp = FrameIn { now: 0.0, my_id: 99, at, in_level: true, lives: 3, loopback: true, ..FrameIn::default() };
         for i in 0..60 {

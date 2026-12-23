@@ -6,7 +6,7 @@ use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::core::{Cmd, Core, FrameIn, State};
-use crate::proto::{ElemKind, Where};
+use crate::proto::{ElemKind, Piece, Where};
 use crate::team::{Rules, TWINS};
 
 #[repr(C)]
@@ -49,6 +49,21 @@ pub struct ScFrameIn {
     /// v14: my Santa's packed pose this frame (null / 0: none).
     pub pose: *const u8,
     pub pose_len: u32,
+    /// v122: a menu is open over the level; the moving piece he stands on (u32::MAX: none) and where on it.
+    pub paused: u8,
+    pub board: u32,
+    pub board_at: ScVec3,
+}
+
+/// v122: how a moving piece stands (`proto::Piece`).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ScPiece {
+    pub index: u32,
+    pub a: f32,
+    pub v: f32,
+    pub b: f32,
+    pub phase: u32,
 }
 
 #[repr(C)]
@@ -77,6 +92,9 @@ pub const CMD_UNBUBBLE: u32 = 15;
 pub const CMD_DIE: u32 = 16;
 pub const CMD_RESPAWN: u32 = 17;
 pub const CMD_BOUNCED: u32 = 18;
+pub const CMD_RESTART: u32 = 19;
+pub const CMD_READ_MOVING: u32 = 20;
+pub const CMD_MOVING: u32 = 21;
 
 /// One command. `data` / `len`: the bytes to send, or UTF-8 text (presence, notice, log, sound
 /// name), not NUL-terminated; valid until the next `scit_coop_next` call.
@@ -107,6 +125,11 @@ pub struct ScStatus {
     pub partner_at: ScWhere,
     pub partner: u64,
     pub partner_pos: ScVec3,
+    /// v122: they are in my run of my level; and in a menu there.
+    pub partner_here: u8,
+    pub partner_paused: u8,
+    /// The moving piece they stand on (u32::MAX: none).
+    pub partner_board: u32,
     /// NUL-terminated, the game font's letters only.
     pub name: [c_char; 32],
 }
@@ -121,6 +144,9 @@ pub struct ScPartner {
     pub pose_a_len: u32,
     pub pose_b: *const u8,
     pub pose_b_len: u32,
+    /// v122: the moving piece they are on (u32::MAX: none) and where on it.
+    pub board: u32,
+    pub board_at: ScVec3,
 }
 
 /// v18: the co-op rules (team.rs).
@@ -162,7 +188,7 @@ pub struct Handle {
     poisoned: bool,
 }
 
-fn w(a: ScWhere) -> Where { Where { episode: a.episode, level: a.level, hard: a.hard } }
+fn w(a: ScWhere) -> Where { Where { episode: a.episode, level: a.level, hard: a.hard, run: 0 } }
 fn sw(a: Where) -> ScWhere { ScWhere { episode: a.episode, level: a.level, hard: a.hard } }
 fn v(a: ScVec3) -> [f32; 3] { [a.x, a.y, a.z] }
 fn sv(a: [f32; 3]) -> ScVec3 { ScVec3 { x: a[0], y: a[1], z: a[2] } }
@@ -196,9 +222,10 @@ unsafe fn text(p: *const c_char) -> String {
 
 /// 1 when the proxy's structs are the ones this library was built with.
 #[no_mangle]
-pub extern "C" fn scit_coop_abi(frame: u32, elem: u32, cmd: u32, status: u32, partner: u32, team: u32) -> i32 {
+pub extern "C" fn scit_coop_abi(frame: u32, elem: u32, cmd: u32, status: u32, partner: u32, team: u32, piece: u32) -> i32 {
     use std::mem::size_of;
     (partner as usize == size_of::<ScPartner>()
+        && piece as usize == size_of::<ScPiece>()
         && team as usize == size_of::<ScTeam>()
         && frame as usize == size_of::<ScFrameIn>()
         && elem as usize == size_of::<ScElem>()
@@ -361,6 +388,25 @@ pub unsafe extern "C" fn scit_coop_team(h: *mut Handle, out: *mut ScTeam) -> i32
     1
 }
 
+/// v122: Restart was chosen: 1 = the leader's game was asked and this one follows; 0 = start it again here.
+#[no_mangle]
+pub extern "C" fn scit_coop_restart(h: *mut Handle) -> i32 { with(h, 0, |h| h.core.restart_asked() as i32) }
+
+/// v122: the answer to CMD_READ_MOVING.
+/// # Safety
+/// `list` points to `n` pieces (or `n` is 0).
+#[no_mangle]
+pub unsafe extern "C" fn scit_coop_moving(h: *mut Handle, list: *const ScPiece, n: u32) {
+    if list.is_null() || n == 0 {
+        return;
+    }
+    let pieces: Vec<Piece> = std::slice::from_raw_parts(list, n as usize)
+        .iter()
+        .filter_map(|p| Some(Piece { index: u16::try_from(p.index).ok()?, a: p.a, v: p.v, b: p.b, phase: p.phase as u8 }))
+        .collect();
+    with(h, (), |h| h.core.moving(&pieces));
+}
+
 #[no_mangle]
 pub extern "C" fn scit_coop_leave(h: *mut Handle) {
     with(h, (), |h| h.core.leave());
@@ -397,6 +443,8 @@ pub unsafe extern "C" fn scit_coop_frame(h: *mut Handle, inp: *const ScFrameIn, 
         } else {
             std::slice::from_raw_parts(i.pose, i.pose_len as usize).to_vec()
         },
+        paused: i.paused != 0,
+        board: u16::try_from(i.board).ok().map(|b| (b, v(i.board_at))),
     };
     let fl: &[u8] = if flags.is_null() || n == 0 { &[] } else { std::slice::from_raw_parts(flags, n as usize) };
     with(h, (), |h| h.core.frame(&fin, fl));
@@ -447,9 +495,10 @@ pub unsafe extern "C" fn scit_coop_next(h: *mut Handle, out: *mut ScCmd) -> i32 
                 c.kind = CMD_CLOSE;
                 c.peer = id;
             }
-            Cmd::CollectPresent { index } => {
+            Cmd::CollectPresent { index, quiet } => {
                 c.kind = CMD_COLLECT_PRESENT;
                 c.index = index;
+                c.bits = quiet as u32;
             }
             Cmd::MarkElement { index, bits } => {
                 c.kind = CMD_MARK_ELEMENT;
@@ -495,6 +544,22 @@ pub unsafe extern "C" fn scit_coop_next(h: *mut Handle, out: *mut ScCmd) -> i32 
             Cmd::Die => c.kind = CMD_DIE,
             Cmd::Respawn => c.kind = CMD_RESPAWN,
             Cmd::Bounced => c.kind = CMD_BOUNCED,
+            Cmd::Restart => c.kind = CMD_RESTART,
+            Cmd::ReadMoving { only } => {
+                c.kind = CMD_READ_MOVING;
+                c.index = only.map_or(u32::MAX, u32::from);
+            }
+            Cmd::Moving(list) => {
+                c.kind = CMD_MOVING;
+                c.index = list.len() as u32;
+                for p in &list {
+                    h.data.extend_from_slice(&u32::from(p.index).to_le_bytes());
+                    for x in [p.a, p.v, p.b] {
+                        h.data.extend_from_slice(&x.to_le_bytes());
+                    }
+                    h.data.extend_from_slice(&u32::from(p.phase).to_le_bytes());
+                }
+            }
             Cmd::Log(s) => {
                 c.kind = CMD_LOG;
                 h.data = s.into_bytes();
@@ -529,6 +594,9 @@ pub unsafe extern "C" fn scit_coop_status(h: *mut Handle, out: *mut ScStatus) {
         partner_at: ScWhere::default(),
         partner: 0,
         partner_pos: ScVec3::default(),
+        partner_here: 0,
+        partner_paused: 0,
+        partner_board: u32::MAX,
         name: [0; 32],
     };
     with(h, (), |h| {
@@ -545,6 +613,9 @@ pub unsafe extern "C" fn scit_coop_status(h: *mut Handle, out: *mut ScStatus) {
             s.partner_tag = p.tag;
             s.partner_at = sw(p.at);
             s.partner_pos = sv(p.pos);
+            s.partner_here = h.core.partner_here() as u8;
+            s.partner_paused = h.core.partner_paused() as u8;
+            s.partner_board = p.board.map_or(u32::MAX, |b| u32::from(b.0));
         }
     });
     *out = s;
@@ -579,7 +650,7 @@ pub unsafe extern "C" fn scit_coop_partner(h: *mut Handle, out: *mut ScPartner) 
     }
     let got = with(h, None, |h| {
         let a = h.core.partner_at()?;
-        let (pos, yaw, f) = (a.pos, a.yaw, a.f);
+        let (pos, yaw, f, board) = (a.pos, a.yaw, a.f, a.board);
         let (pa, pb) = (a.pose_a.to_vec(), a.pose_b.to_vec());
         h.pose_a = pa;
         h.pose_b = pb;
@@ -591,6 +662,8 @@ pub unsafe extern "C" fn scit_coop_partner(h: *mut Handle, out: *mut ScPartner) 
             pose_a_len: h.pose_a.len() as u32,
             pose_b: h.pose_b.as_ptr(),
             pose_b_len: h.pose_b.len() as u32,
+            board: board.map_or(u32::MAX, |b| u32::from(b.0)),
+            board_at: board.map_or(ScVec3::default(), |b| sv(b.1)),
         })
     });
     match got {

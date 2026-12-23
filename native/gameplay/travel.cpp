@@ -245,7 +245,8 @@ using PFN_GameUpdate = void(__fastcall*)(void* self, void* edx, float dt, int ar
 PFN_GameUpdate g_realUpdate = nullptr;
 void __fastcall HookUpdate(void* self, void* edx, float dt, int arg) {
     if (Paused()) return;   // the list is open: enemies, timers and physics wait
-    g_realUpdate(self, edx, dt, arg);
+    // v122: the partner is in a menu: next to no time goes by, but the pause menu still opens.
+    g_realUpdate(self, edx, game::Held() ? std::min(dt, 1e-5f) : dt, arg);
 }
 } // namespace
 
@@ -261,6 +262,8 @@ void Install() {
     Log("game update hooked (travel list pause)");
 }
 
+bool ListOpen() { return Paused(); }
+
 void Update() {
     const double now = Now();
     if (now - g_lastScan < 0.004) return;   // both control schemes call this
@@ -275,7 +278,8 @@ void Update() {
     }
     void* key = nullptr;
     if (!game::FirstElement(key) || !key) return;
-    if (key != g_levelKey) NewLevel(key);
+    static uint32_t s_run = 0;
+    if (key != g_levelKey || s_run != game::LevelRuns()) { s_run = game::LevelRuns(); NewLevel(key); }
     uint8_t* pl = game::Player();
     float death = -1.f, air = 0.f;
     if (!pl || !game::ReadF(pl + game::kPlayerDeath, death)) return;

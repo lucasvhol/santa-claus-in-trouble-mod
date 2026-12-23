@@ -2,7 +2,14 @@
 
 ## 1.0.0-beta.7: Rewrapped
 
-- **Restart works again** (pause menu). It had done nothing for a long time: the game undid the start of the level at once.
+- **Restart works again** (pause menu). It had done nothing for a long time: the game undid the start of the level at once. The level time starts
+  at zero again, and the checkpoints of the try before are gone.
+- **Co-op holds together** (beta; both need this version):
+  - **Restart Level** starts the level again for both, whoever chooses it.
+  - **Pause**: while one of you is in a menu the other one's game waits, and says so.
+  - **Platforms, hammers and pushers move the same in both games**, and your friend stands on a platform, not beside it. A platform that waits for a player
+    goes for both of you. One player's fall no longer puts them back.
+  - **Nothing found gets lost**: who comes into a level later gets what the other one had already found, and their checkpoint.
 - **Wall jumps look right** (Moves: Reindeer). Santa slides down a wall with a pose of his own, turns away from it in one smooth movement when he
   jumps off, and stays turned: the stick, which still points at the wall, used to turn him back in the next picture. Running along a wall he keeps his
   own run and leans off it, once for each wall until he lands. Climbing up a ledge no longer ends with a landing.

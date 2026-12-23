@@ -11,6 +11,9 @@
 //  - Shared progress (reliable): a present one picks up is collected and counted for both (the game's own
 //    counter and HUD); a checkpoint one reaches is reached for both, and moves the other's respawn point
 //    there if it is further along the level.
+//  - v122: both start a level again together, wait for each other in menus, tell each other what is taken already when one
+//    comes later, and keep the platforms in step (gameplay/moving.*, crates/coop/src/together.rs).
+//  - Blizzard has no co-op yet: nothing of this runs there, and Steam offers no "Join Game".
 //  - Story mode only while connected (no ranks or records).
 //
 // coop_loopback = true (scit-enhanced.toml) plays with yourself: what you send comes back a second later,
@@ -31,6 +34,9 @@ void Frame(const core::ModConfig& c, double now);
 
 bool Available();        // Steam co-op works here (or loopback)
 bool Active();           // playing with someone now
+bool Together();         // v122: and the partner is in this run of this level
+bool Waiting();          // v122: they are in a menu there, so this game waits (game::Held)
+bool AskRestart();       // v122: Restart was chosen: true = the leader's game was asked for it, and this one follows
 
 // The Co-op page.
 std::wstring StatusText();
@@ -70,6 +76,7 @@ void Bounced();
 uint8_t* ElementAt(uint32_t index);         // a shared element of this level (null: none)
 bool ElementPlace(uint32_t index, game::Vec3& at);
 std::string PartnerName();
+std::string RideText();                     // for the developer check: the piece they are on, and how far from their place on it they are drawn
 std::string Notice(double now);   // a short notice ("Bob joined", ...), empty when none
 
 } // namespace scit::gameplay::coop

@@ -150,7 +150,7 @@ std::vector<Page> DefinitivePages(const std::vector<Page>& from, core::ModConfig
                                    { L"You find everything yourself, as the games came.",
                                      L"An arrow to a present, or to a vegetable in Rosso's levels: those off the beaten track first. No leaderboard scores.",
                                      L"An arrow to the nearest present, or vegetable in Rosso's levels. No leaderboard scores." }));
-        pg.rows.push_back(HelpEach(Toggle(L"Checkpoint Travel (Y/E)", c.checkpoint_travel), [&c] { return c.checkpoint_travel ? 1 : 0; },
+        pg.rows.push_back(HelpEach(Toggle(L"Travel (Y/E)", c.checkpoint_travel), [&c] { return c.checkpoint_travel ? 1 : 0; },
                                    { L"The way back is on foot, as the games came.",
                                      L"The checkpoints you have reached glow. Stand on one, and you can go to any other, or to the start, for what you missed. No leaderboard scores." }));
         p.push_back(std::move(pg));

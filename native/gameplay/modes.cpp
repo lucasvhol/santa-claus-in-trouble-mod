@@ -446,11 +446,13 @@ void Frame(const core::ModConfig& c, double dt) {
     int e = 0, l = 0;
     void* lvl = game::Level();
     if (!game::SessionLevel(e, l)) return;
-    const bool fresh = e != g_ep || l != g_lvl || lvl != g_levelPtr;
+    static uint32_t s_run = 0;
+    const bool fresh = e != g_ep || l != g_lvl || lvl != g_levelPtr || s_run != game::LevelRuns();
     if (fresh) {   // a new level, or the same one started again
         g_ep = e;
         g_lvl = l;
         g_levelPtr = lvl;
+        s_run = game::LevelRuns();
         g_view = View{};
         g_view.mode = mode;
         g_started = false;

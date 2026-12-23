@@ -3,7 +3,7 @@
 use scit_coop::{Rules, TwinState, Where};
 use scit_coop_sim::{team_level, NetCfg, Sim};
 
-const L: Where = Where { episode: 1, level: 2, hard: 0 };
+const L: Where = Where { episode: 1, level: 2, hard: 0, run: 0 };
 
 fn bad_net() -> NetCfg { NetCfg { latency: 0.09, jitter: 0.05, loss: 0.2, dup: 0.05, cut: false } }
 
@@ -108,7 +108,7 @@ fn the_limit_is_shared_and_then_a_fall_costs_a_life() {
     assert_eq!(lives(&s), (4, 4));
     // A new level fills them up.
     for p in &mut s.p {
-        p.load(team_level(Where { episode: 1, level: 3, hard: 0 }));
+        p.load(team_level(Where { episode: 1, level: 3, hard: 0, run: 0 }));
     }
     s.run(1.0);
     assert_eq!((s.p[0].core.team_view().left, s.p[1].core.team_view().left), (3, 3));

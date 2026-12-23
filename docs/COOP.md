@@ -56,7 +56,29 @@ The original game stays the engine. The co-op rules are a "sans-IO" Rust library
   within 10 m. Coming from above puts him back on the last safe ground.
 - "Partner here" = same level and heard within 4 s. Otherwise everything is open.
 
+### In step (v122, crates/coop/src/together.rs, gameplay/moving.*)
+Tried with two copies on one PC (`SCIT_CHECK="coop <chapter> <level>"`, `native/menu/coop_check.inc`), not yet between two PCs.
+- **Protocol 6, rules version 3**: older versions can't connect.
+- **Runs**: every start of a level is a run with its own number, given by the leader; `Where` carries it, so messages of the run before count for
+  nothing. A follower in the same level takes the leader's number. When it changes, the leader has started again and the follower does too
+  (`Restart`), unless their own start is less than 6 s old (a game over sends both back). Restart at the follower's asks the leader (`AskRestart`), whose
+  game does it. The proxy knows by `game::LevelRuns` that a level was put back: neither its place in memory nor its number changes.
+- **Catching up**: when two players meet in a run, both send what is taken there (`Taken`, answered once) and the last checkpoint with where they stood.
+  Before, a present found while the other one still loaded was lost to them.
+- **Pause**: Presence says "in a menu". The other game is held then (`game::Held`): it goes on with next to no time (1e-5 s a picture), so its own pause
+  menu still opens, and it takes no input. A game that is only held never says so itself, or both would wait for ever. It ends when they are not heard
+  for 4 s.
+- **Moving pieces**: both games move them by state + time, so they stay in step once they are. Every second the leader sends how all stand (`Moving`: place
+  or timer, speed, direction; up to 200 in a message, 15 bytes each), and the one who rides a piece sends that one, which is theirs then. Mine is put right
+  when it is 0.6 s off, or 0.15 s twice the same way (`moving_math.hpp`). Measured: 0.05 to 0.3 m apart on platforms, 0.08 s for hammers and pushers.
+- **On a piece**: Presence carries the piece they stand on and where on it. They are drawn there, on the piece as it stands in this game: 0.2 m off at
+  most, for a moment, against 0.8 m. A platform that only goes under a player (`Mover_*_Auto`) goes here too while they are on it (+0x90).
+- **A fall** puts all pieces back to their start in the game of who fell (0x453EC1). Playing together that is left out for the moving ones.
+- **Blizzard** has no co-op yet and runs nothing of this. Before v122 it offered "Join Game" in Steam all the same.
+
 ### Still open
+- Both start a level on the very same spot, one inside the other.
+- Creatures: each game has its own, on the original paths; only a defeated one is defeated for both. Shared ones are the next step.
 - Not yet seen in game: whether writing lives at session +0x50 updates the HUD, whether a creature marked with
   bit 0 really stops, and level end in vanilla levels with no exit element (`modes` reads exits from the
   level file there).

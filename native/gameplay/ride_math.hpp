@@ -48,6 +48,7 @@ public:
         board_ = board;
     }
     const void* Board() const { return board_; }
+    V3 Place() const { return cur_; }          // on it, in its own frame
     // Once a picture, after the steps. drawn: the board as it is drawn now (null = unknown), feet: his real place.
     V3 Picture(double dt, int steps, const Frame* drawn, V3 feet) {
         dt = std::clamp(dt, 0.0, 1.0 / 30.0);

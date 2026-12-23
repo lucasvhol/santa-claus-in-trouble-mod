@@ -30,6 +30,10 @@ void OpenPause() {
     ShowFront(fr::kPause, fr::kPause0);
 }
 void LeavePause() { g_pauseLeft = Now(); CloseFront(false); }
+bool ClosePausePage() {                 // true: nothing of ours is open any more
+    if (g_front == fr::kPause) LeavePause();
+    return !IsOpen();
+}
 void ResumeGame() {
     LeavePause();
     ContinueGame();

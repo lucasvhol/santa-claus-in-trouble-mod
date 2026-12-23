@@ -51,8 +51,7 @@ uint8_t* BodyOf(void* actor) {
     return b;
 }
 // The platform as the game draws it: the pose it gave the body this frame. The physics reaches it in the next step.
-bool DrawnFrame(void* actor, Frame& out) {
-    uint8_t* b = BodyOf(actor);
+bool FrameOf(uint8_t* b, Frame& out) {
     uint32_t kind = 0;
     float m[12];
     if (!b || !game::ReadU32(b + kBodyKind, kind) || kind != 2) return false;
@@ -61,6 +60,7 @@ bool DrawnFrame(void* actor, Frame& out) {
     out = { { m[0], m[1], m[2] }, { m[3], m[4], m[5] }, { m[6], m[7], m[8] }, { m[9], m[10], m[11] } };
     return out.Sane();
 }
+bool DrawnFrame(void* actor, Frame& out) { return FrameOf(BodyOf(actor), out); }
 bool FootPosition(void* controller, V3& out) {
     __try {
         double p[3];
@@ -178,6 +178,14 @@ Carry NextCarry(void* controller, void* shape, void* actor) {
     c.delta = f.World(local) - world;
     c.sideways = callback && (ride & 1);
     return c;
+}
+
+const void* Body(void* actor) { return BodyOf(actor); }
+bool BodyFrame(uint8_t* body, Frame& out) { return FrameOf(body, out); }
+bool Riding(void*& actor, V3& local) {
+    actor = const_cast<void*>(g_follow.Board());
+    local = g_follow.Place();
+    return actor != nullptr;
 }
 
 void AfterStep(void* controller, void* actor) {

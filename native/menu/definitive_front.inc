@@ -164,7 +164,7 @@ std::vector<BookSection>& BookSections() {
         take(L"Moves", L"Bounce on Creatures");
         head(L"Along the Way");
         take(L"Moves", L"Finder (LB/Tab)", L"Finder").keys = L"LB / Tab";
-        take(L"Moves", L"Checkpoint Travel (Y/E)", L"Checkpoint Travel").keys = L"Y / E";
+        take(L"Moves", L"Travel (Y/E)", L"Checkpoint Travel").keys = L"Y / E";
         when(take(L"General", L"Collectibles"), HasRosso);
         press(L"Reset Gameplay", word(L"Reset"), [&c] { SetAllDefault(c); },
               L"The speed, the moves and what lies along the way as the games came, so that every score counts. Everything else stays.");

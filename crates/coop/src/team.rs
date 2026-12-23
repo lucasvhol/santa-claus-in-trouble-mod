@@ -222,7 +222,7 @@ impl Core {
     }
 
     /// The partner is in my level, playing.
-    fn partner_here(&self) -> bool {
+    pub(crate) fn partner_here(&self) -> bool {
         self.state == State::Connected
             && self.inp.in_level
             && self.inp.now - self.last_heard < HERE_SECS

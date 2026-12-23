@@ -163,7 +163,7 @@ bool __fastcall HookPadPause(void* self, void* edx) { return g_realPadPause(self
 std::atomic<bool> g_askPause{ false };   // v66: the mod asks for the pause menu ("Try it" is over)
 bool __fastcall HookKbPause(void* self, void* edx) {
     bool pressed = g_realKbPause(self, edx);
-    if (g_askPause.exchange(false) && !game::Paused()) {
+    if (g_askPause.exchange(false) && !game::PauseWindow()) {
         diagnostics::Logger::Instance().Log(LogLevel::Info, "gameplay", "Pause asked for by Mod Options");
         return true;
     }
@@ -325,7 +325,9 @@ void GameplayQol::UpdateFrame(const core::ModConfig& cfg, double dt_sec) {
     // A new level (or the same one started again) resets the timer.
     int e = 0, l = 0;
     void* lvl = game::Level();
-    if (inLevel && game::SessionLevel(e, l) && (e != last_episode_ || l != last_level_ || lvl != last_level_ptr_)) {
+    static uint32_t s_run = 0;
+    if (inLevel && game::SessionLevel(e, l) && (e != last_episode_ || l != last_level_ || lvl != last_level_ptr_ || s_run != game::LevelRuns())) {
+        s_run = game::LevelRuns();
         last_episode_ = e;
         last_level_ = l;
         last_level_ptr_ = lvl;

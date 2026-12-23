@@ -2,7 +2,7 @@
 //! does with the commands (collect, mark, respawn, teleport, set lives, start a level). Deterministic:
 //! the network's randomness comes from a seeded xorshift.
 
-use scit_coop::{Cmd, Core, ElemKind, FrameIn, State, Where};
+use scit_coop::{Cmd, Core, ElemKind, FrameIn, Piece, State, Where};
 
 pub const DT: f64 = 1.0 / 60.0;
 
@@ -159,6 +159,12 @@ pub struct Player {
     pub dying: f64,
     pub deaths: u32,
     pub bounced: u32,
+    /// v122: in a menu; on a moving piece; how the level's moving pieces stand here; starts of a level.
+    pub paused: bool,
+    pub board: Option<(u16, [f32; 3])>,
+    pub pieces: Vec<Piece>,
+    pub restarts: u32,
+    pub quiet: u32,
 }
 
 impl Player {
@@ -191,6 +197,11 @@ impl Player {
             dying: 0.0,
             deaths: 0,
             bounced: 0,
+            paused: false,
+            board: None,
+            pieces: Vec::new(),
+            restarts: 0,
+            quiet: 0,
         }
     }
 
@@ -202,6 +213,22 @@ impl Player {
         let elems: Vec<_> = def.elems.iter().map(|&(i, k, p)| (i, k, p, false)).collect();
         self.core.set_level(def.at, def.start, &elems);
         self.level = Some(def);
+    }
+
+    /// The level from its start (what the game does for Restart).
+    pub fn restart(&mut self) {
+        self.restarts += 1;
+        self.presents = 0;
+        if let Some(def) = self.level.clone() {
+            self.load(def);
+        }
+    }
+
+    /// Restart in the pause menu, as the proxy handles it.
+    pub fn press_restart(&mut self) {
+        if !self.core.restart_asked() {
+            self.restart();
+        }
     }
 
     pub fn quit_to_menu(&mut self) {
@@ -277,6 +304,8 @@ impl Player {
             hard_version: self.hard_version,
             loopback: self.loopback,
             pose: self.pose.clone(),
+            paused: self.paused,
+            board: self.board,
         }
     }
 
@@ -285,7 +314,8 @@ impl Player {
             Cmd::Send { reliable, data, .. } => net.push(now, 1 - me, data, reliable),
             Cmd::SetPresence(s) => self.presence = s,
             Cmd::Accept(_) | Cmd::Close(_) => {}
-            Cmd::CollectPresent { index } => {
+            Cmd::CollectPresent { index, quiet } => {
+                self.quiet += quiet as u32;
                 if let Some(k) = self.slot(index) {
                     if self.flags[k] & 1 == 0 {
                         self.flags[k] |= 1;
@@ -318,6 +348,18 @@ impl Player {
             Cmd::Die => self.dying = 1.0,
             Cmd::Respawn => self.feet = self.respawn.unwrap_or([0.0; 3]),
             Cmd::Bounced => self.bounced += 1,
+            Cmd::Restart => self.restart(),
+            Cmd::ReadMoving { only } => {
+                let list: Vec<Piece> = self.pieces.iter().filter(|p| only.is_none_or(|i| i == p.index)).copied().collect();
+                self.core.moving(&list);
+            }
+            Cmd::Moving(list) => {
+                for p in list {
+                    if let Some(m) = self.pieces.iter_mut().find(|m| m.index == p.index) {
+                        *m = p;
+                    }
+                }
+            }
         }
     }
 
@@ -399,7 +441,7 @@ impl Sim {
     /// Both in the same level, connected.
     pub fn together(cfg: NetCfg) -> Sim {
         let mut s = Sim::new(cfg);
-        let at = Where { episode: 1, level: 2, hard: 0 };
+        let at = Where { episode: 1, level: 2, ..Where::default() };
         s.p[0].load(test_level(at));
         s.p[1].load(test_level(at));
         assert!(s.connect(), "connects");

@@ -3,7 +3,7 @@
 use scit_coop::{State, Where};
 use scit_coop_sim::{test_level, NetCfg, Sim};
 
-const L12: Where = Where { episode: 1, level: 2, hard: 0 };
+const L12: Where = Where { episode: 1, level: 2, hard: 0, run: 0 };
 
 #[test]
 fn handshake_connects_and_inviter_leads() {
@@ -64,7 +64,7 @@ fn partner_follows_the_leader_into_a_level() {
 
 #[test]
 fn follow_into_hard_but_not_random() {
-    let hard = Where { episode: 6, level: 2, hard: 3 };
+    let hard = Where { episode: 6, level: 2, hard: 3, run: 0 };
     let mut s = Sim::new(NetCfg::default());
     s.p[0].load(test_level(hard));
     s.p[1].levels.push(test_level(hard));
@@ -72,7 +72,7 @@ fn follow_into_hard_but_not_random() {
     assert!(s.run_until(8.0, |s| s.p[1].level.is_some()));
     assert_eq!(s.p[1].started, vec![hard]);
 
-    let random = Where { episode: 6, level: 1, hard: 0 };
+    let random = Where { episode: 6, level: 1, hard: 0, run: 0 };
     let mut s = Sim::new(NetCfg::default());
     s.p[0].load(test_level(random));
     assert!(s.connect());
@@ -182,7 +182,7 @@ fn reaching_the_exit_pulls_the_partner() {
 fn another_level_is_left_alone() {
     let mut s = Sim::new(NetCfg::default());
     s.p[0].load(test_level(L12));
-    s.p[1].load(test_level(Where { episode: 1, level: 3, hard: 0 }));
+    s.p[1].load(test_level(Where { episode: 1, level: 3, hard: 0, run: 0 }));
     assert!(s.connect());
     s.p[0].take(5);
     s.p[0].feet = [200.0, 0.0, 0.0];

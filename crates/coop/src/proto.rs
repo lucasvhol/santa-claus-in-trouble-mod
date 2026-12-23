@@ -1,10 +1,11 @@
-//! Wire format, protocol 5 (v34: Hello carries the mod version, Refuse; v18: the Team style; v14: Santa's pose). Little-endian, packed by hand:
+//! Wire format, protocol 6 (v122: runs, the pause, moving pieces; v34: Hello carries the mod version, Refuse; v18: the Team style; v14: Santa's pose). Little-endian, packed by hand:
 //!
 //! ```text
 //! header      "SCCO" u8 protocol u8 kind u64 sender
 //! Hello       u32 game stamp, u32 hard version, u32 rules version, u8 leader, u8 reply, text mod version
 //! Presence    u32 seq, where, u8 in level, f32 x y z yaw, u8 airborne,
-//!             u8 flags (1 in a bubble, 2 dying), u8 bubbles used, u16 n, u8 pose[n]
+//!             u8 flags (1 in a bubble, 2 dying, 4 in a menu, 8 on a moving piece), u8 bubbles used,
+//!             [u16 the piece, f32 x y z on it], u16 n, u8 pose[n]
 //!             (pose: native/anim/santa_skin EncodePose, empty when not drawn)
 //! Element     u8 kind, where, u32 element index, f32 x y z yaw
 //!             (present / creature / extra life: the element's place; checkpoint: where the sender stood)
@@ -17,17 +18,22 @@
 //! BothDown    where                          (the team's last one fell)
 //! Bounce      where                          (I bounced off your head)
 //! Refuse      u8 why, text mod version    (why you can't join me)
+//! AskRestart  where                          (partner -> leader: start this level again)
+//! Taken       where, u8 ask, u16 n, u16 element index[n]   (what is taken here already; ask: tell me yours)
+//! Moving      where, u16 n, n x (u16 element index, f32 a v b, u8 phase)   (native/gameplay/moving_math.hpp)
 //! text        = u8 n, ASCII[n]
-//! where       = i16 episode, i16 level, u8 hard chapter
+//! where       = i16 episode, i16 level, u8 hard chapter, u16 run (together.rs)
 //! ```
 
-pub const PROTOCOL: u8 = 5;
+pub const PROTOCOL: u8 = 6;
 /// Longest mod version sent.
 pub const MAX_VERSION: usize = 24;
 /// Largest pose accepted (48 bones x 16 bytes + 2 fit easily).
 pub const MAX_POSE: usize = 1100;
+/// Entries in one list (a packet stays below 4 KB).
+pub const MAX_LIST: usize = 200;
 /// Bumped whenever the co-op rules change in a way both sides must agree on.
-pub const RULES_VERSION: u32 = 2;
+pub const RULES_VERSION: u32 = 3;
 const MAGIC: &[u8; 4] = b"SCCO";
 
 use crate::team::Rules;
@@ -40,9 +46,14 @@ pub struct Where {
     /// Episode 6: the Hard chapter in the slot (0: none, i.e. a Random level). The Definitive edition: 71-76 are Rosso's
     /// chapters, and 201-210 the ten levels of 2002 (episode 1-3 there).
     pub hard: u8,
+    /// v122: which start of it (together.rs), 0: none yet. The proxy knows nothing of it.
+    pub run: u16,
 }
 
 impl Where {
+    /// The same level, whichever run.
+    pub fn same_place(&self, o: Where) -> bool { (self.episode, self.level, self.hard) == (o.episode, o.level, o.hard) }
+
     /// For the player and the log.
     pub fn label(&self) -> String {
         match self.hard {
@@ -76,6 +87,16 @@ impl ElemKind {
     }
 }
 
+/// v122: where a moving piece is and how it goes on, in the numbers the game keeps for it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Piece {
+    pub index: u16,
+    pub a: f32,
+    pub v: f32,
+    pub b: f32,
+    pub phase: u8,
+}
+
 /// v34: why a game says no (`Body::Refuse`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -89,7 +110,7 @@ pub enum Why {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Body {
     Hello { game_stamp: u32, hard_version: u32, rules_version: u32, leader: bool, reply: bool, version: String },
-    Presence { seq: u32, at: Where, in_level: bool, pos: [f32; 3], yaw: f32, airborne: bool, down: bool, dying: bool, used: u8, pose: Vec<u8> },
+    Presence { seq: u32, at: Where, in_level: bool, pos: [f32; 3], yaw: f32, airborne: bool, down: bool, dying: bool, paused: bool, used: u8, board: Option<(u16, [f32; 3])>, pose: Vec<u8> },
     Element { kind: ElemKind, at: Where, index: u32, pos: [f32; 3], yaw: f32 },
     LifeDelta { delta: i8 },
     LifeCount { count: i16 },
@@ -100,6 +121,9 @@ pub enum Body {
     BothDown { at: Where },
     Bounce { at: Where },
     Refuse { why: Why, version: String },
+    AskRestart { at: Where },
+    Taken { at: Where, ask: bool, list: Vec<u16> },
+    Moving { at: Where, list: Vec<Piece> },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -123,6 +147,9 @@ impl Body {
             Body::BothDown { .. } => 10,
             Body::Bounce { .. } => 11,
             Body::Refuse { .. } => 12,
+            Body::AskRestart { .. } => 13,
+            Body::Taken { .. } => 14,
+            Body::Moving { .. } => 15,
         }
     }
     /// Presence goes unreliably (the next one replaces it); everything else must arrive.
@@ -136,6 +163,7 @@ impl W {
     fn u8(&mut self, v: u8) { self.0.push(v); }
     fn i8(&mut self, v: i8) { self.0.push(v as u8); }
     fn i16(&mut self, v: i16) { self.0.extend_from_slice(&v.to_le_bytes()); }
+    fn u16(&mut self, v: u16) { self.0.extend_from_slice(&v.to_le_bytes()); }
     fn u32(&mut self, v: u32) { self.0.extend_from_slice(&v.to_le_bytes()); }
     fn u64(&mut self, v: u64) { self.0.extend_from_slice(&v.to_le_bytes()); }
     fn f32(&mut self, v: f32) { self.0.extend_from_slice(&v.to_le_bytes()); }
@@ -145,7 +173,7 @@ impl W {
         self.0.extend_from_slice(&b);
     }
     fn flag(&mut self, v: bool) { self.u8(v as u8); }
-    fn at(&mut self, w: Where) { self.i16(w.episode); self.i16(w.level); self.u8(w.hard); }
+    fn at(&mut self, w: Where) { self.i16(w.episode); self.i16(w.level); self.u8(w.hard); self.u16(w.run); }
     fn v3(&mut self, p: [f32; 3]) { self.f32(p[0]); self.f32(p[1]); self.f32(p[2]); }
 }
 
@@ -162,6 +190,7 @@ impl<'a> R<'a> {
     fn u8(&mut self) -> Option<u8> { Some(self.take::<1>()?[0]) }
     fn i8(&mut self) -> Option<i8> { Some(self.u8()? as i8) }
     fn i16(&mut self) -> Option<i16> { Some(i16::from_le_bytes(self.take()?)) }
+    fn u16(&mut self) -> Option<u16> { Some(u16::from_le_bytes(self.take()?)) }
     fn u32(&mut self) -> Option<u32> { Some(u32::from_le_bytes(self.take()?)) }
     fn u64(&mut self) -> Option<u64> { Some(u64::from_le_bytes(self.take()?)) }
     fn f32(&mut self) -> Option<f32> {
@@ -178,7 +207,7 @@ impl<'a> R<'a> {
         String::from_utf8(b.to_vec()).ok()
     }
     fn flag(&mut self) -> Option<bool> { Some(self.u8()? != 0) }
-    fn at(&mut self) -> Option<Where> { Some(Where { episode: self.i16()?, level: self.i16()?, hard: self.u8()? }) }
+    fn at(&mut self) -> Option<Where> { Some(Where { episode: self.i16()?, level: self.i16()?, hard: self.u8()?, run: self.u16()? }) }
     fn v3(&mut self) -> Option<[f32; 3]> { Some([self.f32()?, self.f32()?, self.f32()?]) }
 }
 
@@ -197,15 +226,19 @@ pub fn encode(m: &Message) -> Vec<u8> {
             w.flag(*reply);
             w.text(version);
         }
-        Body::Presence { seq, at, in_level, pos, yaw, airborne, down, dying, used, pose } => {
+        Body::Presence { seq, at, in_level, pos, yaw, airborne, down, dying, paused, used, board, pose } => {
             w.u32(*seq);
             w.at(*at);
             w.flag(*in_level);
             w.v3(*pos);
             w.f32(*yaw);
             w.flag(*airborne);
-            w.u8(*down as u8 | (*dying as u8) << 1);
+            w.u8(*down as u8 | (*dying as u8) << 1 | (*paused as u8) << 2 | (board.is_some() as u8) << 3);
             w.u8(*used);
+            if let Some((i, p)) = board {
+                w.u16(*i);
+                w.v3(*p);
+            }
             let n = pose.len().min(MAX_POSE);
             w.0.extend_from_slice(&(n as u16).to_le_bytes());
             w.0.extend_from_slice(&pose[..n]);
@@ -234,7 +267,26 @@ pub fn encode(m: &Message) -> Vec<u8> {
             w.v3(*pos);
             w.f32(*yaw);
         }
-        Body::BothDown { at } | Body::Bounce { at } => w.at(*at),
+        Body::BothDown { at } | Body::Bounce { at } | Body::AskRestart { at } => w.at(*at),
+        Body::Taken { at, ask, list } => {
+            w.at(*at);
+            w.flag(*ask);
+            w.u16(list.len().min(MAX_LIST) as u16);
+            for i in list.iter().take(MAX_LIST) {
+                w.u16(*i);
+            }
+        }
+        Body::Moving { at, list } => {
+            w.at(*at);
+            w.u16(list.len().min(MAX_LIST) as u16);
+            for p in list.iter().take(MAX_LIST) {
+                w.u16(p.index);
+                w.f32(p.a);
+                w.f32(p.v);
+                w.f32(p.b);
+                w.u8(p.phase);
+            }
+        }
         Body::Refuse { why, version } => {
             w.u8(*why as u8);
             w.text(version);
@@ -267,13 +319,14 @@ pub fn decode(s: &[u8]) -> Option<Message> {
         2 => {
             let (seq, at, in_level, pos, yaw, airborne) = (r.u32()?, r.at()?, r.flag()?, r.v3()?, r.f32()?, r.flag()?);
             let (flags, used) = (r.u8()?, r.u8()?);
+            let board = if flags & 8 != 0 { Some((r.u16()?, r.v3()?)) } else { None };
             let n = u16::from_le_bytes(r.take()?) as usize;
             if n > MAX_POSE {
                 return None;
             }
             let pose = r.s.get(r.at..r.at + n)?.to_vec();
             r.at += n;
-            Body::Presence { seq, at, in_level, pos, yaw, airborne, down: flags & 1 != 0, dying: flags & 2 != 0, used, pose }
+            Body::Presence { seq, at, in_level, pos, yaw, airborne, down: flags & 1 != 0, dying: flags & 2 != 0, paused: flags & 4 != 0, used, board, pose }
         }
         3 => Body::Element { kind: ElemKind::from_u8(r.u8()?)?, at: r.at()?, index: r.u32()?, pos: r.v3()?, yaw: r.f32()? },
         4 => Body::LifeDelta { delta: r.i8()? },
@@ -294,6 +347,22 @@ pub fn decode(s: &[u8]) -> Option<Message> {
             },
             version: r.text()?,
         },
+        13 => Body::AskRestart { at: r.at()? },
+        14 => {
+            let (at, ask, n) = (r.at()?, r.flag()?, r.u16()? as usize);
+            if n > MAX_LIST {
+                return None;
+            }
+            Body::Taken { at, ask, list: (0..n).map(|_| r.u16()).collect::<Option<Vec<_>>>()? }
+        }
+        15 => {
+            let (at, n) = (r.at()?, r.u16()? as usize);
+            if n > MAX_LIST {
+                return None;
+            }
+            let one = |r: &mut R| Some(Piece { index: r.u16()?, a: r.f32()?, v: r.f32()?, b: r.f32()?, phase: r.u8()? });
+            Body::Moving { at, list: (0..n).map(|_| one(&mut r)).collect::<Option<Vec<_>>>()? }
+        }
         _ => return None,
     };
     if r.at != s.len() {
@@ -327,7 +396,7 @@ mod tests {
 
     #[test]
     fn places_have_names() {
-        let at = |episode, level, hard| Where { episode, level, hard }.label();
+        let at = |episode, level, hard| Where { episode, level, hard, run: 5 }.label();
         assert_eq!(at(2, 3, 0), "level 2-3");
         assert_eq!(at(6, 1, 11), "level 6-1 (Hard)");
         assert_eq!(at(6, 4, 72), "Rosso's chapter 2, level 4");
@@ -336,12 +405,12 @@ mod tests {
 
     #[test]
     fn every_kind_round_trips() {
-        let at = Where { episode: 6, level: 3, hard: 2 };
+        let at = Where { episode: 6, level: 3, hard: 2, run: 700 };
         round(Body::Hello { game_stamp: 1688678198, hard_version: 2, rules_version: 1, leader: true, reply: false, version: "1.0.0-beta.1".into() });
         round(Body::Refuse { why: Why::ModVersion, version: "1.0.0-beta.1".into() });
         round(Body::Refuse { why: Why::Closed, version: String::new() });
-        round(Body::Presence { seq: 42, at, in_level: true, pos: [1.5, -2.0, 300.25], yaw: 91.0, airborne: true, down: true, dying: false, used: 2, pose: vec![] });
-        round(Body::Presence { seq: 43, at, in_level: true, pos: [0.0; 3], yaw: 0.0, airborne: false, down: false, dying: true, used: 0, pose: (0..=255).collect() });
+        round(Body::Presence { seq: 42, at, in_level: true, pos: [1.5, -2.0, 300.25], yaw: 91.0, airborne: true, down: true, dying: false, paused: true, used: 2, board: None, pose: vec![] });
+        round(Body::Presence { seq: 43, at, in_level: true, pos: [0.0; 3], yaw: 0.0, airborne: false, down: false, dying: true, paused: false, used: 0, board: Some((812, [0.5, 1.0, -2.0])), pose: (0..=255).collect() });
         round(Body::Element { kind: ElemKind::Checkpoint, at, index: 1234, pos: [3.0, 4.0, 5.0], yaw: 6.0 });
         round(Body::Element { kind: ElemKind::Creature, at, index: 7, pos: [0.0; 3], yaw: 0.0 });
         round(Body::LifeDelta { delta: -1 });
@@ -352,6 +421,12 @@ mod tests {
         round(Body::Free { at, pos: [1.0, 2.0, 3.0], yaw: 45.0 });
         round(Body::BothDown { at });
         round(Body::Bounce { at });
+        round(Body::AskRestart { at });
+        round(Body::Taken { at, ask: true, list: vec![] });
+        round(Body::Taken { at, ask: false, list: (0..MAX_LIST as u16).collect() });
+        let full: Vec<Piece> = (0..MAX_LIST as u16).map(|i| Piece { index: i, a: i as f32, v: -3.3, b: 0.5, phase: (i % 4) as u8 }).collect();
+        assert!(encode(&Message { sender: 1, body: Body::Moving { at, list: full.clone() } }).len() < 4096, "the proxy's limit");
+        round(Body::Moving { at, list: full });
     }
 
     #[test]
@@ -370,7 +445,7 @@ mod tests {
         assert!(decode(&v13).is_none(), "protocol 2 (v13)");
         assert!(other_protocol(&v13) && !other_protocol(&good) && !other_protocol(b"hello"));
         let mut kind = good.clone();
-        kind[14] = 9;
+        kind[14] = 9; // (the element's kind)
         assert!(decode(&kind).is_none(), "unknown element kind");
         let mut nan = good.clone();
         let n = nan.len();

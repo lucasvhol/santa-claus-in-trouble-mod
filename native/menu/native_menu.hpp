@@ -96,7 +96,8 @@ bool SwallowPad();
 
 // Gameplay: ask the game to restart the current level (quick-restart key, "Restart level" row).
 // Runs on the next OnFrame; false if no level is being played.
-bool RequestRestartLevel();
+bool RequestRestartLevel();        // together with a partner the leader's game starts it again, and both follow
+void RestartForPartner();          // v122: the partner chose it: as soon as no page of Settings is open here
 // v11 co-op: start a level from the game's menus (desk command 0xE, param episode << 8 | level).
 bool StartLevel(int episode, int level);
 int CastNow();   // the Definitive edition: the hero who goes into the next level, as portraits::Who counts

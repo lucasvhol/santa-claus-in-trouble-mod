@@ -226,7 +226,27 @@ bool WindowVisible(uint32_t desk_offset) {
     return (flags & 1) == 0;   // bit 0 = hidden
 }
 
-bool Paused() { return WindowVisible(kDeskPauseMenu) || WindowVisible(kDeskGameOver); }
+bool PauseWindow() { return WindowVisible(kDeskPauseMenu) || WindowVisible(kDeskGameOver); }
+static bool g_held = false;
+void SetHeld(bool held) { g_held = held; }
+bool Held() { return g_held; }
+bool Paused() { return g_held || PauseWindow(); }
+
+// v122: the same level begun again keeps its place in memory and its number, so nothing in the mod noticed: its level time, the checkpoints to
+// travel to and the co-op's elements went on from the run before. The game puts a level back in two places (the third call is the loader's).
+static uint32_t g_levelRuns = 0;
+static void* g_realPutBack = nullptr;
+static void __fastcall HookPutBack(void* level) {
+    reinterpret_cast<void(__fastcall*)(void*)>(g_realPutBack)(level);
+    ++g_levelRuns;
+}
+bool WatchLevels() {
+    constexpr uint32_t kRvaPutBack = 0x53410, kRvaAfterGameOver = 0x2257F, kRvaSameLevel = 0x2289F;
+    g_realPutBack = Rva<void>(kRvaPutBack);
+    const bool over = PatchCall(kRvaAfterGameOver, kRvaPutBack, reinterpret_cast<void*>(&HookPutBack));
+    return PatchCall(kRvaSameLevel, kRvaPutBack, reinterpret_cast<void*>(&HookPutBack)) && over;
+}
+uint32_t LevelRuns() { return g_levelRuns; }
 
 static bool g_classicLevels = false;
 void CountClassicLevels(bool on) { g_classicLevels = on; }

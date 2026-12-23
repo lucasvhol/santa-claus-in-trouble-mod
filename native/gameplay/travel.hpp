@@ -38,5 +38,6 @@ struct View {
     float open_anim = 0.f;      // 0..1 since the list opened
 };
 const View& Get();
+bool ListOpen();                // v122: the game waits for the list
 
 } // namespace scit::gameplay::travel

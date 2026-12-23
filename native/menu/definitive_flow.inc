@@ -234,6 +234,10 @@ void OpenPausePage() {
     ShowScreen(bo::kPaused, bo::kPause0);
 }
 void LeavePause() { g_pauseLeft = Now(); CloseBook(false); }
+bool ClosePausePage() {                 // true: nothing of ours is open any more
+    if (g_bookOpen && g_book.screen == bo::kPaused) LeavePause();
+    return !IsOpen();
+}
 void ResumeGame() { LeavePause(); Later(kCmdContinue, 0); }
 void BackToPause() {                       // from Settings
     audio::music::EndPreview();

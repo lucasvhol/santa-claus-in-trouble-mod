@@ -1948,6 +1948,11 @@ bool CanStrafe() {
 
 void OnSchemeInput(uint32_t* out) {
     if (!out) return;
+    if (game::Held()) {   // v122: the partner is in a menu, and this game waits: no press may pile up for afterwards
+        ResetMoves();
+        out[0] = out[1] = 0;
+        return;
+    }
     if (shooter::On()) {   // v54 Blizzard: none of these moves, its own input
         ResetMoves();
         shooter::Input(out);

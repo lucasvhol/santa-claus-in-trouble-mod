@@ -32,6 +32,8 @@ pub struct Sample {
     pub yaw: f32,
     /// The packed bone pose (empty: none).
     pub pose: Vec<u8>,
+    /// v122: the moving piece they stand on, and where on it (in its own frame).
+    pub board: Option<(u16, [f32; 3])>,
 }
 
 /// The partner at a moment: place and facing mixed between two samples, and both poses with the mix.
@@ -42,6 +44,7 @@ pub struct At<'a> {
     pub pose_a: &'a [u8],
     pub pose_b: &'a [u8],
     pub f: f32,
+    pub board: Option<(u16, [f32; 3])>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -49,7 +52,7 @@ pub struct Trail {
     pts: VecDeque<Sample>,
 }
 
-fn one(s: &Sample) -> At<'_> { At { pos: s.pos, yaw: s.yaw, pose_a: &s.pose, pose_b: &s.pose, f: 0.0 } }
+fn one(s: &Sample) -> At<'_> { At { pos: s.pos, yaw: s.yaw, pose_a: &s.pose, pose_b: &s.pose, f: 0.0, board: s.board } }
 
 fn mix_yaw(a: f32, b: f32, f: f32) -> f32 {
     let d = (b - a + 540.0).rem_euclid(360.0) - 180.0; // the short way round
@@ -57,7 +60,7 @@ fn mix_yaw(a: f32, b: f32, f: f32) -> f32 {
 }
 
 impl Trail {
-    pub fn add(&mut self, t: f64, p: [f32; 3]) { self.add_sample(Sample { t, pos: p, yaw: 0.0, pose: Vec::new() }); }
+    pub fn add(&mut self, t: f64, p: [f32; 3]) { self.add_sample(Sample { t, pos: p, ..Sample::default() }); }
     pub fn add_sample(&mut self, s: Sample) {
         if matches!(self.pts.back(), Some(b) if s.t <= b.t) {
             return;
@@ -94,6 +97,10 @@ impl Trail {
                 pose_a: &a.pose,
                 pose_b: &b.pose,
                 f,
+                board: match (a.board, b.board) {
+                    (Some((i, p)), Some((j, q))) if i == j => Some((i, [0, 1, 2].map(|k| p[k] + (q[k] - p[k]) * f))),
+                    _ => None,
+                },
             });
         }
         self.pts.back().map(one)
@@ -131,12 +138,13 @@ mod tests {
     #[test]
     fn trail_mixes_yaw_the_short_way_and_hands_both_poses() {
         let mut t = Trail::default();
-        t.add_sample(Sample { t: 0.0, pos: [0.0; 3], yaw: 350.0, pose: vec![1] });
-        t.add_sample(Sample { t: 1.0, pos: [1.0, 0.0, 0.0], yaw: 10.0, pose: vec![2] });
+        t.add_sample(Sample { t: 0.0, pos: [0.0; 3], yaw: 350.0, pose: vec![1], board: Some((7, [0.0, 1.0, 0.0])) });
+        t.add_sample(Sample { t: 1.0, pos: [1.0, 0.0, 0.0], yaw: 10.0, pose: vec![2], board: Some((7, [2.0, 1.0, 0.0])) });
         let s = t.sample(0.25).unwrap();
         assert!((s.yaw - 355.0).abs() < 1e-3, "{}", s.yaw);
         assert_eq!((s.pose_a, s.pose_b), (&[1u8][..], &[2u8][..]));
         assert!((s.f - 0.25).abs() < 1e-6);
+        assert_eq!(s.board, Some((7, [0.5, 1.0, 0.0])), "on the same platform: mixed on it");
         assert_eq!(t.sample(5.0).unwrap().pose_a, &[2u8][..]);
     }
 }

@@ -249,6 +249,20 @@ Trailer: u32 (theme?), u32 time, vec3 spawn (every original: x = z = 0), f32 sta
 no lightmap entries (lit live); snow / ice platforms have one. `SantaLevelTool hazards` lists how the originals
 place every hazard and moving piece.
 
+## Moving pieces (v122)
+- All elements of a level lie in one array, level +0x13BC, 0xBC bytes each, count +0x1CC37C, in the order of the level's file. The list at +0x1CC3BC has no
+  platforms in it. `Level::Update` 0x433690 (dt in xmm1) goes through them (0x42F910) and adds to the level's clock +0x1CC3B0, by which what turns
+  steadily is drawn. All of it is state + time; nothing is random.
+- Fields: +0x18 place, +0x24 from, +0x30 to (+0x3C, +0x48 the originals), +0x58 speed, +0x60 a pusher's way out, +0x70 timer, +0x80 phase, +0x90 "somebody is on
+  it" (counts down). Type: first word bit 6 = turns back at the ends, +0x54 behaviour, +0x10C speed.
+- **Platforms (5)**, 0x42FD14: speed eases to +-type+0x10C (factor 10 x dt); phase 0 out, 1 back. With bit 6 to and fro by themselves. Without it
+  (394 to 396, `Mover_*_Auto`) out while +0x90 >= 0 and back else; the contact code at 0x454167 sets +0x90.
+- **Lifts, ravens, icicles (12)**, 0x42FAEB: steady speed, the same phases. **Turning (20)**, 0x4383F0: type+4 = 0 turns steadily by the timer, 2 hangs
+  (sine with the period type+0x14), 1 flaps in four phases (0 and 2 last type+0x18, 1 and 3 type+0x14). **Pushers (21)**, 0x4387E0: two phases of
+  type+0x2C each; at a turn the timer starts at 0, so the rest of a picture is lost and two games at different frame rates run apart (0.1 s in some 25 s).
+- After a fall 0x453EC1 puts every element that isn't taken back to its start (0x42EC40). The whole level is put back by 0x453410, called at 0x42257F (after a
+  game over) and 0x42289F (the same level again): `game::LevelRuns` counts those.
+
 ## Moving boards (v9.2, v42)
 Swings (`CCTBehaviour RideOn`, kinematic pendulums), movers and rotating trunks are dynamic actors (concrete
 type 5). PhysX's ride (Controller::move 0x56AE90 calls 0x56A8D0) carries a standing controller by the motion

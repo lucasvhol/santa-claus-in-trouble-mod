@@ -1231,8 +1231,8 @@ void PlanFrame(const Wish& w) {
     // Where Santa stands, lower than the plan knew (a pit's floor, a lower path): the mist goes down with him.
     if (g_routeKnown) {
         uint8_t* p = game::Player();
-        float y = 0.f, air = 1.f;
-        if (p && game::ReadF(p + game::kPlayerPos + 4, y) && game::ReadF(p + game::kPlayerAirTime, air) && air == 0.f && y < g_routeLow - 0.5f && y > g_routeLow - 60.f) {
+        float y = 0.f, air = 1.f, death = 0.f;
+        if (p && game::ReadF(p + game::kPlayerDeath, death) && death < 0.f && game::ReadF(p + game::kPlayerPos + 4, y) && game::ReadF(p + game::kPlayerAirTime, air) && air == 0.f && y < g_routeLow - 0.5f && y > g_routeLow - 60.f) {
             g_routeLow = y;
             Log("Santa stands at %.1f m, under the route: the mist goes lower", double(y));
         }

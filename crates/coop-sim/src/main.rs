@@ -12,7 +12,7 @@ fn main() {
         jitter: 0.03,
         ..NetCfg::default()
     };
-    let at = Where { episode: 1, level: 2, hard: 0 };
+    let at = Where { episode: 1, level: 2, hard: 0, run: 0 };
     let mut s = Sim::new(cfg);
     s.p[0].load(test_level(at));
     s.p[1].levels.push(test_level(at));
