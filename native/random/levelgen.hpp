@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "random/level.hpp"
 
 namespace levelgen {
 
@@ -45,6 +46,7 @@ struct LevelReport {
     float fogShift = 0;                   // the fog band moved down by this much (lowest section move), metres
     float length = 0;                     // sum of the sections' walking lengths, metres
     std::vector<uint8_t> slotOf;          // section slot of every record (for maps)
+    std::vector<std::pair<level::Record, level::Path>> crowd;     // creatures the first-person mode adds: levels/fps601.dat (random/blueprint_crowd.inc)
     std::vector<std::pair<int, int>> origin;   // (source level, source record) of every record; (0, -1) = added
 };
 

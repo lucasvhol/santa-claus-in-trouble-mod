@@ -3923,6 +3923,15 @@ static int TestPlans(std::initializer_list<int> chapters) {
             for (auto& why : r.problems) std::printf("  plan %d: %s\n", r.number, why.c_str());
             CHECK(r.problems.empty() && r.presents[0] == 60 && r.presents[1] == 30 && r.presents[2] == 10 && r.length > (sr::IsChristmasDay(ch) ? 150.f : 180.f));
             CHECK(!sr::IsAdvent(ch) || (sr::IsChristmasDay(ch) ? r.creatures == 0 && r.saves >= 3 : r.creatures >= 5 && r.saves >= 5));
+            {   // The first-person mode's own version: more creatures where there are few, never on Christmas Day; the walkers first, each on a path of its own.
+                bool stands = false;
+                int paths = 0, snowmen = 0;
+                for (const auto& [q, p] : r.crowd) {
+                    CHECK(q.index == -1 && (q.path >= 0 ? !stands && p.points.size() == 2 && (!paths || q.path > paths) : p.points.empty() && ++snowmen <= 3));
+                    if (q.path >= 0) paths = q.path; else stands = true;
+                }
+                CHECK(int(r.crowd.size()) <= 8 && (!sr::IsChristmasDay(ch) || r.crowd.empty()));
+            }
             CHECK(!sr::IsHome(ch) || (r.nearby >= 50 && r.length > 470.f && r.saves >= 8 && r.creatures >= 12));   // as long as the original levels (their median is 472 m)
         }
     }
@@ -5157,6 +5166,12 @@ static int TestInstaller() {
         st::InstallOptions b;
         b.part = st::Part::Blizzard;
         CHECK(st::Install(dir, files(dll), b, err) && st::RemoveLevels(dir, err) && st::Inspect(dir).chaptersReady == 1);
+        // Blizzard has them only if asked for, wants its own files with them, and leaves them while the other mod is there.
+        CHECK(!st::Inspect(dir, st::Part::Blizzard).blizzardLevels && st::Inspect(dir).extraLevels && !st::ChapterReady(dir, 31, st::Part::Blizzard) && st::ChapterReady(dir, 31));
+        b.extraLevels = 1;
+        CHECK(st::Install(dir, files(dll), b, err) && st::Inspect(dir, st::Part::Blizzard).blizzardLevels && st::Inspect(dir).extraLevels && st::RemoveLevels(dir, err, st::Part::Blizzard) && st::ChapterReady(dir, 31));
+        std::ofstream(dir / L"bin_win32" / L"hard" / L"31" / L"chapter.txt", std::ios::app) << "crowd " << scit::random::kCrowdBuilder << "\n";
+        CHECK(st::ChapterReady(dir, 31, st::Part::Blizzard) && st::ChapterReady(dir, 31) && st::Inspect(dir, st::Part::Blizzard).chaptersReady == 1);
         // His game isn't in the folder: said in words, nothing changed.
         const auto was = FolderNow(dir);
         std::atomic<bool> go{ false };

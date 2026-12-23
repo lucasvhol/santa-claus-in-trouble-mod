@@ -178,6 +178,7 @@ int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bo
                    r.records, r.tiles, r.walls, r.presents[0], r.presents[1], r.presents[2], r.creatures, r.saves, double(r.length), r.problems.size());
             if (r.narrow >= 0) printf("   narrow floor %d%%, scenery near it %d\n", r.narrow, r.nearby);
             for (auto& p : r.problems) printf("   ! %s\n", p.c_str());
+            for (auto& [q, p] : r.crowd) if (q.path < 0) printf("   + %u stands at %.1f %.1f %.1f\n", q.element, double(q.a.x), double(q.a.y), double(q.a.z)); else printf("   + %u at %.1f %.1f %.1f to %.1f %.1f %.1f\n", q.element, double(p.points[0].x), double(p.points[0].y), double(p.points[0].z), double(p.points[1].x), double(p.points[1].y), double(p.points[1].z));
             if (getenv("ROUTE")) printf("   route %s\n", r.route.c_str());
         }
         if (out == L"-") return 0;

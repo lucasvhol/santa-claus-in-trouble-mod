@@ -36,9 +36,10 @@ struct Look {
     bool writable = false;
     int chaptersReady = 0, chapters = 0;
     bool extraLevels = true;    // the settings say that the mod's own levels are wanted
+    bool blizzardLevels = false;   // Blizzard's settings say so
     bool rosso = false;         // Rosso Rabbit's levels are here
 };
-Look Inspect(const fs::path& dir);
+Look Inspect(const fs::path& dir, Part part = Part::Platform);
 bool IsOurProxy(const fs::path& dll);
 void AcceptExeForTests(const std::string& sha256);   // the tests have no game: a stand-in exe
 std::string FileProductVersion(const fs::path& file);
@@ -70,15 +71,16 @@ struct MusicAdded { int added = 0, there = 0; };   // there: a file of that name
 bool AddMusic(const fs::path& dir, const MusicFound& found, bool classic, MusicAdded& result, std::wstring& error);
 
 // ---- the extra chapters ----
-bool ChapterReady(const fs::path& dir, int id);
-std::vector<int> MissingChapters(const fs::path& dir);
+// Blizzard wants the files with its own creatures with them (random/blueprint_crowd.inc); the platform mod does not mind them.
+bool ChapterReady(const fs::path& dir, int id, Part part = Part::Platform);
+std::vector<int> MissingChapters(const fs::path& dir, Part part = Part::Platform);
 constexpr unsigned long long kChapterBytes = 64ull << 20;   // on average
 enum class Build { Done, Cancelled, Failed, NoSpace };
 // Runs the installed scit-levels.exe for every missing chapter, a few at a time. `progress`: 0..1, chapters done, total.
-Build BuildChapters(const fs::path& dir, const std::atomic<bool>& cancel, const std::function<void(double, int, int)>& progress, std::wstring& error);
+Build BuildChapters(const fs::path& dir, const std::atomic<bool>& cancel, const std::function<void(double, int, int)>& progress, std::wstring& error, Part part = Part::Platform);
 
-// Takes the mod's own levels out again (not Rosso's). While Blizzard is installed their files stay, it can play them too.
-bool RemoveLevels(const fs::path& dir, std::wstring& error);
+// Takes the mod's own levels out again (not Rosso's). While the other mod is installed their files stay: it can play them too.
+bool RemoveLevels(const fs::path& dir, std::wstring& error, Part part = Part::Platform);
 
 // ---- Rosso Rabbit's levels, made from the player's own copy of his game ----
 bool HasRosso(const fs::path& folder);   // his game is somewhere in this folder

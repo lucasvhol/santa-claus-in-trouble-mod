@@ -42,6 +42,7 @@ constexpr bool IsMachinations(int id) { return id > kMachinations && id <= kMach
 
 // v112: 81-85, the original chapters as the first-person mode has them: the same levels with more ground, cover and creatures
 // (blueprint_cut.inc). They take the place of the originals there, by a setting; never in the platform game's lists.
+constexpr int kCrowdBuilder = 1;   // the first-person mode's own files of the levels with few creatures (blueprint_crowd.inc): a mark of its own in chapter.txt, so the platform mod need not build its levels again
 constexpr int kCutBuilder = 1;   // bump when BuildCuts or its light changes
 constexpr bool IsCut(int id) { return id > kCut && id <= kCut + 5; }
 

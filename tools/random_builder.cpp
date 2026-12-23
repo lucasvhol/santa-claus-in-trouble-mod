@@ -148,6 +148,19 @@ int wmain(int argc, wchar_t** argv) {
         std::replace(w.begin(), w.end(), L'/', L'\\');
         return w;
     };
+    for (const auto& l : ch.levels) {   // the first-person mode's own version of a thin level
+        if (l.crowd.empty()) continue;
+        char name[32];
+        std::string raw;
+        level::Level lv;
+        snprintf(name, sizeof name, "levels/%03d.dat", l.number);
+        if (!level::Unpack(ch.files[name], raw, &lv, err)) { Log("extra creatures: %s", err); return 1; }
+        for (const auto& [r, p] : l.crowd) { lv.records.push_back(r); if (r.path >= 0) lv.paths.push_back(p); }
+        snprintf(name, sizeof name, "levels/fps%03d.dat", l.number);
+        ch.files[name] = level::Pack(lv);
+        snprintf(buf, sizeof buf, "%d: %zu more creatures for the first-person mode", l.number, l.crowd.size());
+        Log("%s", buf);
+    }
     for (auto& [path, data] : ch.files)
         if (!WriteFileAtomic(pathOf(path), data)) { Log("could not write %s", path); return 1; }
     for (auto& [path, data] : ch.pages)
@@ -160,6 +173,7 @@ int wmain(int argc, wchar_t** argv) {
     if (hard) {
         snprintf(buf, sizeof buf, "hard %d\nversion %d\n", hardChapter, scit::random::HardVersionOf(hardChapter));
         txt += buf;
+        if (!cut) txt += "crowd " + std::to_string(scit::random::kCrowdBuilder) + "\n";
     }
     std::string sections;
     for (auto& l : ch.levels)

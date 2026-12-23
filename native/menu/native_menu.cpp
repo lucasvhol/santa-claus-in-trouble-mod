@@ -858,7 +858,7 @@ bool g_shotDoors = false;   // the developer's picture
 bool LastDoorOpen() {
     if (g_shotDoors) return true;
     for (int id = scit::random::kAdvent + 1; id <= scit::random::kAdvent + 6; ++id)
-        for (int l = 1; l <= 4; ++l) if (!(gameplay::modes::MedalsOf(id, id - scit::random::kAdvent, l).won & gameplay::modes::kFinished)) return false;
+        for (int l = 1; l <= 4; ++l) if (Cfg().fpsShell ? !shooter::BestsOf(100 + id, l).finished : !(gameplay::modes::MedalsOf(id, id - scit::random::kAdvent, l).won & gameplay::modes::kFinished)) return false;
     return true;
 }
 int ChaptersIn(int set) {   // Rosso's Easter levels are a sixth

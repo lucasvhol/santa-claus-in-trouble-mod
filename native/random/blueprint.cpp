@@ -1015,6 +1015,14 @@ std::string Cells(float x, float z, float y) {
 }
 std::string Cells(Vec3 p) { return Cells(p.x, p.z, p.y); }
 
+// Door 25: everybody is a guest there and nobody fights.
+bool IsGuestLevel(const Level& lv) {
+    int guests = 0, others = 0;
+    for (const Record& r : lv.records) if (own::IsGuest(r.element)) ++guests; else if (r.element == 1 || r.element == 2 || r.element == 20) ++others;
+    return guests > 6 && !others;
+}
+#include "random/blueprint_crowd.inc"
+
 void Check(const Stock& S, const Draft& D, const Level& lv, const std::vector<char>& side, const std::vector<char>& front, BlueprintReport& rep, float& lowest) {
     const auto& el = S.el;
     const auto say = [&](const std::string& s) { if (rep.problems.size() < 40) rep.problems.push_back(s); };
@@ -1448,6 +1456,7 @@ void Check(const Stock& S, const Draft& D, const Level& lv, const std::vector<ch
             if (el.Of(s.element) == levelwalk::kSave && std::hypot(s.a.x - r.a.x, s.a.z - r.a.z) < reach + 2.f && std::fabs(s.a.y - r.a.y) < 3.f)
                 say(n + " at " + Cells(r.a) + " is by the checkpoint at " + Cells(s.a));
     }
+    if (D.looks && !IsGuestLevel(lv)) rep.crowd = Crowd(S, lv, g, dist, landings, { 0.f, g.Nodes()[size_t(start)].r.y1, 0.f }, rep.length);
 }
 #include "random/blueprint_cut.inc"
 } // namespace
@@ -1556,6 +1565,7 @@ bool BuildBlueprints(const levelgen::ReadFn& read, const std::string& plans, lev
         if (std::regex_search(txt, m, dz)) { const std::string t = m.prefix().str() + buf + m.suffix().str(); txt = t; }
         else txt += std::string("\r\n") + buf + "\r\n";
         lr.number = D.number;
+        lr.crowd = rep.crowd;
         lr.sections = { D.name };
         lr.presents = rep.presents[0] + rep.presents[1] + rep.presents[2];
         lr.checkpoints = rep.saves;

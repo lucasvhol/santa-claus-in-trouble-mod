@@ -1550,7 +1550,7 @@ void OverlayRenderer::DrawShooter(float W, float H) {
     const float hk = game::HudScale(H)*ui.hudSize, cx = std::round(W * 0.5f), cy = std::round(H * 0.5f);
     if (const shooter::Summary s = shooter::GetSummary(); s.show) {   // the level is over: its count, along the bottom
         const auto clock = [](float t) { return Fmt("%d:%02d.%d", int(t) / 60, int(t) % 60, int(t * 10.f) % 10); };
-        const std::string a = Fmt("Creatures %d of %d     Hits %d in 100     Time %s", s.down, s.creatures, s.accuracy, clock(s.time).c_str());   // only letters, digits, : and . (every language's font has them)
+        const std::string a = !s.creatures ? "Time " + clock(s.time) : Fmt("Creatures %d of %d     Hits %d in 100     Time %s", s.down, s.creatures, s.accuracy, clock(s.time).c_str());   // only letters, digits, : and . (every language's font has them)
         const std::string b = s.record ? (s.best > 0.f ? "A new best. Before " + clock(s.best) : std::string("A first best time")) : "Best " + clock(s.best);
         const float px = 28.f * hk;
         GameTextOutlined(px, cx - GameMeasure(px, a) * 0.5f, H - 96.f * hk, a, kCream, kLine);

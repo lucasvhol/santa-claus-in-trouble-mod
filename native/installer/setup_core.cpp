@@ -269,11 +269,11 @@ std::string FileProductVersion(const fs::path& file) {
     return s;
 }
 
-Look Inspect(const fs::path& dir) {
+Look Inspect(const fs::path& dir, Part part) {
     Look l;
     l.game = Exists(dir / kExe);
     for (int base : { random::kAdvent, random::kHome })   // the ones BuildChapters makes (not Long Night's)
-        for (int c = 1; c <= 7; ++c) if (random::HardExists(base + c)) { ++l.chapters; l.chaptersReady += ChapterReady(dir, base + c); }
+        for (int c = 1; c <= 7; ++c) if (random::HardExists(base + c)) { ++l.chapters; l.chaptersReady += ChapterReady(dir, base + c, part); }
     if (!l.game) return l;
     l.knownVersion = core::ComputeFileSha256((dir / kExe).wstring()) == g_exe;
     if (Exists(dir / kProxy)) l.proxy = IsOurProxy(dir / kProxy) ? Proxy::Ours : Proxy::Other;
@@ -285,6 +285,7 @@ Look Inspect(const fs::path& dir) {
     l.blizzardSettings = Exists(dir / kBlizzardSettings);
     l.running = !RunningFrom(dir, kExe).empty();
     if (l.settings) l.extraLevels = core::LoadConfigFile((dir / kSettings).wstring()).config.extra_levels;
+    if (l.blizzardSettings) l.blizzardLevels = core::LoadConfigFile((dir / kBlizzardSettings).wstring()).config.extra_levels;
     l.rosso = Exists(dir / L"bin_win32" / L"hard" / std::to_wstring(importer::kRossoChapters) / L"chapter.txt");
     const fs::path probe = dir / L"scit-setup-test.tmp";
     HANDLE h = CreateFileW(probe.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
@@ -343,7 +344,7 @@ bool Install(const fs::path& dir, const std::vector<File>& files, const InstallO
     const wchar_t* const manifest = blizzard ? kBlizzardManifest : kManifest;
     const bool fresh = !Exists(dir / settings);
     const std::string was = fresh ? std::string() : ReadAll(dir / settings);
-    if (!fresh && !blizzard && o.extraLevels >= 0) {   // everything else in it stays as the player set it
+    if (!fresh && o.extraLevels >= 0) {   // everything else in it stays as the player set it
         core::ModConfig c = core::LoadConfigFile((dir / settings).wstring()).config;
         if (c.extra_levels != (o.extraLevels != 0)) {
             c.extra_levels = o.extraLevels != 0;
@@ -363,7 +364,7 @@ bool Install(const fs::path& dir, const std::vector<File>& files, const InstallO
                 c.choices_made = true;
             }
         }
-        if (o.extraLevels >= 0) c.extra_levels = o.extraLevels != 0;
+        if (o.extraLevels >= 0 || blizzard) c.extra_levels = o.extraLevels > 0;   // (Blizzard: only if asked for)
         core::presets::NormalizeMasters(c);   // else the moves stay off until Mod Options was opened once
         // v65: Blizzard was part of the platform mod until now: what was set for it there comes along, once.
         if (blizzard && Exists(dir / kSettings)) core::CopyBlizzard(c, core::LoadConfigFile((dir / kSettings).wstring()).config);
@@ -454,29 +455,30 @@ bool AddMusic(const fs::path& dir, const MusicFound& found, bool classic, MusicA
 }
 
 // ---- the extra chapters ----
-bool ChapterReady(const fs::path& dir, int id) {   // as random_chapter.cpp's HardOk
+bool ChapterReady(const fs::path& dir, int id, Part part) {   // as random_chapter.cpp's HardOk
     const fs::path at = dir / L"bin_win32" / L"hard" / std::to_wstring(id);
     std::ifstream in(at / L"chapter.txt");
-    int hard = 0, version = 0;
+    int hard = 0, version = 0, crowd = 0;
     for (std::string line; std::getline(in, line);) {
         std::istringstream ss(line);
         std::string key;
         ss >> key;
         if (key == "hard") ss >> hard;
         else if (key == "version") ss >> version;
+        else if (key == "crowd") ss >> crowd;
     }
-    return hard == id && id != 0 && version == random::HardVersionOf(id) && Exists(at / L"levels" / (L"60" + std::to_wstring(random::FirstLevelOf(id)) + L".dat"));
+    return hard == id && id != 0 && version == random::HardVersionOf(id) && (part != Part::Blizzard || crowd == random::kCrowdBuilder) && Exists(at / L"levels" / (L"60" + std::to_wstring(random::FirstLevelOf(id)) + L".dat"));
 }
 
-std::vector<int> MissingChapters(const fs::path& dir) {
+std::vector<int> MissingChapters(const fs::path& dir, Part part) {
     std::vector<int> out;
     for (int base : { random::kAdvent, random::kHome })
-        for (int c = 1; c <= 7; ++c) if (random::HardExists(base + c) && !ChapterReady(dir, base + c)) out.push_back(base + c);
+        for (int c = 1; c <= 7; ++c) if (random::HardExists(base + c) && !ChapterReady(dir, base + c, part)) out.push_back(base + c);
     return out;
 }
 
-Build BuildChapters(const fs::path& dir, const std::atomic<bool>& cancel, const std::function<void(double, int, int)>& progress, std::wstring& error) {
-    const std::vector<int> todo = MissingChapters(dir);
+Build BuildChapters(const fs::path& dir, const std::atomic<bool>& cancel, const std::function<void(double, int, int)>& progress, std::wstring& error, Part part) {
+    const std::vector<int> todo = MissingChapters(dir, part);
     const int total = int(todo.size());
     if (!total) { progress(1, 0, 0); return Build::Done; }
     ULARGE_INTEGER space{};
@@ -524,7 +526,7 @@ Build BuildChapters(const fs::path& dir, const std::atomic<bool>& cancel, const 
             CloseHandle(pi.hThread);
             runs.push_back({ id, pi.hProcess, GetTickCount64() });
         }
-        double part = 0;
+        double share = 0;
         for (size_t i = 0; i < runs.size();) {
             const Run r = runs[i];
             const double ms = double(GetTickCount64() - r.since);
@@ -533,32 +535,32 @@ Build BuildChapters(const fs::path& dir, const std::atomic<bool>& cancel, const 
                 GetExitCodeProcess(r.proc, &code);
                 CloseHandle(r.proc);
                 runs.erase(runs.begin() + ptrdiff_t(i));
-                if (code != 0 || !ChapterReady(dir, r.id)) { error = L"Chapter " + std::to_wstring(r.id) + L" couldn't be built (code " + std::to_wstring(code) + L")."; result = Build::Failed; fs::remove_all(folder(r.id), ec); break; }
+                if (code != 0 || !ChapterReady(dir, r.id, part)) { error = L"Chapter " + std::to_wstring(r.id) + L" couldn't be built (code " + std::to_wstring(code) + L")."; result = Build::Failed; fs::remove_all(folder(r.id), ec); break; }
                 average = done ? (average * done + ms) / (done + 1) : ms;
                 ++done;
                 continue;
             }
-            part += std::min(0.95, ms / average);
+            share += std::min(0.95, ms / average);
             ++i;
         }
-        progress((done + part) / total, done, total);
+        progress((done + share) / total, done, total);
         Sleep(100);
     }
     for (const Run& r : runs) {   // stopped halfway: an unfinished chapter goes, the game builds it later
         TerminateProcess(r.proc, 1);
         WaitForSingleObject(r.proc, 5000);
         CloseHandle(r.proc);
-        if (!ChapterReady(dir, r.id)) fs::remove_all(folder(r.id), ec);
+        if (!ChapterReady(dir, r.id, part)) fs::remove_all(folder(r.id), ec);
     }
     CloseHandle(job);
-    if (result == Build::Done && !Exists(dir / kBlizzardManifest))   // the sets that gave way to the Advent calendar and The Long Way Home (Blizzard may still play them)
+    if (result == Build::Done && !Exists(dir / (part == Part::Blizzard ? kManifest : kBlizzardManifest)))   // the sets that gave way to the Advent calendar and The Long Way Home (an older version of the other mod may still play them)
         for (int id = 0; id < random::kHardIds; ++id) if (random::Retired(id)) fs::remove_all(folder(id), ec);
     RemoveDirectoryW(root.c_str());   // only if empty
     return result;
 }
 
-bool RemoveLevels(const fs::path& dir, std::wstring& error) {
-    if (Exists(dir / kBlizzardManifest)) return true;   // its own setting decides which of them it plays
+bool RemoveLevels(const fs::path& dir, std::wstring& error, Part part) {
+    if (Exists(dir / (part == Part::Blizzard ? kManifest : kBlizzardManifest))) return true;   // its own setting decides which of them it plays
     StopBuilder(dir);
     std::vector<fs::path> all;
     for (int id = 0; id < random::kHardIds; ++id)

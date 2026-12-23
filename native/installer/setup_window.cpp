@@ -82,7 +82,7 @@ int Ask(const wchar_t* head, const std::wstring& text, PCWSTR icon, std::vector<
 }
 
 void Refresh() {
-    g_look = g_dir.empty() ? setup::Look{} : setup::Inspect(g_dir);
+    g_look = g_dir.empty() ? setup::Look{} : setup::Inspect(g_dir, kPart);
     // v65: this mod is here if its own list is (an install from before the lists were two counts as the platform mod's).
     const bool files = g_look.proxy == setup::Proxy::Ours, other = kBliz ? g_look.platform : g_look.blizzard;
     const bool ours = files && (kBliz ? g_look.blizzard : g_look.platform || !g_look.blizzard);
@@ -118,7 +118,14 @@ void Refresh() {
         EnableWindow(Item(kRossoFind), can && rosso);
         Text(kRossoDir, !rosso ? L"Made from your own copy of Rosso Rabbit in Trouble." : !g_rossoFrom.empty() ? g_rossoFrom.wstring() : g_look.rosso ? L"His levels are installed." : L"Choose the folder of his game.");
     }
-    EnableWindow(Item(kChapters), can && missing > 0 && !kBliz && IsDlgButtonChecked(g_wnd, kOwnLevels));
+    if (kBliz) {
+        if (g_shown != g_dir) {
+            g_shown = g_dir;
+            CheckDlgButton(g_wnd, kOwnLevels, ours && g_look.blizzardLevels ? BST_CHECKED : BST_UNCHECKED);
+        }
+        EnableWindow(Item(kOwnLevels), can);
+    }
+    EnableWindow(Item(kChapters), can && missing > 0 && IsDlgButtonChecked(g_wnd, kOwnLevels));
     Text(kChapters, missing > 0 ? L"&Make them now (" + std::to_wstring((setup::kChapterBytes * missing) >> 20) + L" MB, a few minutes). Else the game does it while you play."
                                 : std::wstring(L"These levels are ready."));
     for (int id : { kDir, kBrowse }) EnableWindow(Item(id), !g_busy);
@@ -185,9 +192,10 @@ bool GameClosed() {
 }
 
 void Finished() {
-    std::wstring t = kBliz ? L"Start the game from Steam as usual. Blizzard is in the main menu, under New Game; its settings are under Mod Options."
+    std::wstring t = kBliz ? g_look.platform ? L"Start the game from Steam as usual. Blizzard is in the main menu, under New Game; its settings are under Mod Options."
+                 : L"Start the game from Steam as usual. New Game starts Blizzard, and everything can be changed in the game under Settings."
                            : L"Start the game from Steam as usual. Everything can be changed in the game under Settings.";
-    if (g_built == setup::Build::Cancelled) t += L"\n\nIt was stopped early. Rewrapped's levels that are missing are made while you play; Rosso Rabbit's can be added by starting this setup again.";
+    if (g_built == setup::Build::Cancelled) t += std::wstring(L"\n\nIt was stopped early. ") + (kBliz ? L"The levels that are missing are made while you play." : L"Rewrapped's levels that are missing are made while you play; Rosso Rabbit's can be added by starting this setup again.");
     if (g_built == setup::Build::Failed || g_built == setup::Build::NoSpace) t += L"\n\nNot all levels are there: " + g_buildError + L" The rest of the mod works.";
     Text(kNote, L"The mod is installed.");
     Ask(L"The mod is installed", t, g_built == setup::Build::Failed || g_built == setup::Build::NoSpace ? TD_WARNING_ICON : TD_INFORMATION_ICON);
@@ -199,7 +207,7 @@ void DoInstall() {
     setup::InstallOptions o;
     o.preset = IsDlgButtonChecked(g_wnd, kClassic) ? "Classic" : IsDlgButtonChecked(g_wnd, kLooks) ? "Classic + looks" : "Recommended";
     o.part = kPart;
-    const bool own = kBliz || IsDlgButtonChecked(g_wnd, kOwnLevels), rosso = !kBliz && IsDlgButtonChecked(g_wnd, kRosso);
+    const bool own = IsDlgButtonChecked(g_wnd, kOwnLevels), rosso = !kBliz && IsDlgButtonChecked(g_wnd, kRosso);
     if (!kBliz) {
         o.start = IsDlgButtonChecked(g_wnd, kClassic) ? 0 : IsDlgButtonChecked(g_wnd, kLooks) ? 1 : 2;
         o.extraLevels = own;
@@ -209,16 +217,24 @@ void DoInstall() {
         if (!gone.empty() && Ask(L"Take levels out?", L"This removes " + gone + L" from the game. Your saved game, medals and best times stay, and you can add the levels again with this setup.",
                                  TD_WARNING_ICON, { { 100, L"Remove them" } }) != 100) return;
     }
+    if (kBliz) {
+        o.extraLevels = own;
+        if (!own && g_look.blizzardLevels && g_look.chaptersReady && !g_look.platform &&
+            Ask(L"Take levels out?", L"This removes the Advent calendar and The Long Way Home from the game. Your best times stay, and you can add the levels again with this setup.",
+                TD_WARNING_ICON, { { 100, L"Remove them" } }) != 100) return;
+    }
     if (g_look.proxy == setup::Proxy::Other) {
         if (Ask(L"Another mod is here", L"This folder has a d3d9.dll of another mod (for example ReShade or DXVK). Both can't be active at once.\n\n"
                                         L"Setup can set it aside as d3d9.dll.before-scit. Uninstalling this mod puts it back.", TD_WARNING_ICON, { { 100, L"Set it aside and install" } }) != 100) return;
         o.setAside = true;
     }
-    const bool chapters = !kBliz && IsWindowEnabled(Item(kChapters)) && IsDlgButtonChecked(g_wnd, kChapters);
+    const bool chapters = IsWindowEnabled(Item(kChapters)) && IsDlgButtonChecked(g_wnd, kChapters);
     std::wstring error;
     if (!setup::Install(g_dir, Payloads(), o, error)) { Refresh(); Ask(L"The mod wasn't installed", error + L"\n\nNothing was changed.", TD_ERROR_ICON); return; }
     g_built = setup::Build::Done;
-    if (!kBliz) {
+    if (kBliz) {
+        if (!own && !setup::RemoveLevels(g_dir, error, kPart)) { g_built = setup::Build::Failed; g_buildError = error; }
+    } else {
         if ((!own && !setup::RemoveLevels(g_dir, error)) || (!rosso && !setup::RemoveRosso(g_dir, error))) { g_built = setup::Build::Failed; g_buildError = error; }
     }
     const fs::path from = rosso ? g_rossoFrom : fs::path();
@@ -232,7 +248,7 @@ void DoInstall() {
     g_worker = std::thread([dir = g_dir, wnd = g_wnd, from, chapters] {
         std::wstring first;
         const setup::Build his = from.empty() ? setup::Build::Done : setup::AddRosso(dir, from, g_cancel, first);
-        if (chapters && his != setup::Build::Cancelled) g_built = setup::BuildChapters(dir, g_cancel, [wnd](double f, int done, int total) { PostMessageW(wnd, kMsgProgress, WPARAM(f * 1000), MAKELPARAM(done, total)); }, g_buildError);
+        if (chapters && his != setup::Build::Cancelled) g_built = setup::BuildChapters(dir, g_cancel, [wnd](double f, int done, int total) { PostMessageW(wnd, kMsgProgress, WPARAM(f * 1000), MAKELPARAM(done, total)); }, g_buildError, kPart);
         if (his != setup::Build::Done && (g_built == setup::Build::Done || his == setup::Build::Cancelled)) { g_built = his; g_buildError = first; }
         PostMessageW(wnd, kMsgDone, 0, 0);
     });
@@ -294,7 +310,7 @@ HWND Make(const wchar_t* cls, const wchar_t* text, DWORD style, int id, int x, i
     SendMessageW(c, WM_SETFONT, WPARAM(font ? font : g_font), TRUE);
     return c;
 }
-constexpr int kW = 560, kH = kBliz ? 470 : 618;
+constexpr int kW = 560, kH = kBliz ? 536 : 618;
 
 void Fill() {
     const std::wstring head = (kBliz ? L"SCIT Blizzard " : L"Rewrapped ") + Wide(core::VersionText());
@@ -306,15 +322,22 @@ void Fill() {
     Make(L"STATIC", L"", SS_NOPREFIX, kState, 20, 134, 520, 40);
     if (kBliz) {   // v65: nothing to choose: what it installs, in words, where the other installer asks how to play
         Make(L"BUTTON", L"What is installed", BS_GROUPBOX, 0, 20, 180, 520, 118);
-        Make(L"STATIC", L"Blizzard: the game's levels in first person, with eight weapons. Its own button in the main menu.", SS_NOPREFIX, 0, 34, 202, 490, 20);
-        Make(L"STATIC", L"The fixes: widescreen, frame rate, controller and sound. The game itself plays as the original.", SS_NOPREFIX, 0, 34, 226, 490, 20);
-        Make(L"STATIC", L"Nothing of the platform mod (new moves, levels, modes, co-op). That is Rewrapped.", SS_NOPREFIX, 0, 34, 250, 490, 20);
-        Make(L"STATIC", L"Your Blizzard settings are kept. Change them in the game under Mod Options.", 0, kKeep, 34, 273, 490, 18);
-        Make(PROGRESS_CLASSW, L"", 0, kBar, 20, 362, 520, 14);
-        Make(L"STATIC", L"", SS_NOPREFIX, kNote, 20, 382, 520, 20);
-        Make(L"BUTTON", L"&Uninstall...", WS_GROUP | WS_TABSTOP, kUninstall, 20, 420, 110, 30);
-        Make(L"BUTTON", L"&Install", BS_DEFPUSHBUTTON | WS_TABSTOP, kInstall, 312, 420, 110, 30);
-        Make(L"BUTTON", L"Close", WS_TABSTOP, kClose, 430, 420, 110, 30);
+        Make(L"STATIC", L"Blizzard: the game's levels in first person, with eight weapons and creatures that fight back.", SS_NOPREFIX, 0, 34, 202, 490, 20);
+        Make(L"STATIC", L"The fixes: widescreen, frame rate, picture, controller and sound. New scenery and new music.", SS_NOPREFIX, 0, 34, 226, 490, 20);
+        Make(L"STATIC", L"Nothing of Rewrapped, the platform mod (new moves, co-op). The two can be side by side.", SS_NOPREFIX, 0, 34, 250, 490, 20);
+        Make(L"STATIC", L"Your Blizzard settings are kept. Change them in the game under Settings.", 0, kKeep, 34, 273, 490, 18);
+        Make(L"BUTTON", L"Extra levels", BS_GROUPBOX, 0, 20, 308, 520, 104);
+        Make(L"BUTTON", L"Re&wrapped's levels too: 45 more", BS_AUTOCHECKBOX | WS_GROUP | WS_TABSTOP, kOwnLevels, 34, 330, 490, 20);
+        Make(L"STATIC", L"The Advent calendar (25) and The Long Way Home (20), with more creatures for Blizzard.", SS_NOPREFIX, 0, 52, 352, 472, 18);
+        Make(L"BUTTON", L"", BS_AUTOCHECKBOX | WS_GROUP | WS_TABSTOP, kChapters, 52, 377, 472, 20);
+        Make(PROGRESS_CLASSW, L"", 0, kBar, 20, 428, 520, 14);
+        SendMessageW(Item(kBar), PBM_SETRANGE32, 0, 1000);
+        Make(L"STATIC", L"", SS_NOPREFIX, kNote, 20, 448, 520, 20);
+        Make(L"BUTTON", L"&Uninstall...", WS_GROUP | WS_TABSTOP, kUninstall, 20, 486, 110, 30);
+        Make(L"BUTTON", L"Add my &music...", WS_TABSTOP, kMusic, 138, 486, 130, 30);
+        Make(L"BUTTON", L"&Install", BS_DEFPUSHBUTTON | WS_TABSTOP, kInstall, 312, 486, 110, 30);
+        Make(L"BUTTON", L"Close", WS_TABSTOP, kClose, 430, 486, 110, 30);
+        CheckDlgButton(g_wnd, kChapters, BST_CHECKED);
         return;
     }
     Make(L"BUTTON", L"Which levels?", BS_GROUPBOX, 0, 20, 180, 520, 138);
@@ -400,7 +423,7 @@ int Quiet(const std::wstring& what, const setup::InstallOptions& o, bool chapter
     }
     if (what == L"--status") {
         for (const fs::path& p : setup::FindGame()) Say(L"found: " + p.wstring());
-        const setup::Look l = setup::Inspect(g_dir);
+        const setup::Look l = setup::Inspect(g_dir, kPart);
         Say(L"game=" + std::to_wstring(l.game) + L" known=" + std::to_wstring(l.knownVersion) + L" proxy=" + std::to_wstring(int(l.proxy)) + L" version=" + Wide(l.version) + L" settings=" +
             std::to_wstring(l.settings) + L" levels=" + std::to_wstring(l.extraLevels) + L" rosso=" + std::to_wstring(l.rosso) + L" platform=" + std::to_wstring(l.platform) + L" blizzard=" + std::to_wstring(l.blizzard) + L" running=" + std::to_wstring(l.running) + L" writable=" + std::to_wstring(l.writable) + L" chapters=" + std::to_wstring(l.chaptersReady) + L"/" + std::to_wstring(l.chapters));
         return l.game ? 0 : 1;
@@ -411,9 +434,9 @@ int Quiet(const std::wstring& what, const setup::InstallOptions& o, bool chapter
         return 1;
     }
     if (!setup::Install(g_dir, Payloads(), o, error)) { Say(error); return 1; }
-    if ((o.extraLevels == 0 && !setup::RemoveLevels(g_dir, error)) || (noRosso && !setup::RemoveRosso(g_dir, error))) { Say(error); return 2; }
+    if ((o.extraLevels == 0 && !setup::RemoveLevels(g_dir, error, kPart)) || (noRosso && !setup::RemoveRosso(g_dir, error))) { Say(error); return 2; }
     if (!rosso.empty() && setup::AddRosso(g_dir, rosso, g_cancel, error) != setup::Build::Done) { Say(error); return 2; }
-    if (!kBliz && o.extraLevels != 0 && chapters && setup::BuildChapters(g_dir, g_cancel, [](double, int, int) {}, error) != setup::Build::Done) { Say(error); return 2; }
+    if (o.extraLevels != 0 && chapters && setup::BuildChapters(g_dir, g_cancel, [](double, int, int) {}, error, kPart) != setup::Build::Done) { Say(error); return 2; }
     return 0;
 }
 
@@ -434,7 +457,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         else if (s == L"--preset" && i + 1 < n) { o.preset.clear(); for (const wchar_t* p = a[++i]; *p; ++p) o.preset += char(*p); }
         else if (s == L"--set-aside") o.setAside = true;
         else if (!kBliz && s == L"--start" && i + 1 < n) { const std::wstring w = a[++i]; o.start = w == L"original" ? 0 : w == L"graphics" ? 1 : 2; }
-        else if (!kBliz && s == L"--levels" && i + 1 < n) o.extraLevels = std::wstring(a[++i]) != L"steam";
+        else if (s == L"--levels" && i + 1 < n) o.extraLevels = std::wstring(a[++i]) != L"steam";
         else if (!kBliz && s == L"--rosso" && i + 1 < n) rosso = a[++i];
         else if (!kBliz && s == L"--no-rosso") noRosso = true;
         else if (s == L"--chapters") chapters = true;

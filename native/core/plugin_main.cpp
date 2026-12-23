@@ -151,7 +151,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         config_.music_source = music;
         config_.game_mode = 0;
         config_.chapter_levels = 0;
-        config_.chapter_tone = false;
+        config_.chapter_tone = true;   // The Long Way Home in its own light
         config_.practice_mode = config_.present_tracker = config_.quick_restart_enabled = config_.ranks = false;
         if (config_.fps_limit <= 0) config_.fps_limit = 144;   // as in the other mods: there is no "off" any more
         config_.world_sky = config_.world_solid = config_.world_bases = config_.world_mist_surface = config_.world_valley = true;   // the scenery's repairs: no rows for them either

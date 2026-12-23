@@ -62,6 +62,8 @@ struct Info {
     std::string tag;   // the pages' name suffix (lmaps_601_00_<tag>), empty: plain names
     int hard = 0;      // v10: Hard chapter 1-5 (0 = a Random chapter)
     int version = 0;   // v10: Hard design version it was built with
+    int crowd = 0;     // the first-person mode's own files are with it (random/blueprint_crowd.inc)
+    bool fps = false;  // in bin_win32\\levels: those are the ones in place
 };
 bool ReadInfo(const std::wstring& path, Info& out) {
     std::ifstream in(path);
@@ -76,6 +78,8 @@ bool ReadInfo(const std::wstring& path, Info& out) {
         else if (key == "tag") ss >> out.tag;
         else if (key == "hard") ss >> out.hard;
         else if (key == "version") ss >> out.version;
+        else if (key == "crowd") ss >> out.crowd;
+        else if (key == "fps") out.fps = true;
         else if (key == "route") {
             int n = 0;
             float m = 0;
@@ -108,10 +112,12 @@ bool g_hardReady[scit::random::kHardIds] = {};   // v10: bin_win32\hard\<id> hol
 int g_building = 0;          // the Hard chapter being built (0: none / a Random chapter)
 int g_want = 0;              // a Hard chapter the player picked before it was ready: built first
 bool g_ownPieces = false;    // the pieces of our own are where the game reads them (importer/own_models.hpp): the Advent levels are made of them
+// The first-person mode alone plays the mod's own levels with a few creatures more where there are few.
+bool Crowded(int c) { return (scit::random::IsAdvent(c) || scit::random::IsHome(c)) && core::BlizzardOnly(core::PluginMain::Instance().GetConfig()); }
 bool HardOk(int c) {
     Info i;
     if (scit::random::OfOwnPieces(c) && !g_ownPieces) return false;
-    return ReadInfo(HardDir(c) + L"\\chapter.txt", i) && i.hard == c && i.version == scit::random::HardVersionOf(c) &&
+    return ReadInfo(HardDir(c) + L"\\chapter.txt", i) && i.hard == c && i.version == scit::random::HardVersionOf(c) && (!Crowded(c) || i.crowd == scit::random::kCrowdBuilder) &&
            Exists(HardDir(c) + L"\\levels\\60" + std::to_wstring(scit::random::FirstLevelOf(c)) + L".dat");
 }
 
@@ -437,6 +443,9 @@ bool InstallHard(int c) {
         while (FindNextFileW(h, &fd));
         FindClose(h);
     }
+    info.fps = Crowded(c);
+    int crowded = 0;
+    for (int l = 1; info.fps && l <= 4; ++l) crowded += CopyFileW((dir + L"\\levels\\fps60" + std::to_wstring(l) + L".dat").c_str(), (LevelsDir() + L"\\60" + std::to_wstring(l) + L".dat").c_str(), FALSE) != 0;
     info.tag = g_hooked ? NewTag(g_current.tag) : std::string();
     const std::wstring wt(info.tag.begin(), info.tag.end());
     h = FindFirstFileW((dir + L"\\textures\\lmaps_60?_??.dds").c_str(), &fd);
@@ -451,10 +460,11 @@ bool InstallHard(int c) {
     }
     if (!CopyFileW((dir + L"\\chapter.txt").c_str(), CurrentInfoPath().c_str(), FALSE)) return false;
     if (!info.tag.empty()) std::ofstream(CurrentInfoPath(), std::ios::app) << "tag " << info.tag << "\n";
+    if (info.fps) std::ofstream(CurrentInfoPath(), std::ios::app) << "fps\n";
     g_current = info;
     SetTag(info.tag);
     ApplyHardTheme(c);
-    Log("Hard chapter %d in place: %d level files, %d lightmap pages", c, levels, pages);
+    Log("Hard chapter %d in place: %d level files (%d with more creatures), %d lightmap pages", c, levels, crowded, pages);
     return levels >= (scit::random::IsRosso(c) ? 6 : 12);
 }
 
@@ -560,7 +570,7 @@ bool StartHard(int c) {
     if (!scit::random::HardExists(c)) return false;
     if (g_hardReady[c]) {
         // The same chapter again: its files are in place already (same pages, same names).
-        if (g_current.hard == c && g_current.version == scit::random::HardVersionOf(c) && Exists(LevelsDir() + L"\\604.dat")) { ApplyHardTheme(c); Log("Hard chapter %d again", c); return true; }
+        if (g_current.hard == c && g_current.version == scit::random::HardVersionOf(c) && g_current.fps == Crowded(c) && Exists(LevelsDir() + L"\\604.dat")) { ApplyHardTheme(c); Log("Hard chapter %d again", c); return true; }
         if (InstallHard(c)) return true;
         Notify(HardName(c) + " could not be put in place (see scit-enhanced.log)", 6.0);
         return false;

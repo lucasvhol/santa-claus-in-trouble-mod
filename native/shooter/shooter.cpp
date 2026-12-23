@@ -335,7 +335,7 @@ void MouseScale(uint8_t* manager, bool plain) {
 }
 
 // ---- a level's own count, and the bests (scit-blizzard.ini beside the game) ----
-struct LevelCount { int creatures = 0; uint32_t shots = 0, hits = 0, kills = 0; float time = 0.f; bool done = false; };
+struct LevelCount { bool counted = false; int creatures = 0; uint32_t shots = 0, hits = 0, kills = 0; float time = 0.f; bool done = false; };
 LevelCount g_lvl;
 Summary g_summary;
 bool g_trial=false;
@@ -2756,7 +2756,8 @@ void Frame(double dtIn) {
         g_episode = e;
         g_levelNo = l;
         // v61: the weapons come with the levels. What the levels before held is his; this one may hide the next.
-        if (const int own = gameplay::random_chapter::CurrentHard(); e > 5 && scit::random::IsRosso(own)) g_countsAs = std::min(own - scit::random::kRosso, 5);   // his next chapter comes by Continue
+        if (const int own = gameplay::random_chapter::CurrentHard(); e > 5 && (scit::random::IsRosso(own) || scit::random::IsHome(own) || scit::random::IsAdvent(own)))
+            g_countsAs = std::min(scit::random::HardChapterOf(own), 5);   // the next chapter comes by Continue; the calendar has seven
         const int cut = e > 5 && scit::random::IsCut(gameplay::random_chapter::CurrentHard()) ? scit::random::HardChapterOf(gameplay::random_chapter::CurrentHard()) : 0;
         if (cut) g_countsAs = cut;   // v112: an original level all the same, with that level's weapons
         g_kit.clips = core::PluginMain::Instance().GetConfig().blizzard_reload;   // v62
@@ -2800,10 +2801,11 @@ void Frame(double dtIn) {
     g_time += dt;
     const bool playing = Playing();
     if (playing) g_lvl.time += dt;
-    if (!g_lvl.creatures && g_lvl.time > 0.2f) {   // how many there are to begin with
+    if (!g_lvl.counted && g_lvl.time > 0.2f) {   // how many there are to begin with
         std::vector<Target> all;
         Targets(all);
-        g_lvl.creatures = std::max(1, int(all.size()) + int(g_kills - g_lvl.kills));
+        g_lvl.counted = true;
+        g_lvl.creatures = int(all.size()) + int(g_kills - g_lvl.kills);   // (none on Christmas Day: the guests are no prey)
         std::vector<fights::Foe> foes;
         for (const Target& t : all) if (t.role != enemy::Role::Flyer) foes.push_back({ t.elem, t.ball[0] });
         g_fights = fights::Make(foes);

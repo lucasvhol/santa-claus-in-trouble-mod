@@ -77,6 +77,7 @@ struct BlueprintReport {
     int tiles = 0, walls = 0, records = 0, presents[3] = {}, creatures = 0, saves = 0;
     float length = 0;                        // m from the start to the exit, the shortest way
     std::vector<std::string> problems;       // empty = fine
+    std::vector<std::pair<level::Record, level::Path>> crowd;        // more creatures, for the first-person mode only (blueprint_crowd.inc)
     std::string route;                       // the places of the shortest way (for the designer)
 };
 
