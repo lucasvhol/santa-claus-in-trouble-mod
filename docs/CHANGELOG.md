@@ -3,6 +3,17 @@
 ## Unreleased: Rewrapped
 
 - The mod is called **Rewrapped** now (it was SCIT HD Enhanced). Its files and settings keep their names, so nothing has to be set again.
+- **Naughty creatures attack as they do in Blizzard**: falling icicles, fire, waves of snow, rolling snowballs and diving ravens have the game's own effect
+  pictures and new models. The ground glows and the ring closes in before it burns, a snowflake lies where ice will land, and a gold star shines when it
+  is time to act. What an attack does has not changed.
+- **Rosso's levels from the menu**: *New Game > His Own Levels* asks for the folder of your copy of *Rosso Rabbit in Trouble* and makes them while you
+  play on. His levels have his own sound effects now.
+- **Santa is livelier** (Model: Rewrapped): his sack, boots, buckle, beard and hair move with him, there are new jumps, falls and landings, he sways on things that
+  move, cheers at the last present and shivers when left standing. Looks only.
+- **The finder and the list of checkpoints have a new look**: a small compass with the present in it, how far it is and whether higher or lower.
+- **Picture fixes**: mountains, trees and pillars no longer pop in and out as you turn; the blue triangle beside campfires is gone; no grey patch over
+  Santa's boot; a coloured suit no longer colours his cheeks and nose.
+- **Closing the game** always gives the screen and the mouse back, also if the game hangs while it ends.
 - **New music, composed for every level**: *Starlight* (wonder and hope: harp, flute, soft voices), *Nocturne* (longing and mystery: low bells, cello,
   glassy echoes) and *Fireside* (comfort and memories: soft piano, warm strings, a music box). Each has 93 pieces of 2 to 3 minutes: one for every level of
   Santa, The Long Way Home, the Advent Calendar and Rosso Rabbit, for Long Night, the menu and the results, and an ending for each of the four sets.
@@ -63,6 +74,20 @@
   - Not in it yet: levels of its own (it uses the game's), creatures fighting each other, co-op.
 - Developer: `scit_shooter_view <out.bmp> [weapon 0..7] [centre]` draws a weapon in six moments without the game;
   `SCIT_UI_PREVIEW=blizzard<0..7>|blizzardend d3d9_harness --ui-shot <file.bmp>` shows the HUD and the summary.
+
+### v98 Rosso Rabbit's levels, and the first-person view
+
+- **Rosso Rabbit's levels** in both modes: *Rosso Rabbit* among the levels of *Play Platform* and *Play Blizzard*, five chapters and an
+  Easter Garden. They are made on your PC from your own copy of *Rosso Rabbit in Trouble*: run `scit-rosso.exe` once.
+- **Rosso's creatures fight back**: each behaves like the creature of Santa's game that moves the way it does. They notice, warn, chase,
+  rush, leap and throw by the same rules, on the ground and in Blizzard; the flying and rolling ones keep to their own paths.
+- **View: First person** on *Play Platform* and in *Settings > Camera & Controls*: the platform game with its own rules, seen through the
+  hero's eyes. No weapons; his two hands are in the picture and move with his own running, jumping and falling. His shadow stays, so
+  a landing can be judged. Off in every preset.
+- *My styles* is no longer on *Play Platform* (it stays on *Settings > Game*): the page had no room for five settings and it.
+- **Co-op says what comes next.** The list of online friends is gone: *Invite through Steam* opens Steam's own. Once your friend is there the
+  Co-op page opens by itself, and whoever leads has *Choose a level* on it. The partner's game now follows into the level from inside the
+  mod's menu too, and a friend you invited can join with *Friends can join* off.
 
 ### v97 Audit: menus, animations, chapters
 

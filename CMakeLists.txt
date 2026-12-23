@@ -5,7 +5,7 @@ project(scit_hd_enhanced VERSION 1.0.0 LANGUAGES CXX RC)
 # The mod's version: the only place it is written down. A release tag must be "v" + this.
 set(SCIT_VERSION "1.0.0-beta.6")
 # The Definitive edition counts its own versions.
-option(SCIT_DEFINITIVE "Build the Definitive edition" ON)
+option(SCIT_DEFINITIVE "Build the Definitive edition" OFF)
 if(SCIT_DEFINITIVE)
     set(SCIT_VERSION "0.2.0-beta.1")
 endif()
