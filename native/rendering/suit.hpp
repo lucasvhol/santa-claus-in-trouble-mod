@@ -8,7 +8,7 @@ namespace scit::core { struct ModConfig; }
 
 namespace scit::rendering::suit {
 
-constexpr int kColours = 5;                  // 0 original, 1 green, 2 blue, 3 gold, 4 rainbow
+constexpr int kColours = 9;                  // anim::skin::kSuitColours: 0 original, 1 green, 2 blue, 3 gold, 4 rainbow, 5 purple, 6 pink, 7 white, 8 black
 void OnFrame(IDirect3DDevice9* dev, const core::ModConfig& cfg);   // once per frame: loads and uploads
 void BeforeDraw(IDirect3DDevice9* dev, UINT numVertices, UINT primCount);
 void AfterDraw(IDirect3DDevice9* dev);       // puts the game's texture back

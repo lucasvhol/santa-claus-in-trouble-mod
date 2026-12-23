@@ -52,16 +52,20 @@ bool ReadBone(Layout l, const float* regs, Bone34& out);
 void WriteBone(Layout l, const Bone34& b, float* regs);
 
 // ---- the suit ----
-// Precomputed mask of red-suit pixels so recolouring to new hues skips the full-image scan and flood fill.
-struct SuitMask {
-    struct Pixel { uint32_t index; float k, hue; };
-    std::vector<Pixel> pixels;
-};
-SuitMask BuildSuitMask(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t h);
-size_t RecolourWithMask(std::vector<uint8_t>& rgba, const SuitMask& mask, float hueShift);
-// Saturated reds turn by `hueShift` degrees (skin, white fur, the black belt and gold stay). RGBA8.
-// Returns how many pixels changed.
-size_t RecolourSuit(std::vector<uint8_t>& rgba, uint32_t w, uint32_t h, float hueShift);
+// The colours of his clothes, by suit_colour. A dye is what the clothes have at a moment: 0 none, a colour's number, or kRainbowDye + a step.
+constexpr int kSuitColours = 9, kRainbow = 4, kRainbowSteps = 18, kRainbowDye = 100;
+struct SuitColour { const wchar_t* name; uint8_t rgb[3]; };   // rgb: the cloth at its middle brightness
+const SuitColour& SuitColourOf(int i);
+constexpr int kSuitOrder[kSuitColours] = { 0, 1, 2, 3, 5, 6, 7, 8, kRainbow };   // as the menus show them
+int DyeNow(int colour, uint64_t ms);             // rainbow: a step every 0.9 s
+void DyeColour(int dye, uint8_t rgb[3]);
+void HueColour(float degrees, uint8_t rgb[3]);   // a cloth colour of that hue
+// The clothes in Santa's texture: coat, trousers, hat and the insides of the sleeves, by where they are on it, so that his face, belt, buckle,
+// gloves and boots never change.
+struct Cloth { std::vector<uint8_t> k; float middle = 0.f; size_t pixels = 0; };   // k: how much of each pixel is cloth, 0..255
+Cloth FindCloth(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t h);
+// `from` in another colour. Folds, shading and the weave stay. `to` may be `from`.
+void DyeCloth(const std::vector<uint8_t>& from, const Cloth& cloth, const uint8_t rgb[3], std::vector<uint8_t>& to);
 
 // v22.2: polished boots: crisper leather, a soft shine on the toes, a dark sole with a clean edge. The mesh says which part
 // of the texture is boot and where on it. Returns how many pixels changed (0: the mesh is unreadable).

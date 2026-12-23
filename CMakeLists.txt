@@ -206,6 +206,7 @@ add_library(scit_core STATIC
     native/rendering/banners.cpp
     native/rendering/logos.cpp
     native/overlay/overlay_renderer.cpp
+    native/overlay/clean_text.cpp
     native/game/game_api.cpp
     native/menu/menu_files.cpp
     native/menu/native_menu.cpp

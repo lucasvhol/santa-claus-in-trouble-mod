@@ -7,21 +7,13 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
     const D3DCOLOR kInk = 0xff5c4d45, kSoft = 0xff86756a, kOlive = 0xff8d9b2c, kOliveDeep = 0xff5f6c12, kRim = 0xff8f7a66, kRed = 0xffaf2130, kGold = 0xffffd66e,
                    kCream = 0xfffffbe8, kPaper = 0xfffffaf0, kPaperLow = 0xffefe2cc;
     const auto place = [&](const fr::Box& b) { const float x = std::round(fit.x + b.x * u), y = std::round(fit.y + b.y * u); return fr::Box{ x, y, std::round(fit.x + (b.x + b.w) * u) - x, std::round(fit.y + (b.y + b.h) * u) - y }; };
-    // The bundled Inika, from the drawn size nearest above: the game's own font picture is made for small words and gets soft at these.
-    const auto face = [&](float px) { for (const FontId f : { FontId::GameSmall, FontId::GameBody }) if (px <= kFontSpecs[int(f)].units * atlas_scale_ + 0.5f) return f; return FontId::GameTitle; };
-    const auto wide = [&](float px, const std::string& s) { const FontId f = face(px); return Measure(f, s) * px / (kFontSpecs[int(f)].units * atlas_scale_); };
+    RegisterGameFont();
+    clean_.Ready();
+    clean_.Begin(device, H);
+    const auto wide = [&](float px, const std::string& s) { return clean_.Measure(px, s); };
     const auto ink = [&](float px, float x, float cy, const std::string& s, D3DCOLOR c) {
-        const FontId f = face(px);
-        const FontData& fd = fonts_[int(f)];
-        const float k = px / (kFontSpecs[int(f)].units * atlas_scale_), top = cy - fd.height * k * 0.5f;
-        UseTex(atlas_);
-        for (size_t i = 0; i < s.size();) {
-            const uint32_t cp = NextCodepoint(s, i);
-            const Glyph* g = fd.Find(cp);
-            if (!g && !(g = fd.Find('?'))) continue;
-            if (cp != ' ') Quad(x + g->xoff * k, top, x + (g->xoff + g->w) * k, top + g->h * k, g->u0, g->v0, g->u1, g->v1, c, c);
-            x += g->advance * k;
-        }
+        UseTex(clean_.Texture());
+        clean_.Lay(px, x, cy, s, [&](const CleanText::Glyph& g, float gx, float gy) { QuadRaw(gx, gy, gx + float(g.w), gy + float(g.h), g.u0, g.v0, g.u1, g.v1, c, c); });
     };
     const auto shrink = [&](float px, float room, const std::string& s) { const float w = wide(px, s); return w > room && w > 0.f ? px * room / w : px; };
     const auto left = [&](float px, float x, float cy, const std::string& s, D3DCOLOR c) {
@@ -100,16 +92,22 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
         const int n = int(name.size());
         edge(b, on, r);
         RoundRect(b.x, b.y, b.w, b.h, r, kPaper, kPaperLow);
+        float size = (line ? 26.f : 24.f) * u, under = 19.f * u;   // one size for all of them
+        for (int i = 0; i < n; ++i) {
+            const float room = place(fr::Part(at, n, i)).w - 14.f * u;
+            size = shrink(size, room, name[size_t(i)]);
+            if (line) under = shrink(under, room, (*line)[size_t(i)]);
+        }
         for (int i = 0; i < n; ++i) {
             const auto p = place(fr::Part(at, n, i));
-            const float g = 2.f * u, cx = p.x + p.w * 0.5f, room = p.w - 14.f * u;
+            const float g = 2.f * u, cx = p.x + p.w * 0.5f;
             const bool is = i == now;
             if (is) RoundRect(p.x + g, p.y, p.w - 2 * g, p.h, 11.f * u, kOlive, kOliveDeep);
             else if (on && v.part == i) RoundRect(p.x + g, p.y, p.w - 2 * g, p.h, 11.f * u, 0x40c8b48c);
             if (line) {
-                middle(shrink(26.f * u, room, name[size_t(i)]), cx, p.y + p.h * 0.34f, name[size_t(i)], is ? kCream : 0xff6a5a50);
-                middle(shrink(19.f * u, room, (*line)[size_t(i)]), cx, p.y + p.h * 0.70f, (*line)[size_t(i)], is ? 0xffeef0c4 : kSoft);
-            } else middle(shrink(26.f * u, room, name[size_t(i)]), cx, p.y + p.h * 0.5f, name[size_t(i)], is ? kCream : 0xff6a5a50);
+                middle(size, cx, p.y + p.h * 0.34f, name[size_t(i)], is ? kCream : 0xff6a5a50);
+                middle(under, cx, p.y + p.h * 0.70f, (*line)[size_t(i)], is ? 0xffeef0c4 : kSoft);
+            } else middle(size, cx, p.y + p.h * 0.5f, name[size_t(i)], is ? kCream : 0xff6a5a50);
             UseTex(atlas_);
         }
     };
@@ -297,6 +295,18 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
                     middle(shrink(22.f * u, q.w - 12.f * u, k.names[size_t(o)]), q.x + q.w * 0.5f, q.y + q.h * 0.5f, k.names[size_t(o)], is ? kCream : 0xff6a5a50);
                     UseTex(atlas_);
                 }
+            } else if (k.kind == R::Swatches) {
+                const float word = shrink(22.f * u, 96.f * u, k.value);
+                left(word, p.x - 14.f * u - wide(word, k.value), cy, k.value, kOliveDeep);
+                for (int o = 0; o < int(k.colours.size()); ++o) {
+                    const auto q = place(fr::Part(at, int(k.colours.size()), o));
+                    const float x = q.x + q.w * 0.5f, r = 14.f * u;
+                    const bool is = o == k.now, hot = on && v.part == o;
+                    if (is) { Circle(x, cy, r + 5.5f * u, 0xffc9303f); Circle(x, cy, r + 3.f * u, kPaper); }
+                    else Circle(x, cy, r + (hot ? 3.5f : 2.f) * u, hot ? 0xffe0a53c : kRim);
+                    if (k.colours[size_t(o)]) { Circle(x, cy, r, 0xff000000 | k.colours[size_t(o)]); Circle(x - r * 0.28f, cy - r * 0.32f, r * 0.42f, 0x38ffffff); }
+                    else { static constexpr D3DCOLOR bow[] = { 0xffc33a32, 0xffe09a2c, 0xffd8cc3c, 0xff3f9a46, 0xff3460b4, 0xff7a3a9c }; for (int n = 0; n < 6; ++n) Circle(x, cy, r * float(6 - n) / 6.f, bow[n]); }
+                }
             } else if (k.kind == R::Step) {
                 RoundRect(p.x - 2.f * u, p.y - 2.f * u, p.w + 4.f * u, p.h + 4.f * u, 14.f * u, 0xffb8a48f);
                 RoundRect(p.x, p.y, p.w, p.h, 12.f * u, kPaper, kPaperLow);
@@ -366,11 +376,11 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
             QuadRaw(b.x, b.y, b.x + b.w, b.y + b.h, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
             UseTex(atlas_);
         } else RoundRect(b.x, b.y, b.w, b.h, r, 0xff17284e, 0xff35507e);
-        const float side = 396.f * u, cx = b.x + b.w * 0.5f;
+        const float side = 344.f * u, cx = b.x + b.w * 0.5f;
         RoundRect(cx - side * 0.2f, floor - 18.f * u, side * 0.4f, 16.f * u, 8.f * u, 0x50202028);
         if (IDirect3DTexture9* p = rendering::portraits::Get(device, v.who, true, cfg)) {
             UseTex(p);
-            QuadRaw(cx - side * 0.5f, floor - side + 46.f * u, cx + side * 0.5f, floor + 46.f * u, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
+            QuadRaw(cx - side * 0.5f, floor - side + 40.f * u, cx + side * 0.5f, floor + 40.f * u, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
             UseTex(atlas_);
         }
         RoundRect(b.x, floor, b.w, foot, r, kOlive, kOliveDeep);
@@ -379,7 +389,12 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
         middle(30.f * u, cx, floor + foot * 0.53f, "Santa", kCream);
         UseTex(atlas_);
     }
+    for (const auto& [box, id, label] : { std::tuple{ fr::kLookBox, int(fr::kLook), "Model" }, { fr::kAnimBox, int(fr::kAnim), "Animation" } }) {
+        const auto b = place(box);
+        left(shrink(22.f * u, b.x - place(fr::kHero).x - 10.f * u, "Animation"), place(fr::kHero).x, b.y + b.h * 0.5f, label, v.focus == id ? kRed : kInk);
+    }
     options(fr::kLookBox, { "HD", "Enhanced" }, nullptr, v.look, v.focus == fr::kLook);
+    options(fr::kAnimBox, { "Original", "Smooth", "Expressive" }, nullptr, v.anims, v.focus == fr::kAnim);
     {
         const auto b = place(fr::kCard);
         banner(b, v.card.scene, v.card.seed, v.card.day, false, v.card.here, 14.f * u);

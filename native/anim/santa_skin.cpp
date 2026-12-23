@@ -258,92 +258,61 @@ void WriteBone(Layout l, const Bone34& b, float* regs) {
 }
 
 // ---- the suit ----
-SuitMask BuildSuitMask(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t h) {
-    // The suit is a deep, strongly saturated red in large areas; the cheeks are small red spots, the nose
-    // and the sack brown, the buckle gold. So: red enough (hue, saturation, soft edges), and part of a
-    // connected red area of at least 0.5 % of the texture.
-    SuitMask mask;
-    auto ramp = [](float v, float a, float b) { return std::clamp((v - a) / (b - a), 0.f, 1.f); };
+const SuitColour& SuitColourOf(int i) {
+    static const SuitColour kColour[kSuitColours] = { { L"Red", { 111, 28, 8 } }, { L"Green", { 30, 92, 38 } }, { L"Blue", { 32, 62, 140 } }, { L"Gold", { 168, 116, 24 } }, { L"Rainbow", { 111, 28, 8 } },
+                                                      { L"Purple", { 88, 38, 122 } }, { L"Pink", { 186, 82, 122 } }, { L"White", { 164, 167, 174 } }, { L"Black", { 40, 40, 46 } } };
+    return kColour[std::clamp(i, 0, kSuitColours - 1)];
+}
+int DyeNow(int colour, uint64_t ms) { return colour == kRainbow ? kRainbowDye + int(ms / 900 % kRainbowSteps) : std::clamp(colour, 0, kSuitColours - 1); }
+void HueColour(float degrees, uint8_t rgb[3]) {
+    for (int c = 0; c < 3; ++c) {   // saturation 0.75
+        const float d = std::fabs(std::fmod(degrees - 120.f * float(c) + 900.f, 360.f) - 180.f), full = std::clamp(2.f - d / 60.f, 0.f, 1.f);
+        rgb[c] = uint8_t(std::lround(128.f * (0.25f + 0.75f * full)));
+    }
+}
+void DyeColour(int dye, uint8_t rgb[3]) {
+    if (dye >= kRainbowDye) HueColour(360.f * float(dye - kRainbowDye) / float(kRainbowSteps), rgb);
+    else std::memcpy(rgb, SuitColourOf(dye).rgb, 3);
+}
+Cloth FindCloth(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t h) {
+    Cloth cloth;
     const size_t n = size_t(w) * h;
-    if (rgba.size() < n * 4 || n == 0) return mask;
-    std::vector<float> k(n, 0.f);
-    std::vector<float> hue(n, 0.f);
-    for (size_t p = 0; p < n; ++p) {
-        const float r = rgba[p * 4] / 255.f, g = rgba[p * 4 + 1] / 255.f, b = rgba[p * 4 + 2] / 255.f;
-        const float mx = std::max({ r, g, b }), mn = std::min({ r, g, b }), d = mx - mn;
-        if (mx < 0.06f || d <= 0.f || mx != r) continue;
-        float hh = 60.f * std::fmod((g - b) / d, 6.f);
-        if (hh > 180.f) hh -= 360.f;
-        if (hh < -180.f) hh += 360.f;
-        hue[p] = hh;
-        k[p] = ramp(d / mx, 0.5f, 0.62f) * (1.f - ramp(std::fabs(hh), 20.f, 24.f));
+    if (rgba.size() < n * 4 || !n) return cloth;
+    cloth.k.assign(n, 0);
+    const auto ramp = [](float v, float a, float b) { return std::clamp((v - a) / (b - a), 0.f, 1.f); };
+    double sum = 0;
+    for (uint32_t y = 0; y < h; ++y) for (uint32_t x = 0; x < w; ++x) {
+        const float u = (float(x) + 0.5f) / float(w), v = (float(y) + 0.5f) / float(h);
+        const bool suit = v < 0.712f && u > (v < 0.27f ? 0.255f : v < 0.59f ? 0.375f : 0.388f) && u < 0.876f;   // left of it: a glove, a cuff, his face and his cheeks
+        const bool hat = v > 0.752f && u > 0.06f && u < 0.5425f && (u > 0.388f || v > 0.785f);                  // above its brim: his cheeks again
+        const bool sleeve = u < 0.056f && v > 0.745f;
+        if (!suit && !hat && !sleeve) continue;
+        const uint8_t* p = rgba.data() + (size_t(y) * w + x) * 4;
+        const float r = p[0], g = p[1], b = p[2], mx = std::max({ r, g, b }), mn = std::min({ r, g, b }), d = mx - mn;
+        if (mx != r || d <= 0.f || r < 14.f) continue;   // (the belt and the deepest folds are black in every colour)
+        const float hue = 60.f * (g - b) / d, k = ramp(d / mx, 0.30f, 0.48f) * (1.f - ramp(std::fabs(hue), 30.f, 38.f)) * ramp(r, 14.f, 34.f);   // not the grey round it, not the gold of the buckle
+        if (k <= 0.f) continue;
+        cloth.k[size_t(y) * w + x] = uint8_t(std::lround(k * 255.f));
+        if (k > 0.5f) { sum += r; ++cloth.pixels; }
     }
-    // Connected areas of k > 0.5 (4-neighbours); small ones (cheeks, specks) are left alone.
-    std::vector<int32_t> comp(n, -1);
-    std::vector<size_t> size;
-    std::vector<size_t> stack;
-    for (size_t p = 0; p < n; ++p) {
-        if (k[p] <= 0.5f || comp[p] >= 0) continue;
-        const int32_t id = int32_t(size.size());
-        size.push_back(0);
-        stack.push_back(p);
-        comp[p] = id;
-        while (!stack.empty()) {
-            const size_t q = stack.back();
-            stack.pop_back();
-            ++size[size_t(id)];
-            const size_t x = q % w, y = q / w;
-            const size_t nb[4] = { x > 0 ? q - 1 : q, x + 1 < w ? q + 1 : q, y > 0 ? q - w : q, y + 1 < h ? q + w : q };
-            for (size_t m : nb)
-                if (m != q && comp[m] < 0 && k[m] > 0.5f) { comp[m] = id; stack.push_back(m); }
-        }
-    }
-    const size_t big = n / 200;
-    // Soft edge pixels (k <= 0.5) follow a big area next to them.
-    auto inBig = [&](size_t p) { return comp[p] >= 0 && size[size_t(comp[p])] >= big; };
-    mask.pixels.reserve(n / 6);
-    for (size_t p = 0; p < n; ++p) {
-        if (k[p] <= 0.f) continue;
-        bool ok = inBig(p);
-        if (!ok && comp[p] < 0) {
-            const size_t x = p % w, y = p / w;
-            for (int dy = -2; dy <= 2 && !ok; ++dy)
-                for (int dx = -2; dx <= 2 && !ok; ++dx) {
-                    const long xx = long(x) + dx, yy = long(y) + dy;
-                    if (xx >= 0 && yy >= 0 && xx < long(w) && yy < long(h)) ok = inBig(size_t(yy) * w + size_t(xx));
-                }
-        }
-        if (ok) mask.pixels.push_back({ uint32_t(p), k[p], hue[p] });
-    }
-    return mask;
+    cloth.middle = cloth.pixels ? float(sum / double(cloth.pixels)) : 0.f;
+    return cloth;
 }
-
-size_t RecolourWithMask(std::vector<uint8_t>& rgba, const SuitMask& mask, float hueShift) {
-    size_t changed = 0;
-    for (const SuitMask::Pixel& m : mask.pixels) {
-        uint8_t* px = rgba.data() + size_t(m.index) * 4;
-        const float r = px[0] / 255.f, g = px[1] / 255.f, b = px[2] / 255.f;
-        const float mx = std::max({ r, g, b }), mn = std::min({ r, g, b }), c = mx - mn;
-        const float nh = std::fmod(m.hue + hueShift + 720.f, 360.f);
-        const float x = c * (1.f - std::fabs(std::fmod(nh / 60.f, 2.f) - 1.f));
-        float rr = 0, gg = 0, bb = 0;
-        switch (int(nh / 60.f) % 6) {
-        case 0: rr = c; gg = x; break;
-        case 1: rr = x; gg = c; break;
-        case 2: gg = c; bb = x; break;
-        case 3: gg = x; bb = c; break;
-        case 4: rr = x; bb = c; break;
-        default: rr = c; bb = x; break;
-        }
-        const float out[3] = { rr + mn, gg + mn, bb + mn }, in[3] = { r, g, b };
-        for (int c3 = 0; c3 < 3; ++c3) px[c3] = uint8_t(std::lround((in[c3] + (out[c3] - in[c3]) * m.k) * 255.f));
-        if (m.k > 0.5f) ++changed;
+void DyeCloth(const std::vector<uint8_t>& from, const Cloth& cloth, const uint8_t rgb[3], std::vector<uint8_t>& to) {
+    if (&to != &from) to = from;
+    if (cloth.k.size() * 4 > to.size() || cloth.middle <= 0.f) return;
+    uint8_t dye[256][3];   // by the brightness of the red cloth there
+    for (int i = 0; i < 256; ++i) {
+        const float s = float(i) / cloth.middle, lit = s <= 1.f ? s : 1.f + (s - 1.f) * 0.75f;
+        for (int c = 0; c < 3; ++c) dye[i][c] = uint8_t(std::lround(std::min(float(rgb[c]) * lit, 235.f)));
     }
-    return changed;
-}
-
-size_t RecolourSuit(std::vector<uint8_t>& rgba, uint32_t w, uint32_t h, float hueShift) {
-    return RecolourWithMask(rgba, BuildSuitMask(rgba, w, h), hueShift);
+    for (size_t i = 0; i < cloth.k.size(); ++i) {
+        const int k = cloth.k[i];
+        if (!k) continue;
+        uint8_t* p = to.data() + i * 4;
+        const uint8_t* d = dye[p[0]];
+        for (int c = 0; c < 3; ++c) p[c] = uint8_t((p[c] * (255 - k) + d[c] * k + 127) / 255);
+    }
 }
 
 // ---- the mesh ----

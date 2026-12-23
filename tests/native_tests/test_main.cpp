@@ -766,7 +766,7 @@ int TestChoices() {
             for (int i = 0; i < levels; ++i) items.push_back({ fr::kLevel0 + i, fr::LevelBox(i) });
         } else {
             for (int i = 0; i < fr::kChoiceRows; ++i) items.push_back({ fr::kChoice0 + i, fr::ChoiceBox(i) });
-            items.push_back({ fr::kLook, fr::kLookBox }); items.push_back({ fr::kBack, fr::kBackBox });
+            items.push_back({ fr::kLook, fr::kLookBox }); items.push_back({ fr::kAnim, fr::kAnimBox }); items.push_back({ fr::kBack, fr::kBackBox });
             items.push_back({ fr::kOriginal, fr::kOriginalBox }); items.push_back({ fr::kStart, fr::kStartBox });
         }
         const auto known = [&](int id) { for (const auto& i : items) if (i.first == id) return true; return false; };
@@ -1286,7 +1286,7 @@ int TestExperimental() {
           back.exp_low_gravity == 1 && back.exp_slide && back.exp_wall_run);
     CHECK(scit::core::ParseConfigToml("[Gameplay]\nsanta_anims = true\n").config.feet_ground && !scit::core::ParseConfigToml("[Gameplay]\ngame_mode = 0\n").config.feet_ground &&
           !scit::core::ParseConfigToml("[Gameplay]\nsanta_anims = 1\nfeet_ground = false\n").config.feet_ground);
-    CHECK(scit::core::ParseConfigToml("[Gameplay]\nsanta_anims = true\n").config.santa_anims == 1 && scit::core::ParseConfigToml("[Gameplay]\nsanta_anims = 2\n").config.santa_anims == 2);
+    CHECK(scit::core::ParseConfigToml("[Gameplay]\nsanta_anims = true\n").config.santa_anims == 1 && scit::core::ParseConfigToml("[Gameplay]\nsanta_anims = 2\n").config.santa_anims == 1);
     CHECK(scit::core::ParseConfigToml("[Gameplay]\nexp_bunny_hop = 9\nexp_low_gravity = -3\n").config.exp_bunny_hop == 2);
     return 0;
 }
@@ -1911,7 +1911,7 @@ int TestStylesV7() {
         // Start from another style: a preset must reset everything it covers.
         ps::Apply(c, (i + 3) % ps::Count());
         c.free_move = !c.free_move;
-        c.santa_anims = (c.santa_anims+1)%4;
+        c.santa_anims = c.santa_anims ? 0 : 3;
         c.santa_dash = (c.santa_dash + 1) % 3;
         c.creature_speed = 1.5f;
         c.music_source = 2;
@@ -1971,7 +1971,7 @@ int TestStylesV7() {
             c.creature_knock = 2; c.creature_quick = 1; c.creature_rush = 1; c.creature_damage = 2; c.ranks = !c.ranks;
             c.creature_sight = 2; c.creature_reach = 1; c.suit_colour = 3; c.present_combo = true; c.music_source = 2; c.coop_style = 1; c.jump_buffering = true;
             c.jump_buffer_ms = 80; c.coyote_time_override = true; c.coyote_time_ms = 300; c.air_control_scale = 0.75f; c.infinite_lives = true; c.fov_degrees = 90.f;
-            c.camera_distance = 1.2f; c.camera_height = 1.3f; c.camera_smoothing = 0.66f; c.santa_anims = 2; c.feet_ground = false; c.santa_ledge = 1; c.santa_sack = 1;
+            c.camera_distance = 1.2f; c.camera_height = 1.3f; c.camera_smoothing = 0.66f; c.santa_anims = 1; c.feet_ground = false; c.santa_ledge = 1; c.santa_sack = 1;
             c.exp_bunny_hop = 1; c.exp_wall_jump = c.exp_super_bounce = c.exp_glide = c.exp_slide = c.exp_wall_run = true; c.exp_low_gravity = 2; c.exp_ground_pound = !c.exp_ground_pound;
             c.stomp_kills = !c.stomp_kills; c.gift_finder = true; c.gift_finder_mode = 1; c.checkpoint_travel = !c.checkpoint_travel; c.pit_rescue = !c.pit_rescue;
             c.free_move = !c.free_move; c.key_strafe = true; c.santa_speed = 1.5f; c.chapter_tone = i % 2 == 0;
@@ -1990,7 +1990,7 @@ int TestStylesV7() {
                 CHECK((c.suit_colour == 3) == (st::At(to).preset > ps::kClassicPlus));
                 CHECK(st::Now(scit::core::ParseConfigToml(text(c)).config) == to);
                 auto h = c;                              // the first page's two rows don't make a mix of it, but for the two Originals
-                h.santa_anims = h.santa_anims == 2 ? 1 : 2;
+                h.santa_anims = h.santa_anims == 1 ? 3 : 1;
                 CHECK((st::Now(h) == to) == (to > 1));
                 if (c.game_mode != 5) for (int d : { 1, 2, 3 }) { h = c; ps::SetDifficulty(h, d); CHECK((st::Now(h) == to) == (to > 1)); }
                 h = c; h.first_person = true; CHECK((st::Now(h) == to) == (to > 1));
@@ -3769,20 +3769,33 @@ int TestRandomV9() {
         }
         CHECK(sk::DetectLayout(nullptr, 144) == sk::Layout::None);
 
-        // The suit: a big red area turns green, a small red spot (a cheek) and skin stay.
-        const uint32_t W = 200, H = 200;
-        std::vector<uint8_t> img(size_t(W) * H * 4, 0);
-        auto px = [&](uint32_t x, uint32_t y) { return img.data() + (size_t(y) * W + x) * 4; };
-        for (uint32_t y = 0; y < H; ++y)
-            for (uint32_t x = 0; x < W; ++x) {
-                uint8_t* pq = px(x, y);
-                const bool suit = x < 120, cheek = x >= 150 && x < 156 && y >= 20 && y < 26;
-                pq[0] = suit || cheek ? 170 : 230; pq[1] = suit || cheek ? 30 : 170; pq[2] = suit || cheek ? 25 : 140; pq[3] = 255;
-            }
-        CHECK(sk::RecolourSuit(img, W, H, 120.f) > 0);
-        CHECK(px(50, 50)[1] > px(50, 50)[0]);                       // green now
-        CHECK(px(152, 22)[0] == 170 && px(152, 22)[1] == 30);       // the cheek kept its red
-        CHECK(px(180, 150)[0] == 230 && px(180, 150)[1] == 170);    // skin untouched
+        // The suit: the clothes take the colour, with their light and shade; cheeks, face, buckle and belt keep theirs. Laid out as his texture is.
+        const uint32_t W = 512, H = 512;
+        std::vector<uint8_t> img(size_t(W) * H * 4, 0), dyed;
+        const auto put = [&](float u0, float v0, float u1, float v1, int r, int g, int b) {
+            for (uint32_t y = uint32_t(v0 * H); y < uint32_t(v1 * H); ++y) for (uint32_t x = uint32_t(u0 * W); x < uint32_t(u1 * W); ++x) { uint8_t* q = img.data() + (size_t(y) * W + x) * 4; q[0] = uint8_t(r); q[1] = uint8_t(g); q[2] = uint8_t(b); q[3] = 255; }
+        };
+        const auto of = [&](const std::vector<uint8_t>& t, float u, float v) { return t.data() + (size_t(v * H) * W + size_t(u * W)) * 4; };
+        put(0, 0, 1, 1, 184, 184, 184);
+        put(.26f, .03f, .87f, .70f, 140, 34, 12);            // coat and trousers
+        put(.45f, .10f, .50f, .20f, 60, 14, 5);              // a fold
+        put(.08f, .80f, .53f, .99f, 140, 34, 12);            // hat
+        put(.02f, .88f, .05f, .98f, 90, 20, 8);              // inside a sleeve
+        put(.05f, .28f, .33f, .60f, 196, 140, 110);          // his face
+        put(.10f, .43f, .17f, .50f, 196, 70, 58);            // a cheek there
+        put(.23f, .61f, .384f, .78f, 190, 60, 62);           // his nose and cheeks
+        put(.59f, .44f, .63f, .50f, 210, 160, 30);           // the buckle
+        const auto cloth = sk::FindCloth(img, W, H);
+        CHECK(cloth.pixels > size_t(W) * H / 4 && cloth.middle > 100.f && cloth.middle < 150.f);
+        for (int colour = 1; colour < sk::kSuitColours; ++colour) {
+            uint8_t rgb[3];
+            sk::DyeColour(colour == sk::kRainbow ? sk::kRainbowDye + 7 : colour, rgb);
+            sk::DyeCloth(img, cloth, rgb, dyed);
+            for (const auto& [u, v] : { std::pair{ .7f, .3f }, { .3f, .9f } }) for (int k = 0; k < 3; ++k) CHECK(std::abs(int(of(dyed, u, v)[k]) - int(rgb[k])) < 14);
+            for (int k = 0; k < 3; ++k) CHECK(of(dyed, .47f, .15f)[k] <= of(dyed, .7f, .3f)[k]);                                 // the fold is still darker
+            CHECK(memcmp(of(dyed, .035f, .93f), of(img, .035f, .93f), 3) != 0);
+            for (const auto& [u, v] : { std::pair{ .2f, .35f }, { .13f, .46f }, { .3f, .7f }, { .38f, .7f }, { .38f, .77f }, { .61f, .47f }, { .95f, .5f }, { .3f, .73f } }) CHECK(memcmp(of(dyed, u, v), of(img, u, v), 4) == 0);
+        }
         std::printf("  partner santa: mesh %u + %u vertices, 48 bones, pose %zu bytes (pworst %.4f)\n", parts[0].vertices, parts[1].vertices,
                     blob.size(), double(pworst));
     }

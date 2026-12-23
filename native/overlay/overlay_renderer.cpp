@@ -277,6 +277,7 @@ void OverlayRenderer::Shutdown() {
         font_tex_ = nullptr;
     }
     if(preview_tex_){preview_tex_->Release();preview_tex_=nullptr;}
+    clean_.Release();
     rendering::portraits::Release();
     if (hud_tex_) {
         hud_tex_->Release();

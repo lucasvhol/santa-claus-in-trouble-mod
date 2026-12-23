@@ -165,9 +165,10 @@ std::vector<SetCategory>& SetCategories() {
         v.back().hero = true;
         head(L"Look");
         take(L"Look", L"Suit finish", L"Model", { L"HD", L"Enhanced" });
-        take(L"Look", L"Suit colour", L"Suit");
+        put(SuitRow(L"Suit"));
+        g_setTaken.insert(L"Look/Suit colour");
         head(L"Animation");
-        take(L"Look", L"Animations", L"Style", { L"Original", L"Enhanced", L"Earlier", L"Plus" });
+        take(L"Look", L"Animations", L"Style");
         take(L"Look", L"Feet on the ground", L"Feet follow the ground");
         head(L"Extra");
         take(L"Look", L"Present combo", L"Sparkling present streaks");
@@ -321,6 +322,10 @@ void FillSettings(fr::View& p) {
             d.normal = r.range.Fraction(r.resetValue);
         } else if (d.now >= 0 && d.names.size() == 2 && r.names[0] == L"Off" && r.names[1] == L"On") d.kind = R::Switch;
         else d.kind = d.names.size() >= 2 && d.names.size() <= 4 ? R::Pills : R::Step;
+        if (r.label == L"Suit" && d.names.size() == size_t(anim::skin::kSuitColours)) {
+            d.kind = R::Swatches;
+            for (const int i : anim::skin::kSuitOrder) { const uint8_t* q = anim::skin::SuitColourOf(i).rgb; const auto lit = [](int v) { return unsigned(std::min(255, v * 5 / 4)); }; d.colours.push_back(i == anim::skin::kRainbow ? 0u : lit(q[0]) << 16 | lit(q[1]) << 8 | lit(q[2])); }
+        }
         p.rows.push_back(std::move(d));
         g_setShown.push_back(&it);
     }
@@ -368,7 +373,7 @@ void ChangeSetting(int focus, int dir, int part) {
     if (kind == R::Head || kind == R::Info) return;
     Row& r = it->row;
     if (r.display) { if (!displayUntil) oldDisplay = Cfg(); displayUntil = Now() + 15.; }
-    if (kind == R::Pills && part >= 0) { for (size_t n = 0; n < r.names.size() && r.pick() != part; ++n) r.step(1); }
+    if ((kind == R::Pills || kind == R::Swatches) && part >= 0) { for (size_t n = 0; n < r.names.size() && r.pick() != part; ++n) r.step(1); }
     else if (r.open) r.open();
     else r.step(kind == R::Step && part >= 0 ? (part ? 1 : -1) : dir);
     SettingChanged(*it, true);
@@ -456,7 +461,7 @@ bool SettingsFrame(float px, float py, int over, int part, bool click, bool held
     if (click && over >= fr::kCat0 && over < fr::kCat0 + int(v.cats.size())) { PlayMenuSound(0); ChooseCategory(over - fr::kCat0, false); return true; }
     if (click && over >= fr::kRow0) {
         const auto kind = v.rows[size_t(over - fr::kRow0)].kind;
-        if (kind != fr::View::Row::Rail) ChangeSetting(over, 1, part);   // a slider only by its own line
+        if (kind != fr::View::Row::Rail && (kind != fr::View::Row::Swatches || part >= 0)) ChangeSetting(over, 1, part);   // a slider only by its own line
         return true;
     }
     if (back && v.focus >= fr::kRow0 && !g_setMouse) { PlayMenuSound(0); FrontFocus(fr::kCat0 + g_setCat, false); return true; }   // first back to the categories

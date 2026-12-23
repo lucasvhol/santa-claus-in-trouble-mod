@@ -10,7 +10,7 @@ constexpr int kPreviewSize = 256;
 struct Studio {
     Assets actor;
     std::vector<uint8_t> source, finished;
-    anim::skin::SuitMask sourceMask, finishedMask;
+    anim::skin::Cloth sourceCloth, finishedCloth;
     std::unordered_map<std::string, Shot> shots;
     Image frame{ kPreviewSize, kPreviewSize, std::vector<uint8_t>(kPreviewSize * kPreviewSize * 3), std::vector<float>(kPreviewSize * kPreviewSize, 1e9f) };
     int finish = -1;
@@ -44,15 +44,15 @@ std::unique_ptr<Studio> OpenStudio(){
     s->source=s->actor.tex;
     s->finished=s->source;
     FinishSuit(s->finished,s->actor.tw,s->actor.th);
-    // Keep preview textures at 512x512 (still 2x oversampled for the 256x256 panel) and precompute suit masks off-thread.
+    // Keep preview textures at 512x512 (still 2x oversampled for the 256x256 panel) and find the cloth off-thread.
     uint32_t sw = s->actor.tw, sh = s->actor.th;
     DownscaleTo(s->source, sw, sh, 512);
     uint32_t fw = s->actor.tw, fh = s->actor.th;
     DownscaleTo(s->finished, fw, fh, 512);
     s->actor.tw = sw;
     s->actor.th = sh;
-    s->sourceMask = anim::skin::BuildSuitMask(s->source, sw, sh);
-    s->finishedMask = anim::skin::BuildSuitMask(s->finished, fw, fh);
+    s->sourceCloth = anim::skin::FindCloth(s->source, sw, sh);
+    s->finishedCloth = anim::skin::FindCloth(s->finished, fw, fh);
     return s;
 }
 std::future<std::unique_ptr<Studio>>& Loading(){
@@ -75,8 +75,7 @@ bool PreviewFrame(IDirect3DDevice9* device,IDirect3DTexture9*& texture,const men
     auto& s=*studio;
     const auto now=GetTickCount64();
     auto& a=s.actor;
-    const int hue=cfg.suit_colour==4?int(now/900%18)*20:std::array<int,4>{0,120,222,44}[std::clamp(cfg.suit_colour,0,3)];
-    const int key=(cfg.plusSuit?400:0)+hue;
+    const int dye=anim::skin::DyeNow(cfg.suit_colour,now), key=(cfg.plusSuit?400:0)+dye;
     bool plus=cfg.santa_anims==3;
     const char* speed[]={"1.7","6","9"};
     std::string spec;
@@ -92,7 +91,7 @@ bool PreviewFrame(IDirect3DDevice9* device,IDirect3DTexture9*& texture,const men
     if(key!=s.finish){
         a.tex=cfg.plusSuit?s.finished:s.source;
         a.tailored=cfg.plusSuit;
-        if(hue) anim::skin::RecolourWithMask(a.tex, cfg.plusSuit ? s.finishedMask : s.sourceMask, float(hue));
+        if(dye){ uint8_t rgb[3]; anim::skin::DyeColour(dye,rgb); anim::skin::DyeCloth(a.tex, cfg.plusSuit ? s.finishedCloth : s.sourceCloth, rgb, a.tex); }
         s.finish=key;
     }
     if(s.spec!=spec){

@@ -193,9 +193,9 @@ struct ModConfig {
     int rosso_look = 1;            // 0 Original (2004), 1 Enhanced
     bool rosso_sky = true;         // Rosso's levels under a day sky, without the snowfall
     bool santa_sky = false;        // v98: and Santa's
-    int santa_anims = 0;           // Santa's own run, jump, idle...: 0 the game's, 1 Enhanced, 2 Enhanced as in v20 (before the new steps)
+    int santa_anims = 0;           // Santa's own run, jump, idle...: 0 the game's, 1 Smooth, 3 Expressive (2: Smooth as in v20, no longer offered)
     bool feet_ground = false;      // v22.1: his boots fit slopes and steps (looks only)
-    int suit_colour = 0;           // v17.1 Fun: 0 original, 1 green, 2 blue, 3 gold, 4 rainbow
+    int suit_colour = 0;           // v17.1 Fun: 0 original, 1 green, 2 blue, 3 gold, 4 rainbow, 5 purple, 6 pink, 7 white, 8 black
     bool present_combo = false;    // v17.1 Fun: presents in quick succession count up, with sparkles and jingles
     // Game mode (Quick setup): 0 Original Game, 1 Creature Hunt, 2 Full Hunt, 3 Time Attack,
     // 4 Adventure (v17.1).

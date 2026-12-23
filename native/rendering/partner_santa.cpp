@@ -137,11 +137,14 @@ void LoadThread(float hue) {
         g_tex.state = -1;
         return;
     }
-    const size_t n = sk::RecolourSuit(rgba, w, h, hue);
+    const auto cloth = sk::FindCloth(rgba, w, h);
+    uint8_t rgb[3];
+    if (hue == 120.f) sk::DyeColour(1, rgb); else sk::HueColour(hue, rgb);
+    sk::DyeCloth(rgba, cloth, rgb, rgba);
     g_tex.img = overlay::skin::BuildMips(rgba, w, h);
     g_tex.w = w;
     g_tex.h = h;
-    Log("partner suit ready: %ux%u, %zu pixels turned by %.0f degrees", w, h, n, double(hue));
+    Log("partner suit ready: %ux%u, %zu pixels of cloth, %.0f degrees", w, h, cloth.pixels, double(hue));
     g_tex.state = 2;
 }
 

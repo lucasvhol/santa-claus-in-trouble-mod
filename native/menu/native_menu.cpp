@@ -29,6 +29,7 @@
 #include "core/play_styles.hpp"
 #include "core/choices.hpp"
 #include "core/score_guard.hpp"
+#include "anim/santa_skin.hpp"
 #include "menu/front.hpp"
 #include "rendering/portraits.hpp"
 #include "diagnostics/logger.hpp"
@@ -948,16 +949,26 @@ void MakeLists(std::vector<Page>& p, core::ModConfig& c) {
 bool StartLevel(int episode, int level);
 namespace {
 #include "menu/definitive_pages.inc"
+// Santa's animations: three to choose from.
+const wchar_t* const kAnimNames[3] = { L"Original", L"Smooth", L"Expressive" };
+const wchar_t* const kAnimAbout[3] = { L"The run, jump and idle of the original game.", L"A new run, jump and idle with real steps. He plays the same.", L"Smooth, with bigger strides, more arm swing and a bouncing hat. He plays the same." };
+int AnimsNow() { const int a = Cfg().santa_anims; return a == 0 ? 0 : a == 3 ? 2 : 1; }
+void SetAnims(int i) { Cfg().santa_anims = i == 2 ? 3 : i; }
+Row SuitRow(const wchar_t* label) {   // the colour of his clothes, in the menus' order
+    namespace sk = anim::skin;
+    std::vector<std::wstring> names;
+    for (const int i : sk::kSuitOrder) names.push_back(sk::SuitColourOf(i).name);
+    const auto at = [] { int k = 0; for (int i = 0; i < sk::kSuitColours; ++i) if (sk::kSuitOrder[i] == Cfg().suit_colour) k = i; return k; };
+    return Help(Choice(label, names, at, [](int i) { Cfg().suit_colour = anim::skin::kSuitOrder[i]; }), L"The colour of his coat, trousers and hat. Rainbow changes slowly. Looks only.");
+}
 std::vector<Page> BuildPages() {
     core::ModConfig& c = Cfg();
     std::vector<Page> p;
 
     // One of the biggest changes of the mod, so v42 shows it on the first page too.
-    const auto animations = [&c] {
-        return HelpEach(Choice(L"Animations", { L"Original", L"Enhanced", L"Enhanced v20", L"Enhanced Plus" }, [&c] { return c.santa_anims; }, [&c](int i) { c.santa_anims = i; }),
-                        [&c] { return c.santa_anims; },
-                        { L"Santa's own animations, as in the original game.", L"A livelier run, jump and idle, and real steps. Looks only: he moves the same.",
-                          L"Enhanced as it was in v20, before the new steps. Here to compare.", L"More expressive strides, arm swing and hat movement." });
+    const auto animations = [] {
+        return HelpEach(Choice(L"Animations", { kAnimNames[0], kAnimNames[1], kAnimNames[2] }, [] { return AnimsNow(); }, [](int i) { SetAnims(i); }),
+                        [] { return AnimsNow(); }, { kAnimAbout[0], kAnimAbout[1], kAnimAbout[2] });
     };
 
     // v74: the Style row.
@@ -1342,9 +1353,7 @@ std::vector<Page> BuildPages() {
         pg.rows.push_back(animations());
         pg.rows.push_back(HelpEach(Toggle(L"Feet on the ground", c.feet_ground), [&c] { return c.feet_ground ? 1 : 0; },
                                    { L"Santa's boots stay level, as in the original game.", L"Santa's boots fit slopes and stairs. Looks only: he moves the same." }));
-        pg.rows.push_back(Help(Choice(L"Suit colour", { L"Original", L"Green", L"Blue", L"Gold", L"Rainbow" },
-                                      [&c] { return c.suit_colour; }, [&c](int i) { c.suit_colour = i; }),
-                               L"The colour of your own Santa's suit. Rainbow changes slowly."));
+        pg.rows.push_back(SuitRow(L"Suit colour"));
         pg.rows.push_back(Help(Toggle(L"Present combo", c.present_combo),
                                L"Presents picked up quickly after each other count up, with sparkles and rising jingles."));
         p.push_back(std::move(pg));
@@ -4636,7 +4645,7 @@ std::vector<MenuText> AllTexts() {
         for (int i = 0; i < core::presets::Count(); ++i) {   // v21: the line with how it is set
             core::presets::Apply(Cfg(), i);
             for (int m = 0; m < gameplay::modes::kModeCount; ++m) { Cfg().game_mode = m; out.push_back({ MenuText::Help, HubHelp(c) }); }
-            Cfg().santa_anims = (Cfg().santa_anims+1)%4;
+            Cfg().santa_anims = Cfg().santa_anims ? 0 : 3;
             Cfg().creature_speed = 1.75f;
             Cfg().creature_fight = 2;
             Cfg().creature_where = 1;
