@@ -115,8 +115,6 @@ private:
     float GameMeasure(float px, std::string_view s) const;
     float GameH(float px) const;
     FontId GameFallback(float px) const;
-    void DrawGiftFinderSkin(float W);
-    void DrawTravelSkin(float W, float H);
     void DrawModeHud(float W, float H);
     void DrawShooter(float W, float H);   // v54 Blizzard
     void DrawNight(float W, float H);     // v60 Long Night
@@ -138,16 +136,12 @@ private:
     void Shadow(float x, float y, float w, float h, float r, float blur, uint8_t alpha);
     void Circle(float cx, float cy, float radius, D3DCOLOR c);
     void Tri(float x0, float y0, float x1, float y1, float x2, float y2, D3DCOLOR c);
-    void DrawGiftFinder(float W);
     void CleanLine(float px, float x, float cy, const std::string& s, D3DCOLOR c);   // overlay_guides.inc: the Definitive edition's guides in a level
     void PaperTag(float x, float y, float w, float h, float u, bool garden);
     void SmoothTri(float x0, float y0, float x1, float y1, float x2, float y2, D3DCOLOR c);
     void CollectIcon(int family, int kind, float cx, float cy, float h);
     void DrawCompass(IDirect3DDevice9* device, float W, float H);
     void DrawCheckpoints(IDirect3DDevice9* device, const core::ModConfig& cfg, float W, float H);
-    void DrawTravel(float W, float H);
-    void CandyRing(float cx, float cy, float r0, float r1, int segments, float phase);
-    void GiftIcon(float x, float y, float size, D3DCOLOR box, D3DCOLOR ribbon);
     void Flush(IDirect3DDevice9* device);
 
     // --- text

@@ -41,7 +41,7 @@ bool Here(int pack) {
 
 void OnCreate(void* system, const char* name, unsigned mode, void* sound, CreateFn create) {
     constexpr unsigned kInMemory = 0x800u | 0x10000000u;   // OPENMEMORY, OPENMEMORY_POINT: the name is no name
-    if (!core::kDefinitive || !name || !sound || !create || (mode & kInMemory)) return;
+    if (!name || !sound || !create || (mode & kInMemory)) return;
     const std::string n = name;
     const size_t cut = n.find_last_of("\\/");
     const std::string file = cut == std::string::npos ? n : n.substr(cut + 1);
@@ -63,8 +63,8 @@ void OnCreate(void* system, const char* name, unsigned mode, void* sound, Create
 }
 
 int PackNow() {
-    if (!core::kDefinitive) return kHd;
-    const int want = core::PluginMain::Instance().GetConfig().sound_source;
+    // (The choice is the Definitive edition's; the other mods have each game's own.)
+    const int want = core::kDefinitive ? core::PluginMain::Instance().GetConfig().sound_source : 0;
     const int pack = want == 1 ? kHd : want == 2 ? kRosso : want == 3 ? kClassic : gameplay::heroes::RossoLevel() ? kRosso : menu::OldPlaying() ? kClassic : kHd;
     return Here(pack) ? pack : kHd;
 }

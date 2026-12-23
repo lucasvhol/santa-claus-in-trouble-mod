@@ -108,6 +108,6 @@ inline void FinishSuit(std::vector<uint8_t>& rgba,unsigned w,unsigned h){
                 rgba[i]=uint8_t(std::clamp(int(src[i])+std::clamp(detail/7,-12,12)+tint,0,255));
             }
         }
-        if(core::kDefinitive)FinishThings(rgba,w,h);
+        FinishThings(rgba,w,h);
  }
 }

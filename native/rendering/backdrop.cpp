@@ -69,9 +69,10 @@ uint8_t* g_env = nullptr;
 struct Wish { bool sky = false, solid = false, bases = false, feet = false, layers = false, strays = false, valley = false, dark = false, night = false, crowns = false, drift = false; int mist = 0; float light = 0.f; };
 // The Definitive edition: Rosso's levels are a spring day and Santa's a winter night, or the other way round (World,
 // Time of day), whatever the World look is set to.
-// The platform mod has the day for Santa's levels as a part of its scenery. The Long Way Home keeps its own light (it goes from sunset to morning), and so does door 25 (its fireworks).
+// The platform mod and Blizzard have the day for Santa's levels as a part of their scenery. The Long Way Home keeps its own light (it goes from sunset to morning), and so does door 25 (its fireworks).
 bool SantaDay(const core::ModConfig& c) {
-    return c.santa_sky && (core::kDefinitive || (c.edition == 1 && c.world_enabled == 2 && !scit::random::KeepsNight(gameplay::random_chapter::CurrentHard())));
+    if (core::kDefinitive || !c.santa_sky) return c.santa_sky;
+    return (c.world_enabled == 2 || (c.world_enabled == 1 && shooter::On())) && !scit::random::KeepsNight(gameplay::random_chapter::CurrentHard());
 }
 // The Long Way Home: the hour of the level being played (random/hard_themes.hpp Sky), when its own light is on. 0: none of its levels.
 int Hour() {

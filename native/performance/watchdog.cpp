@@ -161,7 +161,13 @@ void* GameThread() { return g_thread; }
 void Start(void* window, const std::wstring& dir) {
     g_window = static_cast<HWND>(window);
     if (g_thread) return;
+#ifdef SCIT_BLIZZARD_BUILD
+    g_file = dir + L"\\scit-blizzard.freeze.txt";
+#elif defined(SCIT_DEFINITIVE_BUILD)
     g_file = dir + L"\\santa-rosso.freeze.txt";
+#else
+    g_file = dir + L"\\scit-enhanced.freeze.txt";
+#endif
     g_threadId = GetCurrentThreadId();
     if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_thread, 0, FALSE, DUPLICATE_SAME_ACCESS)) { g_thread = nullptr; return; }
     if (const HANDLE t = CreateThread(nullptr, 256 * 1024, Run, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr)) CloseHandle(t);

@@ -199,7 +199,7 @@ WrappedD3D9Device::WrappedD3D9Device(IDirect3DDevice9* real, WrappedD3D9* parent
 // behind it any more, lay over the desktop: the last picture could stay there. So the window goes first. Its messages go to
 // Windows alone meanwhile: the game would answer the lost focus with parts of itself that are being taken down.
 static void LeaveScreen(HWND w) {
-    if (!core::kDefinitive || !w || !IsWindow(w) || !IsWindowVisible(w)) return;
+    if (!w || !IsWindow(w) || !IsWindowVisible(w)) return;
     if (GetWindowThreadProcessId(w, nullptr) != GetCurrentThreadId()) { ShowWindowAsync(w, SW_HIDE); return; }
     const ULONGLONG from = GetTickCount64();
     const LONG_PTR own = SetWindowLongPtrA(w, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&DefWindowProcA));
@@ -335,7 +335,7 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::Present(CONST RECT* pSourceRect, CO
         s_logged_present = true;
         diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "d3d9", "First Present() reached");
     }
-    static const bool s_watched = core::kDefinitive && (performance::watchdog::Start(focus_hwnd_, core::PluginMain::Instance().GetBaseDirectory()), true);
+    static const bool s_watched = (performance::watchdog::Start(focus_hwnd_, core::PluginMain::Instance().GetBaseDirectory()), true);
     (void)s_watched;
     performance::watchdog::Beat();
     performance::watchdog::Mark("the mod's part of the picture");

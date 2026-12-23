@@ -609,7 +609,7 @@ int __stdcall HookPlaySound(void* system, void* sound, void* group, int paused, 
     const bool music = sound && !g_inPlayHook && sound != g_ourSound &&
                        (g_musicStreams.count(sound) || (playlist && group == playlist));
     if (!music) {
-        void* mine = core::kDefinitive && sound ? old_sounds::For(sound) : sound;
+        void* mine = sound ? old_sounds::For(sound) : sound;
         int r = reinterpret_cast<PFN_PlaySound>(g_origPlay)(system, mine, group, paused, channel);
         if (r != 0 && mine != sound) r = reinterpret_cast<PFN_PlaySound>(g_origPlay)(system, sound, group, paused, channel);   // still being read
         if (g_armedPitch > 0.f && r == 0 && channel && *channel && g_setPitch) g_pitched |= g_setPitch(*channel, g_armedPitch) == 0;
@@ -935,7 +935,7 @@ void InstallEarly() {
                            reinterpret_cast<uintptr_t>(&HookPlaySound), &g_origPlay)) return;
     if (!hm.InstallIatHook("fmod_studio_update", "music", exe, kStudioDll, kStudioUpdate,
                            reinterpret_cast<uintptr_t>(&HookUpdate), &g_origUpdate)) return;
-    if (core::kDefinitive && ImportBound(kFmodDll, kCreateSound))
+    if ((core::kDefinitive || old_sounds::Here(old_sounds::kRosso)) && ImportBound(kFmodDll, kCreateSound))
         hm.InstallIatHook("fmod_create_sound", "music", exe, kFmodDll, kCreateSound, reinterpret_cast<uintptr_t>(&HookCreateSound), &g_origCreateSound);
     g_installed = true;
 }

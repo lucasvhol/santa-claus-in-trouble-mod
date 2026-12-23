@@ -2,7 +2,7 @@
 #include <string>
 
 // v98: the PC must never be lost to a game that hangs. A thread of its own looks whether the game still draws. When it
-// stands still, where it stands is written to santa-rosso.freeze.txt; then the mouse and the screen are given back; then
+// stands still, where it stands is written to a freeze.txt beside the mod's log; then the mouse and the screen are given back; then
 // the game is ended. The same when the game was told to quit and does not go away.
 namespace scit::performance::watchdog {
 

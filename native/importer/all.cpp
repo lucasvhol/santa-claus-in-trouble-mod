@@ -116,7 +116,7 @@ void OnlyLevels(Files& files) {
         const std::string& n = it->first;
         const bool hero = starts(n, "assets/rosso") || starts(n, "assets/classicsanta") || starts(n, "assets/rh_") || starts(n, "textures/rosso") || starts(n, "textures/classicsanta");
         const bool own = n == "levels/main_menu.dat" || n == "textures/ui/rr_title.dds" || n == "textures/ui/ct_title.dds" || n == "textures/ui/ag_title.dds" || n == "textures/ui/rr_ui_main_1.dds" || n == "textures/ui/rr_ui_main_3.dds" || n == "textures/ui/rr_ui_main_5.dds" || starts(n, "../scit-sounds/") || starts(n, "../scit-music/classic/");
-        it = hero || own ? files.erase(it) : std::next(it);
+        it = hero || own || starts(n, "../scit-sounds/classic/") ? files.erase(it) : std::next(it);
     }
     if (const auto it = files.find("settings/elements.txt"); it != files.end()) {   // Rosso beside Santa in the main menu
         const size_t at = it->second.find("Element (499, \"RR_Rosso_Menu\""), end = at == std::string::npos ? at : it->second.find("}", at);

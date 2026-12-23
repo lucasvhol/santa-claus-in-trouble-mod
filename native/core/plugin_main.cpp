@@ -153,6 +153,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         config_.chapter_levels = 0;
         config_.chapter_tone = false;
         config_.practice_mode = config_.present_tracker = config_.quick_restart_enabled = config_.ranks = false;
+        if (config_.fps_limit <= 0) config_.fps_limit = 144;   // as in the other mods: there is no "off" any more
         presets::NormalizeMasters(config_);
         diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "core", "Blizzard only: the platform game plays as the original");
     }

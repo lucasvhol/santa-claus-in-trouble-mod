@@ -55,7 +55,6 @@ void ReadLife(const std::string& crf, const std::vector<std::array<float, 16>>& 
     g_body = {};
     g_life = {};
     g_beard.clear();
-    if (!core::kDefinitive) return;
     std::vector<santa_anim::Bone> bones;
     std::string err;
     if (!santa_anim::ReadSkeleton(crf, bones, err)) return;
@@ -321,7 +320,7 @@ void BeforeDraw(IDirect3DDevice9* dev, INT base, UINT numVertices, UINT primCoun
     const bool level = game::InLevel(), tip = g_bones == &ff::kSantaBones;   // tip: the game leaves out a bone of his (ff::ToeTip), everywhere and in every look
     if (!level && !tip) return;
     const bool rabbit = g_body.rabbit, plus = level && !rabbit && cfg.plusSuit && !cfg.fpsShell;
-    const bool deluxe = core::kDefinitive && g_body && (rabbit || plus), sway = core::kDefinitive && g_body && cfg.santa_anims == 3;
+    const bool deluxe = g_body && (rabbit || plus), sway = g_body && cfg.santa_anims == 3;
     const bool alive = level && (deluxe || sway) && !gameplay::first_person::Active();
     if (!cfg.feet_ground && !plus && !alive && !tip) return;
     partner_santa::BoneBlock b;
