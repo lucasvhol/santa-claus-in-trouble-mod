@@ -216,12 +216,9 @@ std::vector<Page> DefinitivePages(const std::vector<Page>& from, core::ModConfig
         pg.rows.push_back(Header(L"Screen"));
         take(pg, L"Display");
         std::erase_if(pg.rows, [](const Row& r) { return r.label == L"World look"; });
-        take(pg, L"On-screen info", { L"FPS counter", L"Mod info position" });
         Rename(pg, L"Vertical sync", L"Vertical sync", { L"Default", L"On", L"Off" });
         Rename(pg, L"Texture filtering", L"Texture sharpness", { L"Game default", L"2x", L"4x", L"8x", L"16x" });
         Rename(pg, L"Window size", L"Window size", { L"Game default", L"1280 x 720", L"1600 x 900", L"1920 x 1080", L"2560 x 1440" });
-        Rename(pg, L"FPS counter", L"Show frame rate");
-        Rename(pg, L"Mod info position", L"Frame rate corner");
         static constexpr core::WindowMode kModes[3] = { core::WindowMode::Borderless, core::WindowMode::Windowed, core::WindowMode::Exclusive };
         const auto mode = [&c] { for (int i = 0; i < 3; ++i) if (c.window_mode == kModes[i]) return i; return 0; };
         for (Row& r : pg.rows) if (r.label == L"Window") {
@@ -230,6 +227,14 @@ std::vector<Page> DefinitivePages(const std::vector<Page>& from, core::ModConfig
                            L"The whole screen for the game alone. Switching to another program is slow, and some screens flicker." });
             r.display = true;
         }
+        pg.rows.push_back(Header(L"On-screen info"));
+        pg.rows.push_back(HelpEach(Toggle(L"Left to find", c.present_tracker), [&c] { return c.present_tracker ? 1 : 0; },
+                                   { L"Only the games' own counters.", L"How many presents are still hidden in the level. In Rosso's levels: vegetables or eggs." }));
+        pg.rows.push_back(HelpEach(Toggle(L"Level timer", c.practice_mode), [&c] { return c.practice_mode ? 1 : 0; },
+                                   { L"No clock, as the games came.", L"A clock for the level you are in. No leaderboard scores." }));
+        take(pg, L"On-screen info", { L"FPS counter", L"Mod info position" });
+        Rename(pg, L"FPS counter", L"Show frame rate");
+        Rename(pg, L"Mod info position", L"Corner");
         p.push_back(std::move(pg));
     }
     {

@@ -3500,6 +3500,14 @@ int TestCreatures() {
             scit::core::presets::Definitive(fresh);
             CHECK(!fresh.AnyMove() && !fresh.free_move && !fresh.key_strafe && !fresh.stomp_kills && !fresh.gift_finder && fresh.music_source == 0 && valid(fresh));
             CHECK(c.santa_ledge == 0 && !c.AnyExtraMove());
+            CHECK(!fresh.practice_mode && !fresh.present_tracker);   // the level timer and what is left to find: off, and kept when switched on
+            for (int i = 0; i < 2; ++i) {
+                auto x = fresh;
+                (i ? x.practice_mode : x.present_tracker) = true;
+                x = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(x)).config;
+                scit::core::presets::Definitive(x);
+                CHECK(x.practice_mode == (i == 1) && x.present_tracker == (i == 0) && x.gameplay_enabled && valid(x) == (i == 0));
+            }
             for (int i = 0; i < 7; ++i) {
                 auto x = fresh;
                 (i == 0 ? x.free_move : i == 1 ? x.key_strafe : i == 2 ? x.stomp_kills : i == 3 ? x.gift_finder : i == 6 ? x.checkpoint_travel : x.ranks) = true;

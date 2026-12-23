@@ -304,7 +304,8 @@ void Definitive(ModConfig& c) {
     c.camera_free = (was.camera_free || was.camera_look) && !was.first_person;
     c.camera_look = false; c.camera_follow = was.camera_follow;
     if (was.music_mute) { c.music_mute = false; c.music_volume = 0.f; }   // the slider says it now
-    c.chapter_tone = c.ranks = c.practice_mode = c.present_tracker = c.quick_restart_enabled = c.present_combo = false;
+    c.practice_mode = was.practice_mode; c.present_tracker = was.present_tracker;   // the level timer and what is left to find: off until switched on
+    c.chapter_tone = c.ranks = c.quick_restart_enabled = c.present_combo = false;
     // Co-op: who may join, the style and its rules.
     c.coop_open = was.coop_open; c.coop_local = was.coop_local; c.coop_loopback = was.coop_loopback;
     c.coop_style = was.coop_style; c.coop_bubble = was.coop_bubble; c.coop_bubble_limit = was.coop_bubble_limit;

@@ -257,8 +257,11 @@ std::vector<BookSection>& BookSections() {
         take(L"Display", L"Texture Sharpness", nullptr, L"Sharper ground and walls further away.").row.names[0] = L"Default";
         head(L"Frame Rate");
         take(L"Display", L"Frame Rate Limit");
+        head(L"On-Screen Info");
+        take(L"Display", L"Left to Find");
+        take(L"Display", L"Level Timer");
         take(L"Display", L"Show Frame Rate", nullptr, L"The number of pictures a second, in a corner of the screen.");
-        when(take(L"Display", L"Frame Rate Corner", nullptr, L"Which corner of the screen the number stands in."), [&c] { return c.show_fps_counter; });
+        when(take(L"Display", L"Corner", nullptr, L"Which corner of the screen these stand in."), [&c] { return c.show_fps_counter || c.practice_mode || c.present_tracker; });
         when(head(L"Language"), [] { return gopt::g_loaded; });
         Row language{ L"Language", [] { return gopt::Words(0x80 + gopt::Language(), L"English"); }, [](int dir) { gopt::NextLanguage(dir); } };
         language.visible = [] { return gopt::g_loaded; };

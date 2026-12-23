@@ -1409,19 +1409,25 @@ void OverlayRenderer::DrawHud(IDirect3DDevice9* device, core::ModConfig& cfg, fl
     }
 
     if (cfg.gameplay_enabled && cfg.present_tracker) {
-        const auto& qst = gameplay::GameplayQol::Instance().GetState();
+        auto qst = gameplay::GameplayQol::Instance().GetState();
+        int family = gameplay::collectibles::Now();
+        // Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=counters<0 presents, 1 vegetables, 2 eggs>.
+        static const int shot = [] { char b[16]{}; return GetEnvironmentVariableA("SCIT_UI_PREVIEW", b, sizeof b) && !std::strncmp(b, "counters", 8) ? std::clamp(b[8] - '0', 0, 2) : -1; }();
+        if (shot >= 0) { qst.presents_valid = true; qst.presents_total = 117; qst.presents_collected = 80; family = shot; }
         if (qst.presents_valid) {
+            family = family == 1 && skin::HaveVegetables() ? 1 : family == 2 && skin::HaveEggs() ? 2 : 0;   // Rosso's levels: what lies about there
+            static const char* const kinds[3] = { "presents", "vegetables", "eggs" };
             const int left = qst.presents_total - qst.presents_collected;
             const std::string big = Fmt("%d", left);
             const std::string sub = left == 0 ? "ALL PRESENTS FOUND" : Fmt("OF %d PRESENTS LEFT", qst.presents_total);
             if (skin_tex_) {   // v19.2: as the game's own counters
                 const float ic = S(26), kN = S(24), kT = S(16);
-                const std::string t = left == 0 ? std::string("all presents found") : std::string("presents left");
+                const std::string t = left == 0 ? std::string("all ") + kinds[family] + " found" : std::string(kinds[family]) + " left";
                 const std::string num = left == 0 ? std::string() : big;
                 const float nw = left == 0 ? 0.f : GameMeasure(kN, num) + S(7);
                 float gx = 0.f, gy = 0.f;
                 Place(ic + S(7) + nw + GameMeasure(kT, t), ic, gx, gy);
-                SkinSpriteOutlined(skin::kPresentRainbow, gx, gy, ic, ic, kHudLine);
+                SkinSpriteOutlined(family == 1 ? skin::kCarrot : family == 2 ? skin::kEggs : skin::kPresentRainbow, gx, gy, ic, ic, kHudLine);
                 if (left != 0) GameTextOutlined(kN, gx + ic + S(7), gy + (ic - GameH(kN)) * 0.5f, num, kHudFill, kHudLine);
                 GameTextOutlined(kT, gx + ic + S(7) + nw, gy + (ic - GameH(kT)) * 0.5f, t, left == 0 ? kHudDone : kHudFill, kHudLine);
             } else {
