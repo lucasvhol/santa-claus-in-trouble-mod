@@ -81,14 +81,19 @@ double g_speedWait = 0.0;
 // Not the trolls and snowmen of the Elevator kind: they may stand on a platform that moves with them.
 bool Speeds(uint32_t behaviour, uint32_t id) { id = brain::KindOf(id); return behaviour == 9 || behaviour == 13 || behaviour == 18 || id == 8 || id == 10; }
 
-// v119 Blizzard: a sled that races round its track keeps the speed it has there.
-bool Racer(uint32_t own) { return shooter::Active() && core::PluginMain::Instance().GetConfig().blizzard_paths && shooter::guard::Races(own); }
+// v119 Blizzard: a sled that races round its track keeps the speed it has there. v121: in the platform game too, and it stays on it.
+bool g_measured = false;                // v120: the creatures' times are those of measure.hpp (the platform game outside the old Adventure modes)
+bool Racer(uint32_t own) {
+    return g_measured ? shooter::guard::Races(brain::KindOf(own))
+                      : shooter::Active() && core::PluginMain::Instance().GetConfig().blizzard_paths && shooter::guard::Races(own);
+}
 
 // v119 Blizzard: the game's own sliding penguin (behaviour 18, number 12) only goes faster along its path while he stands in
 // line with it. It becomes one that walks (13), as its sister number 11 is, and with that one of the brain's, which lets it
 // throw itself at him. Two steps, so that the game itself ends a slide it is in: it sees nobody any more and has its walking
 // speed; a moment later it is another kind. Put back as soon as the mode is over.
 // Looked up anew each time: nothing is kept of a level that may be gone.
+bool Managed(const uint8_t* elem);
 float g_slideRange = 50.f;                   // m, the type's own
 double g_slideWait = 0.0, g_slideEnds = 0.0;
 int g_slideLogs = 0;
@@ -102,6 +107,7 @@ void Sliders(bool want, double dt, bool newLevel) {
     game::ForEachElement([&](const game::Element& e) {
         if (e.type == done || (e.behaviour != 13 && e.behaviour != 18) || IdOf(e.type) != 12) return true;
         if (!want) {
+            if (e.behaviour == 13 && Managed(e.elem)) return false;   // v121: one is still on its way home
             if (e.behaviour == 13) { game::WriteF(e.type + game::kTypeRange, g_slideRange); game::WriteU32(e.type + game::kTypeBehaviour, 18); }
             done = e.type;
             return true;
@@ -127,7 +133,6 @@ void Sliders(bool want, double dt, bool newLevel) {
 // What it is to the brain: the sliding penguin that walks now is one as number 11.
 uint32_t KindNow(const game::Element& e) { const uint32_t own = IdOf(e.type); return own == 12 && e.behaviour == 13 ? 11u : brain::KindOf(own); }
 
-bool Managed(const uint8_t* elem);
 void ApplySpeed(float k, bool force) {
     const float was = g_speedNow;
     if (k == 1.f && was == 1.f) return;
@@ -195,10 +200,11 @@ struct Slot {
 };
 constexpr size_t kMax = 16;
 std::vector<Slot> g_slots;
+struct Post { uint8_t* elem; float last; bool go = false, here = true, aim = false; float age = 0.f; };   // v121: OwnThrows
+std::vector<Post> g_posts;
 int g_active = 0;                 // attacking now
 float g_platformGap = 0.f;
 measure::Turns g_turns;                 // v120: the platform game's, outside the old Adventure modes
-bool g_measured = false;
 int g_angry = 0;                  // v114: that are coming for him now
 unsigned g_angryLogs = 0, g_strikeLogs = 0;
 shooter::enemy::PatrolPace g_patrol;
@@ -247,6 +253,9 @@ brain::Rules RulesOf(const Slot& s) {
         r.follow = measure::kFollow;
         r.least = measure::kLeast;
         r.chargeSign = measure::kLastSign;
+        r.crouch = measure::kCrouch;         // v121: a leap is seen for a second, and comes down beside him
+        r.landOff = s.reach + measure::kBeside;
+        if (Racer(s.own) && !s.b.engaged) r.wait = true;
         if (g_turns.ride > 0.f) { r.clear = measure::kClear; r.roam += measure::kStepOff; if (!s.b.engaged) r.wait = true; }   // on a moving platform the level is as it was made
     }
     if (shooter::Experimental()) {
@@ -389,7 +398,7 @@ void Drop(size_t i) {
     g_slots[i] = g_slots.back();
     g_slots.pop_back();
 }
-void Clear() { g_perch = {}; g_patrol = {}; g_slots.clear(); g_active = 0; g_platformGap = 0.f; g_turns = {}; g_measured = false; g_scanWait = 0.0; }
+void Clear() { g_perch = {}; g_patrol = {}; g_posts.clear(); g_slots.clear(); g_active = 0; g_platformGap = 0.f; g_turns = {}; g_measured = false; g_scanWait = 0.0; }
 SafeStart g_safe;   // v40
 bool FrontView(const game::Vec3& me) {
     auto* w = static_cast<uint8_t*>(game::World());
@@ -402,6 +411,59 @@ bool FrontView(const game::Vec3& me) {
 }
 
 void AllHome() { for (Slot& s : g_slots) Write(s, brain::Home(s.b, g_active)); }
+
+// v121: the yetis (and Rosso's chicks) throw by the game's own clock, whoever else is at him. Here that clock waits at a third of
+// a second until it is their turn, and what they throw counts as a turn.
+void OwnThrows(float dt, const game::Vec3& me) {
+    const auto busy = [] {
+        for (const Slot& o : g_slots)
+            if (o.b.st == brain::St::Windup || o.b.st == brain::St::Lunge || o.b.st == brain::St::Charge || o.b.st == brain::St::Throw || o.b.st == brain::St::Leap) return true;
+        return false;
+    };
+    for (Post& p : g_posts) p.here = false;
+    game::ForEachElement([&](const game::Element& e) {
+        float range = 0.f, pause = 0.f, aim = 0.f;
+        if (e.behaviour != 16 || (e.flags & 3) || !Animated(e.type) || !game::ReadF(e.type + game::kTypeRange, range) || !(range > 0.1f && range < 100.f)) return true;
+        const float dx = me.x - e.pos.x, dy = me.y - e.pos.y, dz = me.z - e.pos.z, d = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (d > range + 3.f || !game::ReadF(e.elem + game::kElemLife, pause)) return true;
+        Post* p = nullptr;
+        for (Post& q : g_posts) if (q.elem == e.elem) p = &q;
+        if (!p) { if (g_posts.size() >= 32) return true; g_posts.push_back({ e.elem, pause }); p = &g_posts.back(); }
+        p->here = true;
+        float windup = 1.65f;
+        game::ReadF(e.type + game::kTypeMisc + 4, windup);
+        const float over = std::clamp(windup, 0.f, 4.f) + d / measure::kOwnBall;
+        if (pause > p->last + 0.5f) { if (!p->go) g_turns.Own(over); p->go = false; }   // it has begun
+        else if (p->go) { if ((p->age += dt) > 1.f) p->go = false; }
+        else if (pause < 0.3f) {
+            if (d < range && g_turns.MayThrow() && !busy()) { p->go = true; p->age = 0.f; g_turns.Own(pause + over); }
+            else if (game::WriteF(e.elem + game::kElemLife, 0.35f)) pause = 0.35f;
+        }
+        p->last = pause;
+        p->aim = game::ReadF(e.elem + game::kElemAim, aim) && aim > 0.f && aim < 5.f;
+        return true;
+    });
+    std::erase_if(g_posts, [](const Post& p) { return !p.here; });
+}
+// v121 Naughty: the sliding penguins walk (Sliders), so that they can come for him. What they did before they still do: with him
+// in line with its way one slides along it (0x433E04). And off its path it slides at him.
+void Penguins(const game::Vec3& me) {
+    game::ForEachElement([&](const game::Element& e) {
+        V to;
+        float speed = 0.f, roll = 0.f;
+        if (e.behaviour != 13 || (e.flags & 3) || IdOf(e.type) != 12) return true;
+        bool slides = false;
+        if (const Slot* s = Find(e.elem); s && s->b.engaged) slides = s->b.st == brain::St::Charge || s->b.st == brain::St::Lunge;
+        else if (game::ReadF(e.elem + game::kElemSpeed, speed) && game::ReadF(e.type + game::kTypeMisc, roll) && roll > 0.5f && roll < 25.f && ReadV(e.elem + game::kElemTarget, to)) {
+            const float ax = to.x - e.pos.x, ay = to.y - e.pos.y, az = to.z - e.pos.z, bx = me.x - e.pos.x, by = me.y - e.pos.y, bz = me.z - e.pos.z;
+            const float la = std::sqrt(ax * ax + ay * ay + az * az), lb = std::sqrt(bx * bx + by * by + bz * bz);
+            slides = speed == roll || (la > 0.01f && lb > 0.01f && lb < g_slideRange && (ax * bx + ay * by + az * bz) / (la * lb) > 0.8f);
+            if (slides && speed != roll) game::WriteF(e.elem + game::kElemSpeed, roll);   // until its next waypoint, as in the game
+        }
+        game::SetClip(e.elem, slides ? 2u : 0u, 0.2f);
+        return true;
+    });
+}
 
 bool g_rouseAsk = false;
 V g_rouseAt;
@@ -464,8 +526,9 @@ void Frame(bool newLevel, bool paused, double dtReal) {
     if (newLevel) { Clear(); ClearSets(); g_wasDead = false; g_logs = 0; Shelter(); }   // the old creatures are gone
     g_speedWait -= dtReal;
     const core::CreatureSet set = core::ResolveCreatures(c, together);   // v38
+    g_measured = set.fights && !core::AdventureLike(c.game_mode) && !together && !set.nightmare && !shooter::Active() && !night::Active();
     ApplySpeed(std::clamp(set.speed, 1.f, 1.75f), newLevel);
-    Sliders(shooter::Active() && c.blizzard_paths && set.fights, dtReal, newLevel);   // v119
+    Sliders((shooter::Active() && c.blizzard_paths && set.fights) || (g_measured && set.fierce), dtReal, newLevel);   // v119, v121
 
     g_rules.on = set.fights;
     g_rules.fierce = set.fierce;
@@ -489,7 +552,6 @@ void Frame(bool newLevel, bool paused, double dtReal) {
     g_rules.pace = brain::PaceOf(set.quick);
     g_rules.platformCombat = core::AdventureLike(c.game_mode) && !together && !shooter::Active() && !night::Active();
     g_rules.adventureTiming = g_rules.platformCombat && !set.nightmare;
-    g_measured = set.fights && !g_rules.platformCombat && !set.nightmare && !shooter::Active() && !night::Active();
     brain::Climb(g_rules, set.quick);   // v49
     if (set.nightmare) brain::Hunt(g_rules, game::MoveSpeed());
     if (shooter::Active()) { shooter::enemy::Rules(g_rules, game::MoveSpeed(), c.blizzard_level); shooter::enemy::Squad(g_rules, c.blizzard_level); }   // v58: the first-person mode's own
@@ -524,7 +586,12 @@ void Frame(bool newLevel, bool paused, double dtReal) {
     if (dead || paused || dtReal <= 0.0) return;
     const float dt = float(std::min(dtReal, 0.05));
     g_platformGap = std::max(0.f, g_platformGap - dt);
-    if (g_measured) { const moves::Motion m = moves::GetMotion(); g_turns.Step(dt, m.riding || ride::Active(), m.grounded); }
+    if (g_measured) {
+        const moves::Motion m = moves::GetMotion();
+        g_turns.Step(dt, m.riding || ride::Active(), m.grounded);
+        OwnThrows(dt, me);
+        if (set.fierce) Penguins(me);
+    }
     {   // v40
         const bool on = g_safe.On(), opening = on && g_safe.Opening(true), front = on && FrontView(me);
         float air = 0.f;
@@ -895,7 +962,11 @@ void Probe(void* controller) {
 }
 
 bool Managed(uint8_t* elem) { return Managed(static_cast<const uint8_t*>(elem)); }
-bool Harmless(uint8_t* elem) { const Slot* s = Find(elem); return s && (s->held || brain::Harmless(s->b)); }
+bool Harmless(uint8_t* elem) {
+    const Slot* s = Find(elem);
+    // v121: a leap is no attack: what it does once it is down is one, with a sign of its own.
+    return s && (s->held || brain::Harmless(s->b) || (g_measured && (s->b.flying || (s->b.st == brain::St::Leap && s->b.tossed) || (g_turns.peace > 0.f && brain::Preparing(s->b)))));
+}
 bool Preparing(uint8_t* elem) {
     const Slot* s = Find(elem);
     return s && g_rules.on && (g_rules.platformCombat || shooter::Active()) && brain::Preparing(s->b);
@@ -903,6 +974,42 @@ bool Preparing(uint8_t* elem) {
 void Breathe() { if (g_measured) g_turns.Hurt(); }
 bool HasHim(uint8_t* elem) { const Slot* s = Find(elem); return !g_safe.On() && (!s || s->b.engaged || s->b.noFloor); }
 bool Fair() { return !g_measured || g_turns.ride <= 0.f; }
+bool Measured() { return g_measured; }
+bool Free() { return !g_measured || g_turns.busy <= 0.f; }
+std::string Doing(const uint8_t* elem) {
+    static constexpr const char* kName[] = { "patrol", "alert", "chase", "windup", "lunge", "recover", "stagger", "return", "charge", "leap", "throw" };
+    const Slot* s = Find(elem);
+    if (!s) return "no brain";
+    char b[140];
+    std::snprintf(b, sizeof b, "%s (%d) for %.2f s%s%s%s, he has %.1f s of peace", size_t(s->b.st) < std::size(kName) ? kName[size_t(s->b.st)] : "?", int(s->b.st), double(s->b.t),
+                  s->b.engaged ? "" : ", not engaged", s->b.flying ? ", in the air" : "", s->b.open ? ", open" : "", double(g_turns.ride));
+    return b;
+}
+void Signs(std::vector<Sign>& out) {
+    out.clear();
+    if (!g_measured) return;
+    const auto top = [](const uint8_t* elem, uint32_t own, Sign& s) {
+        V at;
+        if (!ReadV(elem + game::kElemPos, at)) return false;
+        const float high = measure::MarkHigh(own, brain::KindOf(own));
+        s.at[0] = at.x; s.at[1] = at.y + high; s.at[2] = at.z;
+        s.size = high > 4.f ? 1.6f : high > 2.5f ? 1.25f : 1.f;
+        return true;
+    };
+    for (const Slot& s : g_slots) {
+        const bool strikes = brain::Danger(s.b), leaps = s.b.st == brain::St::Leap && !s.b.flying && !s.b.tossed, throws = s.b.st == brain::St::Throw && !s.b.tossed;
+        Sign m;
+        if (!s.b.engaged || !(strikes || leaps || throws) || !top(s.elem, s.own, m)) continue;
+        m.gold = strikes && g_rules.fierce;      // blue: a swing stops it at any time; gold: only in the last moment
+        if (strikes && brain::Parryable(s.b)) m.size *= 1.35f;
+        out.push_back(m);
+    }
+    for (const Post& p : g_posts) {
+        void* type = nullptr;
+        Sign m;
+        if (p.aim && game::ReadPtr(p.elem + game::kElemType, type) && type && top(p.elem, IdOf(static_cast<uint8_t*>(type)), m)) out.push_back(m);
+    }
+}
 bool CanSpecial(uint8_t* elem) {
     if (g_safe.On() || g_platformGap > 0.f || shooter::WarningBusy()) return false;
     if (g_measured) {

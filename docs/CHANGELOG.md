@@ -16,6 +16,22 @@
   - A raven stops aiming earlier, with a sound, and its body no longer hits him on the way down.
   - On a moving platform, and just after it, they leave him alone and make room where he steps off.
   - A hit costs one bell, not two: the creature that made it steps back before its touch counts again.
+- **All of them take part, and you see it coming**:
+  - **The sack hits every creature.** It went right through most ravens and through the trolls and snowmen that stand or glide, some 160 in the
+    original levels, unless Santa had hearts.
+  - **Every attack has its mark over the creature**: a blue snowflake for what a swing stops at any time (and before a leap or a throw), a gold bauble for
+    what only a swing in the last moment stops, larger in that moment. With *Nosy* creatures too.
+  - Trolls that go back and forth on a line slam the ground when he is near (Naughty). They did nothing at all. Those that stand guard where he cannot get
+    to them turn to look at him.
+  - Sliding penguins leave their track, come after him and slide at him on their belly (Naughty). They only went back and forth.
+  - A leap onto the ledge he stands on shows for a second, hurts nobody by itself and comes down beside him, not in him. The ring of snow of a landing is
+    over before that creature strikes.
+  - After a hit that cost a bell, the mere touch of a creature that is not at an attack costs nothing for a moment: it could still stand in him.
+  - Yetis wait their turn: their snowballs came by a clock of their own, also in the middle of another creature's attack.
+  - A ring of snow ends at a wall and at a gap. It came through walls and out again on the far side of a gap. Icicles, snowballs and fire only come from a
+    creature that can see him.
+  - The bears that race round a track stay on it, at their own speed. They left it at a run no one could get away from.
+- **No red rings at the end of a raven's dive**: signs meant for when the effect pictures can't be read flashed up for a moment.
 - **No more flicker** where snowy walls and castle pieces of the scenery lay in the same place, and where scenery stood behind smoke or glow.
 
 ## 1.0.0-beta.6: Rewrapped

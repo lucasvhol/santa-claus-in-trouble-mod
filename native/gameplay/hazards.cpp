@@ -30,7 +30,8 @@ using shooter::enemy::Role;
 
 // kind as shooter::ZoneView: 0 icicles about to fall, 1 a patch that burns (after its warning, drawn as 7), 2 a ring running out,
 // 3 spines, 4 a raven's icicle. v74: 6 is a rolling snowball (Roll below).
-struct Zone { Vec3 at; float radius, age, warn, life; int kind; bool hit; float grow; float ground[24]{}, here[24]{}; int probe = 0; };   // ground, here: as in shooter.cpp
+struct Zone { Vec3 at; float radius, age, warn, life; int kind; bool hit; float grow; float ground[24]{}, here[24]{}; int probe = 0;   // ground, here: as in shooter.cpp
+              measure::RingPart part[measure::kParts]{}; uint8_t* from = nullptr; float core = 0.f; };   // v121: from: who makes this ring; until it starts it stays with them. core: measure::kStandBody or 0
 struct Act { uint8_t* elem; float wait; Vec3 last; bool air, here, other; float mark = 0.f; Vec3 at{}; bool gold = false; float head = 1.6f; float near_ = 0.f; };   // mark: s a sign stands over it: it is about to do something
 struct Roll { Vec3 at; float dx, dz, left, spin; shooter::math::V3 path[12]{}; int paths = 0; float wait = 0.f; };                 // v74: a yeti's snowball on the ground: jump it, dash or swing through it
 struct Volley { uint8_t* elem; Vec3 from; int left; float wait; };  // v74: a walking snowman's three in a row
@@ -53,7 +54,7 @@ std::vector<BirdCue> g_birdCues;
 constexpr float kRollSpeed = 6.f, kRollRadius = 0.8f, kBall = measure::kThrowSpeed;
 constexpr float kBirdWarnSec = 0.78f, kBirdReturnSec = 0.9f, kBirdAimStop = measure::kDiveAim;
 std::mutex g_mu;
-std::atomic<bool> visible{};
+std::atomic<bool> visible{}, pictured{};
 std::vector<shooter::ZoneView> g_views;
 struct Seen { shooter::afx::Shot shot; bool shape = false; float ground[24]{}, here[24]{}; std::vector<shooter::math::V3> path; };
 std::vector<Seen> g_seen;
@@ -62,6 +63,10 @@ unsigned g_seed = 0x2468ACE1u, g_logs = 0;
 
 bool ReadV3(const uint8_t* p, Vec3& out) { return game::ReadF(p, out.x) && game::ReadF(p + 4, out.y) && game::ReadF(p + 8, out.z); }
 void WriteV3(uint8_t* p, const Vec3& v) { game::WriteF(p, v.x); game::WriteF(p + 4, v.y); game::WriteF(p + 8, v.z); }
+bool Still(const uint8_t* elem) {   // v121: it has no way to go
+    Vec3 from{}, to{};
+    return ReadV3(elem + game::kElemPrev, from) && ReadV3(elem + game::kElemTarget, to) && std::fabs(from.x - to.x) + std::fabs(from.y - to.y) + std::fabs(from.z - to.z) < 0.05f;
+}
 void SetBirdPose(uint8_t* elem, const Vec3& pos, float yaw) {
     WriteV3(elem + game::kElemPos, pos);
     const float rad = (180.f - yaw) * shooter::math::kDeg;
@@ -116,13 +121,26 @@ void Add(Vec3 at, float radius, float warn, float life, int kind, float grow = 0
         z.ground[j] = GroundY({ at.x + radius * std::cos(a), at.y, at.z + radius * std::sin(a) }, h) && std::fabs(h - at.y) < .55f ? (h - at.y) / radius : 99.f;
     }
 }
+// v121: nothing of the level between two places. True when that can't be told.
+bool Open(const Vec3& from, const Vec3& to) {
+    void* c = game::SantaController();
+    const float dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, l = std::sqrt(dx * dx + dy * dy + dz * dz);
+    game::ray::Hit hit;
+    return !c || !game::ray::Usable() || l < 0.02f || game::ray::Cast(c, from.x, from.y, from.z, dx / l, dy / l, dz / l, l, hit) != 1;
+}
 // The wave is snow on the ground: a few places of its ring are looked at each picture. Where the ground ends it ends too.
 void WaveGround(Zone& z, float r, float dt) {
     for (int n = 0; n < 4; ++n) {
         const int j = z.probe++ % 24;
         const float a = float(j) * 6.2831853f / 24.f, out = r + 0.4f;
         float y = 0.f;
-        const bool there = GroundY({ z.at.x + out * std::cos(a), z.at.y + 0.4f, z.at.z + out * std::sin(a) }, y) && std::fabs(y - z.at.y) < 1.1f;
+        measure::RingPart& p = z.part[j];
+        if (out < z.core) { p.ground = p.looked = out; continue; }
+        bool there = !p.over && GroundY({ z.at.x + out * std::cos(a), z.at.y + 0.4f, z.at.z + out * std::sin(a) }, y) && std::fabs(y - z.at.y) < 1.1f;
+        if (!p.over) {                       // v121: not through a wall, and not over a gap
+            const float high = z.at.y + 0.9f + std::max(0.f, z.ground[j]);
+            there = p.Step(there, !Open({ z.at.x + p.looked * std::cos(a), high, z.at.z + p.looked * std::sin(a) }, { z.at.x + out * std::cos(a), high, z.at.z + out * std::sin(a) }), out) && there;
+        }
         if (there && z.here[j] < 0.05f) z.ground[j] = y - z.at.y;
         if (there) z.ground[j] += (y - z.at.y - z.ground[j]) * 0.6f;
         z.here[j] = std::clamp(z.here[j] + (there ? 1.f : -1.f) * std::max(0.35f, 24.f * dt), 0.f, 1.f);
@@ -179,6 +197,16 @@ void See() {
     for (const Act& a : g_acts) if (a.mark > 0.f && marks < 3) {
         ++marks;
         add(a.gold ? Is::MarkGold : Is::MarkBlue, { a.at.x, a.at.y + a.head, a.at.z }, (a.gold ? 0.36f : 0.42f) * std::min(1.f, 6.f * a.mark), g_clock);
+    }
+    // v121: and over those that strike, run, leap or throw. Theirs is there without "Own attacks" too.
+    static std::vector<creature_ai::Sign> signs;
+    creature_ai::Signs(signs);
+    for (const creature_ai::Sign& s : signs) {
+        bool twice = marks >= 6;
+        for (const Act& a : g_acts) twice = twice || (a.mark > 0.f && std::hypot(a.at.x - s.at[0], a.at.z - s.at[2]) < 0.6f);
+        if (twice) continue;
+        ++marks;
+        add(s.gold ? Is::MarkGold : Is::MarkBlue, { s.at[0], s.at[1], s.at[2] }, (s.gold ? 0.36f : 0.42f) * s.size, g_clock);
     }
 }
 bool On() {
@@ -251,12 +279,14 @@ void Publish() {
         if (g_views.size() < 24) g_views.push_back({ { c.at.x, c.at.y + 1.05f, c.at.z }, 0.44f, 8, 2.0f });
     }
     visible.store(!g_views.empty() || !g_seen.empty());
+    pictured.store(!g_seen.empty());
 }
 
 } // namespace
 
 bool HasViews() { return visible.load(); }
-bool Wanted() { return On(); }
+bool HasPictures() { return pictured.load(); }
+bool Wanted() { return On() || creature_ai::Measured(); }
 bool PictureOf(const Lying& z, shooter::afx::Shot& s) {
     using shooter::afx::Is;
     s = {};
@@ -329,7 +359,12 @@ int Views(shooter::ZoneView* out, int most) {
 void Frame(bool newLevel, bool paused, double dtReal) {
     if (newLevel) { RestoreAllBirds(); g_zones.clear(); g_acts.clear(); g_rolls.clear(); g_volleys.clear(); g_logs = 0; }
     if (!On()) {
+        static bool signs = false;
         if (!g_zones.empty() || !g_acts.empty() || !g_rolls.empty() || !g_volleys.empty() || !g_birdActs.empty() || !g_birdCues.empty()) Leave();
+        const bool want = creature_ai::Measured() && game::InLevel();   // v121: only the marks over them
+        if (want && !paused && dtReal > 0.0 && dtReal <= 0.25) g_clock += float(dtReal);
+        if (want || signs) Publish();
+        signs = want;
         return;
     }
     Vec3 feet{};
@@ -357,10 +392,19 @@ void Frame(bool newLevel, bool paused, double dtReal) {
             }
             break;
         case 2: {
-            if (z.age < z.warn) break;
+            if (z.age < z.warn) {
+                uint32_t flags = 0;
+                Vec3 now{};
+                if (z.from && game::ReadU32(z.from + game::kElemFlags, flags) && (flags & 3u)) gone = true;   // v121: beaten before it came down
+                else if (z.from && ReadV3(z.from + game::kElemPos, now) && std::fabs(now.y - z.at.y) < 2.f) {
+                    float y = now.y;
+                    z.at = { now.x, z.core > 0.f ? now.y : GroundY({ now.x, now.y + 0.6f, now.z }, y) ? y : z.at.y, now.z };
+                }
+                break;
+            }
             const float r = z.grow * (z.age - z.warn);
             WaveGround(z, r, dt);
-            if (!z.hit && std::fabs(hd - r) < 0.7f && up > -1.5f && up < 0.55f) {
+            if (!z.hit && std::fabs(hd - r) < 0.7f && up > -1.5f && up < 0.55f && !z.part[measure::PartAt(feet.x - z.at.x, feet.z - z.at.z)].over) {
                 z.hit = true;
                 if (swing.open) { moves::HazardReward(feet.x, feet.y, feet.z); Log("he cuts through a ring of snow"); }
                 else if (moves::HazardHit(z.at.x, z.at.y, z.at.z)) Log("a ring of snow hits him");
@@ -427,6 +471,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
         BirdAct& b = g_birdActs[i];
         uint32_t flags = 0;
         if (!game::ReadU32(b.elem + game::kElemFlags, flags) || (flags & 3u)) {
+            RestoreBirdAct(b);               // v121: beaten in its dive: it comes back (at a checkpoint) on its own path
             g_birdActs[i] = g_birdActs.back();
             g_birdActs.pop_back();
             continue;
@@ -534,6 +579,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
             if ((e.flags & 3u) || !(game::IsCreatureBehaviour(e.behaviour) || e.behaviour == 12)) return true;
             if (!game::IsCreatureType(e.type)) return true;
             game::ReadU32(e.type + game::kTypeId, id);
+            const uint32_t own = id;
             id = brain::KindOf(id);   // Rosso's creatures as the game's own
             const Role role = shooter::enemy::RoleOf(id, e.behaviour == 12);
             const Vec3 at{ e.pos.x, e.pos.y + 0.6f, e.pos.z };
@@ -550,12 +596,31 @@ void Frame(bool newLevel, bool paused, double dtReal) {
             a->here = true;
             a->near_ = hd < 18.f && fair && creature_ai::HasHim(e.elem) ? a->near_ + dt : 0.f;   // v120: it has him for a moment first
             const bool room = a->near_ >= measure::kLook && Room(fair, large, attackers) && creature_ai::CanSpecial(e.elem);
+            if (e.elem == watched) {
+                static float told = 0.f;
+                if (told > g_clock) told = 0.f;
+                if (g_clock - told >= 1.f) {
+                    told = g_clock;
+                    float y = -99.f;
+                    GroundY(e.pos, y);
+                    const auto from = [&](float h) { game::ray::Hit r; const float l = std::max(.1f, hd); return game::ray::Cast(game::SantaController(), feet.x, feet.y + h, feet.z, (at.x - feet.x) / l, 0.f, (at.z - feet.z) / l, l, r) == 1 ? r.dist : -1.f; };
+                    Log("he is at %.1f %.1f %.1f; towards it a ray at 0.5 m meets something after %.2f m, at 0.9 %.2f, at 1.3 %.2f, at 2 %.2f, at 3 %.2f", double(feet.x), double(feet.y), double(feet.z), double(from(.5f)), double(from(.9f)), double(from(1.3f)), double(from(2.f)), double(from(3.f)));
+                    Log("%u: %.1f m, up %.1f, has him %.1f s, wait %.1f, fair %d, large %d of %d, may %d, sees %d, floor %.1f of %.1f", own, double(hd), double(up), double(a->near_), double(a->wait), int(fair), large, attackers,
+                        int(creature_ai::CanSpecial(e.elem)), int(Sees({ at.x + (feet.x - at.x) / std::max(.1f, hd) * .5f, e.pos.y + 1.1f, at.z + (feet.z - at.z) / std::max(.1f, hd) * .5f }, { feet.x, feet.y + .9f, feet.z })), double(y), double(e.pos.y));
+                }
+            }
             const bool yeti = id >= 16 && id <= 19, walker = id == 6 || id == 7 || id == 368;
+            // v121: what comes at him from afar only starts where he can see the one that does it. Not seen: it looks again in a second.
+            const auto seen = [&](float high) {
+                if (hd > 0.9f && Sees({ at.x + (feet.x - at.x) / hd * 0.5f, e.pos.y + high, at.z + (feet.z - at.z) / hd * 0.5f }, { feet.x, feet.y + 0.9f, feet.z })) return true;
+                a->wait = 1.f;
+                return false;
+            };
             if (role == Role::Brute && !yeti) {   // v74: the big troll and the bears set the ground under him alight
-                if (room && a->wait <= 0.f && creature_ai::Managed(e.elem) && hd > 4.f && hd < 12.f && std::fabs(up) < 3.f) {
+                if (room && a->wait <= 0.f && creature_ai::Managed(e.elem) && hd > 4.f && hd < 12.f && std::fabs(up) < 3.f && seen(1.4f)) {
                     a->wait = 10.f + 4.f * Chance();
                     Add(feet, 1.8f, 1.2f, 5.2f, 1);
-                    Mark(*a, 1.2f, true, 2.6f);
+                    Mark(*a, 1.2f, true, measure::MarkHigh(own, id));
                     creature_ai::StartSpecial(e.elem, .42f, 1.5f);
                     ++large;
                     game::SpawnPresentSparkle({ at.x, at.y + 1.2f, at.z }, 1);
@@ -563,10 +628,31 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                     if (++g_logs <= 20) Log("a large one sets the ground alight where he stands (%.0f m)", double(hd));
                 }
             } else if (role == Role::Rusher) {
-                if (room && a->wait <= 0.f && creature_ai::Managed(e.elem) && hd > 3.f && hd < 9.f && std::fabs(up) < 2.f) {
+                // v121: those that keep their place or glide along a line (12) did nothing at all, however near he came. They turn to him, and slam too.
+                const bool stands = e.behaviour == 12;
+                float floor = 0.f, speed = 1.f, yaw = 0.f;
+                if (stands && a->near_ > 0.f && hd > 0.3f && hd < 9.f && std::fabs(up) < 3.f && game::ReadF(e.elem + game::kElemSpeed, speed) && (speed < 0.05f || Still(e.elem)) && game::ReadF(e.elem + game::kElemYaw, yaw)) {
+                    yaw = shooter::enemy::TurnYaw(yaw, shooter::enemy::RavenYaw({ feet.x - at.x, 0.f, feet.z - at.z }), 300.f * dt);
+                    game::WriteF(e.elem + game::kElemYaw, yaw);
+                    game::WriteF(e.elem + game::kElemYawTo, yaw);
+                }
+                const bool may = stands ? hd > measure::kStandNear && hd < measure::kStandFar && GroundY(e.pos, floor) && floor > e.pos.y - 1.2f
+                                        : creature_ai::Managed(e.elem) && hd > 3.f && hd < 9.f;
+                const auto toHim = [&] {     // from him to where its body begins
+                    const float k = std::max(0.f, 1.f - (measure::kStandBody - 0.4f) / std::max(0.1f, hd));
+                    if (Sees({ feet.x, feet.y + 0.9f, feet.z }, { feet.x + (at.x - feet.x) * k, feet.y + 0.9f + (e.pos.y + 1.1f - feet.y - 0.9f) * k, feet.z + (at.z - feet.z) * k })) return true;
+                    a->wait = 1.f;
+                    return false;
+                };
+                if (room && a->wait <= 0.f && may && std::fabs(up) < 2.f && (stands ? toHim() : seen(1.1f))) {
                     a->wait = 9.f + 4.f * Chance();
+                    const size_t before = g_zones.size();
                     Add(at, measure::kSlamReach, measure::kSlamWarn, 3.f, 2, measure::kSlamSpeed);
-                    Mark(*a, measure::kSlamWarn, true, 1.9f);
+                    if (g_zones.size() > before) {
+                        g_zones.back().from = e.elem;
+                        if (stands) { g_zones.back().core = measure::kStandBody; g_zones.back().at.y = e.pos.y; }
+                    }
+                    Mark(*a, measure::kSlamWarn, true, measure::MarkHigh(own, id));
                     creature_ai::StartSpecial(e.elem, measure::kSlamWarn, measure::kSlamWarn + hd / measure::kSlamSpeed + .3f);
                     ++large;
                     game::SpawnPresentSparkle(at, 1);
@@ -586,7 +672,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                 bool diving = false;
                 for (const BirdAct& b : g_birdActs) diving = diving || b.elem == e.elem;
                 if (diving) return true;
-                if (room && a->wait <= 0.f && hd < 6.f && up > 2.5f && up < 18.f) {
+                if (room && a->wait <= 0.f && hd < 6.f && up > 2.5f && up < 18.f && (Sees(at, { feet.x, feet.y + 1.0f, feet.z }) || (a->wait = 1.f, false))) {
                     a->wait = 8.f + 4.f * Chance();
                     Add(feet, 1.4f, 1.3f, 1.3f + kLanded, 4);
                     creature_ai::StartSpecial(e.elem, 0.f, 1.6f);
@@ -625,7 +711,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                     }
                 }
             } else if (yeti && a->other) {   // v74: a yeti's turns: a snowball along the ground, then icicles
-                if (room && a->wait <= 0.f && hd > 5.f && hd < 18.f && std::fabs(up) < 1.5f) {
+                if (room && a->wait <= 0.f && hd > 5.f && hd < 18.f && std::fabs(up) < 1.5f && seen(1.1f)) {
                     a->wait = 8.f + 4.f * Chance();
                     a->other = false;
                     const float dx = (feet.x - at.x) / hd, dz = (feet.z - at.z) / hd;
@@ -653,7 +739,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                     }
                 }
             } else if (role == Role::Thrower || yeti) {
-                if (room && a->wait <= 0.f && hd > 4.f && hd < 16.f && std::fabs(up) < 5.f) {
+                if (room && a->wait <= 0.f && hd > 4.f && hd < 16.f && std::fabs(up) < 5.f && seen(yeti ? 1.6f : 1.1f)) {
                     a->other = true;
                     a->wait = 8.f + 4.f * Chance();
                     Add(feet, 2.3f, 1.4f, 1.4f + kLanded, 0);
@@ -666,7 +752,9 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                 }
             } else if (role == Role::Leaper) {
                 const bool air = creature_ai::Airborne(e.elem);
-                if (fair && a->air && !air && hd < 8.f) { Add(at, measure::kLandReach, measure::kLandWarn, 1.5f, 2, measure::kSlamSpeed); game::PlaySound("Jumper_Action", &at, 0.6f); }
+                if (fair && a->air && !air && hd < 8.f && creature_ai::Free()) {
+                    creature_ai::StartSpecial(e.elem, 0.f, measure::kLandWarn + measure::kLandReach / measure::kSlamSpeed);   // v121: a turn as any other: it strikes when the ring is out
+                    Add(at, measure::kLandReach, measure::kLandWarn, 1.5f, 2, measure::kSlamSpeed); game::PlaySound("Jumper_Action", &at, 0.6f); }
                 a->air = air;
             }
             return true;

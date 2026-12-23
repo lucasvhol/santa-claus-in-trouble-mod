@@ -2373,7 +2373,8 @@ void OverlayRenderer::DrawHearts(float, float H) {
 void OverlayRenderer::DrawHazards(float W, float H) {
     shooter::ZoneView zs[24];
     const int n = gameplay::hazards::Views(zs, 24);
-    if (n <= 0 || (gameplay::hazards::rendered && shooter::afx::Ready())) return;   // (its pictures have their marks with them)
+    // (its pictures have their marks with them. v121: also when nothing has one just now: these signs flashed up at the end of every dive)
+    if (n <= 0 || ((gameplay::hazards::rendered || !gameplay::hazards::HasPictures()) && shooter::afx::Ready())) return;
     const float hk = game::HudScale(H);
     const auto size = [&](const shooter::math::V3& at, float metres, float& x, float& y, float& px) {
         float tx = 0.f, ty = 0.f;

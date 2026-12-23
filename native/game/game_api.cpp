@@ -391,6 +391,30 @@ uint8_t* ThrowSnowball(const Vec3& from, const Vec3& at, float speed) {
     return type ? CallThrow(lvl, type, from, at, speed) : nullptr;
 }
 
+// 0x436C70: thiscall on the animated object (clip, loop, rate), the blend time in xmm3 (the compiler's own way), ret 12.
+static bool CallSetClip(void* object, uint32_t clip, float blend) {
+    void* fn = Rva<void>(0x36C70);
+    __try {
+        __asm {
+            movss xmm3, blend
+            push 0x3F800000
+            push 1
+            push clip
+            mov ecx, object
+            call fn
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+bool SetClip(uint8_t* elem, uint32_t clip, float blend) {
+    static constexpr uint8_t kSig[12] = { 0x55, 0x8B, 0xEC, 0x51, 0x53, 0x56, 0x57, 0x8B, 0xF9, 0x8B, 0x9F, 0xB0 };
+    static const bool known = g_callsReady && memcmp(Rva<uint8_t>(0x36C70), kSig, sizeof kSig) == 0;
+    void* object = nullptr;
+    uint32_t now = 0;
+    if (!known || !elem || !ReadPtr(elem + kElemObject, object) || !object || !ReadU32(static_cast<uint8_t*>(object) + 0xB4, now)) return false;
+    return now == clip || (CallSetClip(object, clip, blend) && ReadU32(static_cast<uint8_t*>(object) + 0xB4, now) && now == clip);
+}
+
 bool FirstElement(void*& first) {
     first = nullptr;
     void* lvl = Level();

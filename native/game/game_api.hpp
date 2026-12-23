@@ -107,6 +107,7 @@ constexpr uint32_t kBehaviourPresent = 6;
 constexpr uint32_t kBehaviourSavepoint = 10;
 constexpr uint32_t kBehaviourExit = 8;
 constexpr uint32_t kBehaviourBullet = 17;
+constexpr uint32_t kElemAim       = 0x74;    // s until a yeti's own ball leaves its hand, while its throwing clip runs
 constexpr uint32_t kElemLife      = 0x70;    // s a snowball still has; s until a yeti's next own throw
 // Animated, so a creature; not our own pieces that roll or wait (random/own_pieces.hpp).
 bool IsCreatureType(const uint8_t* type);
@@ -167,6 +168,8 @@ float MoveSpeed();                              // live MoveSpeed (fallback 6)
 float JumpForce();                              // live JumpForce (fallback 6.3)
 // v26: a snowball as the yetis throw it (0x4339D5). Null if it can't.
 bool CanThrowSnowball();
+// v121: another clip for a creature (0 walk, 1 idle, 2 attack), as the game does it for a sliding penguin (0x433FE3). False: it has none such.
+bool SetClip(uint8_t* elem, uint32_t clip, float blend);
 uint8_t* ThrowSnowball(const Vec3& from, const Vec3& at, float speed);
 bool PlaySound(const char* name, const Vec3* pos, float volume);
 bool SpawnPresentSparkle(const Vec3& pos, int variant);   // a present's pickup effect (variant 0/1/2)

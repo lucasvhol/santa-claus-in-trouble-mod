@@ -2762,7 +2762,7 @@ int TestCreatures() {
         for (float t = 0.f; t < me::kRide + 0.1f; t += dt) u.Step(dt, false, true);
         CHECK(u.MayStrike());
         u.Hurt();                                                            // a bell is gone: room for him
-        CHECK(!u.MayStrike() && !u.MaySpecial());
+        CHECK(!u.MayStrike() && !u.MaySpecial() && u.peace > 2.f);
         for (float t = 0.f; t < me::kBreath + 0.1f; t += dt) u.Step(dt, false, true);
         CHECK(u.MayStrike());
         // A ring of snow: seen for long enough, and a plain jump (4 m/s up or more) is over it when it comes, wherever he stands.
@@ -2835,6 +2835,69 @@ int TestCreatures() {
             CHECK(hit >= 0.f && clear_ > 0.f && clear_ < 2.9f && next_ > clear_ && next_ >= me::kBreath - 0.1f);
         }
         bad = false;                                                         // (the checks above of when a strike may begin know the older times)
+        {   // v121: a leap onto the ledge he stands on: seen for a second before anything of it counts, and it comes down beside him
+            int leaps = 0;
+            for (float h : { -2.f, 1.5f, 3.f }) for (float back : { 0.8f, 2.5f, 3.5f }) for (float r0 : { 1.7f, 2.4f }) {
+                SimFoe f = make(0.f, 2.4f);
+                f.way[0] = { 0.f, 0.f, -5.f }; f.way[1] = { 0.f, 0.f, 5.f };
+                f.pos = f.prev = f.way[0]; f.target = f.way[1];
+                const br::V m{ 3.f + back, h, 0.f };
+                const auto ray = [&](br::V p, br::V d, float len, float& dist) {
+                    if (d.y < -.9f) { dist = p.y - (p.x < 3.f ? 0.f : h); return dist >= 0.f && dist <= len ? 1 : 0; }
+                    if (d.y > .9f || (p.x < 3.f) == (p.x + d.x * len < 3.f)) return 0;
+                    const float t = (3.f - p.x) / d.x, y = p.y + d.y * t;
+                    if (t < 0.f || t > len || y > std::max(0.f, h) || y < std::min(0.f, h)) return 0;
+                    dist = t;
+                    return 1;
+                };
+                active = 0;
+                float crouch = -1.f;
+                for (float t = 0.f; t < 12.f; t += dt) {
+                    f.b.pos = f.pos;
+                    br::Rules r = naughty();
+                    r.on = r.jump = true; r.sight = 9.f; r.noise = 1;
+                    br::Climb(r, 1);
+                    r.crouch = me::kCrouch; r.landOff = r0 + me::kBeside;
+                    br::Probe(f.b, m, r, ray);
+                    const br::Out o = br::Tick(f.b, r, m, r0, f.walk, f.prev, f.target, f.speed, active, dt);
+                    if (o.place) f.pos = o.at;
+                    if (o.restore) { f.prev = f.b.prev; f.target = f.b.target; f.speed = f.walk; }
+                    else if (o.drive) { f.prev = f.pos; f.target = o.target; f.speed = o.speed; }
+                    if (o.cue == br::Cue::Crouch) { crouch = t; ++leaps; CHECK(br::HDist(f.b.leapTo, m) >= r0 + me::kBeside - 0.01f); }
+                    if (crouch >= 0.f && (f.b.st == br::St::Windup || f.b.st == br::St::Charge)) { CHECK(t - crouch >= 1.f); crouch = -1.f; }
+                    f.GameStep(dt);
+                }
+            }
+            CHECK(leaps > 5);
+            active = 0;
+        }
+        {   // v121: the ring of snow ends at a wall and at a gap, and does not come out again behind them; a step in the ground is nothing
+            me::RingPart p;
+            for (float r = 0.f; r < 8.f; r += 0.1f) CHECK(p.Step(true, false, r));
+            me::RingPart gap;
+            for (float r = 0.f; r < 8.f; r += 0.1f) gap.Step(r < 3.f || r > 4.5f, false, r);
+            CHECK(gap.over && gap.ground < 3.05f);
+            me::RingPart crack;
+            for (float r = 0.f; r < 8.f; r += 0.1f) crack.Step(r < 3.f || r > 3.4f, false, r);
+            CHECK(!crack.over);
+            me::RingPart hedge;
+            CHECK(hedge.Step(true, false, 1.f) && !hedge.Step(true, true, 1.5f) && !hedge.Step(true, false, 2.f));
+            CHECK(me::PartAt(1.f, 0.f) == 0 && me::PartAt(0.f, 1.f) == 6 && me::PartAt(-1.f, 0.f) == 12 && me::PartAt(0.f, -1.f) == 18 && me::PartAt(1.f, -0.01f) == 0);
+        }
+        {   // v121: a yeti's own snowball is a turn as any other, and then it is the others'
+            me::Turns t;
+            CHECK(t.MayThrow());
+            t.Own(3.f);
+            CHECK(!t.MayThrow() && !t.MayStrike() && !t.MaySpecial());
+            float strikes = 0.f, throws = 0.f;
+            for (float s = 0.f; s < 6.f; s += dt) { t.Step(dt, false, true); if (!strikes && t.MayStrike()) strikes = s; if (!throws && t.MayThrow()) throws = s; }
+            CHECK(strikes > 2.9f && strikes < 3.1f && throws > strikes + me::kOwnRest - 0.05f);
+            t.Special(1.5f);
+            CHECK(!t.MayThrow());
+            for (float s = 0.f; s < 1.6f; s += dt) t.Step(dt, true, false);  // (he rides: the yetis' own balls go on)
+            CHECK(t.MayThrow() && !t.MayStrike());
+            CHECK(me::MarkHigh(367, 367) > 4.f && me::MarkHigh(472, 367) < 3.f && me::MarkHigh(765, 367) < 3.f && me::MarkHigh(1, 1) < 1.5f);
+        }
     }
     {   // v24: heard from behind: it walks towards +x, he is at its back
         CHECK(br::HearAt(9.f, 2, 1.9f) > 5.3f && br::HearAt(9.f, 3, 1.9f) > 7.1f && br::HearAt(9.f, 1, 1.9f) < 3.2f && br::HearAt(9.f, 0, 1.9f) < 3.f);

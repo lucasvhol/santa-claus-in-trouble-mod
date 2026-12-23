@@ -2,6 +2,8 @@
 // v20: creatures that notice Santa, chase him and strike after a warning, and how fast all creatures are. The
 // decisions are in creature_brain.hpp. Game thread only. Off in online co-op: both players must see the same.
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace scit::gameplay::creature_ai {
 
@@ -22,6 +24,12 @@ void StartSpecial(uint8_t* elem, float hold, float over = 0.f);   // hold: s it 
 void Breathe();                                             // v120: a hit cost him a bell: room for him
 bool HasHim(uint8_t* elem);                                 // v120: it noticed him (those that never leave their place always have)
 bool Fair();                                                // v120: he has solid ground under him, and has had for a moment
+// v121: the mark over each that is about to strike, run, leap or throw (the platform game with creatures that come for him).
+struct Sign { float at[3]{}; float size = 1.f; bool gold = false; };
+void Signs(std::vector<Sign>& out);
+bool Measured();
+bool Free();                                         // nothing else is on its way to him
+std::string Doing(const uint8_t* elem);               // for the log
 bool Walled(uint8_t* elem);                          // v64: off its path with something between it and him
 bool Danger(uint8_t* elem);                          // about to strike, or striking
 bool Rushing(uint8_t* elem, float* dx = nullptr, float* dz = nullptr);   // v38: and which way

@@ -369,6 +369,11 @@ is put back right after the call. Start (0x4897C0) blends exactly two clips, so 
 - EnemyRollOver (18), 0x433E04: within `Range` and when its way (target - place) and the line to Santa agree (dot > 0.8) its speed
   becomes type +0x120 and clip 2 runs, else type +0x10C and clip 0. At exactly +0x120 it is left alone until its next waypoint.
   The waypoints go by a type flag (bit 18), not by the behaviour: with 13 written at type +0x54 it walks on as number 11 does.
+- v121, the platform game with creatures that come for him (`g_measured`): `OwnThrows` holds a yeti's +0x70 at 0.35 until `measure::Turns::MayThrow`;
+  `Penguins` does for the converted number 12 what 0x433E04 did, and starts its clips with `game::SetClip` (0x436C70: this = [element +0x0C]; clip, loop,
+  rate on the stack, blend time in xmm3; it does nothing when that clip runs already, and returns false when the creature has none such).
+  Behaviour 12 (`EnemyElevator`) has no brain: hazards.cpp gives its trolls their slam. Rays only find what is static, so on a moving platform there is no
+  floor for them and no ring.
 - Types: vector at level +0x13A8, index = number in elements.txt, the snowball is 0 (behaviour 17). Every type and its model are
   loaded at start (0x4318B0), so it works in every level.
 - `game::ThrowSnowball` does the same. Returned balls are steered in `moves.cpp` (BallsFrame).

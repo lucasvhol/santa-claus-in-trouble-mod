@@ -1596,6 +1596,8 @@ static int TouchDecide(uint8_t* type, const float* enemyPos) {
     static double insideAt = 0.0, insideSince = 0.0;
     const double touchedAt = Now();
     if (elem == inside && touchedAt - insideAt < 0.25 && touchedAt - insideSince < 3.0) { insideAt = touchedAt; return 1; }
+    static double saidAt = 0.0;
+    if (creature_ai::Measured() && game::IsCreatureType(type) && touchedAt - saidAt > 0.5) { saidAt = touchedAt; Log(LogLevel::Info, "its touch counts: %s", creature_ai::Doing(elem).c_str()); }
     if (bells::Absorb()) {   // creatures, traps and shots alike: a bell for the hit, and he goes on as he was
         if (elem != inside || touchedAt - insideAt >= 0.25 || touchedAt - insideSince >= 3.0) insideSince = touchedAt;
         if (game::IsCreatureType(type)) { inside = elem; insideAt = touchedAt; }

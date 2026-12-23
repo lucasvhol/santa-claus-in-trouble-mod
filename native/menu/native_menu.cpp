@@ -3824,10 +3824,45 @@ bool RunPadTest() {
 
 // Developer check, SCIT_CHECK_CREATURES=1: one of every kind of creature in the level, one after another. Santa is put onto its way
 // a few metres from it and stands there; the creature brain's own lines in the log tell what it does. True: done.
+game::Vec3 g_checkAt{};          // v121: he is put here, not where a place is found (x, y and z all 0: found)
+bool g_checkSwing = false;       // and swings the sack all the time
+std::vector<uint32_t> g_checkOnly;   // v121: these kinds alone, each for 14 s
 double g_checkStand = 0;   // v120: s in front of the first one that leaves its path, again after every death; 0: each kind for 7 s
 bool CheckCreatures() {
-    struct Kind { uint32_t id; uint8_t* elem; };
+    struct Kind { uint32_t id; uint8_t* elem; bool good = false; };
     static std::vector<Kind> kinds;
+    // v120: a place near it with floor there, round it and on the way to it. v121: and no fire or trap (creatures' kinds without movements).
+    const auto Spot = [](const game::Element& e, game::Vec3* out) {
+        void* self = game::SantaController();
+        if (!self || shooter::Active()) return false;
+        static std::vector<game::Vec3> hurts;
+        hurts.clear();
+        game::ForEachElement([&](const game::Element& o) {
+            if (o.elem != e.elem && !(o.flags & 3u) && (game::IsCreatureBehaviour(o.behaviour) || o.behaviour == 12) && std::hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 11.f) hurts.push_back(o.pos);
+            return true;
+        });
+        const auto floor = [&](float x, float z, float& y) {
+            game::ray::Hit h;
+            if (game::ray::Cast(self, x, e.pos.y + 1.5f, z, 0.f, -1.f, 0.f, 3.f, h) != 1) return false;
+            y = e.pos.y + 1.5f - h.dist;
+            return true;
+        };
+        game::Vec3 goes{};                   // v121: before it, if there is room
+        for (int i = 0; i < 3; ++i) game::ReadF(e.elem + game::kElemTarget + 4 * i, (&goes.x)[i]);
+        const float ahead = std::hypot(goes.x - e.pos.x, goes.z - e.pos.z) > 0.3f ? std::atan2(goes.z - e.pos.z, goes.x - e.pos.x) : 0.f;
+        for (float far_ : { 6.5f, 5.5f, 4.5f, 8.f }) for (int k = 0; k < 24; ++k) {
+            const float a = ahead + float(k % 2 ? -(k + 1) / 2 : k / 2) * 0.2618f, x = e.pos.x + std::cos(a) * far_, z = e.pos.z + std::sin(a) * far_;
+            float y = 0.f, n = 0.f;
+            bool ok = floor(x, z, y);
+            for (int j = 0; ok && j < 4; ++j) ok = floor(x + (j == 0 ? 1.f : j == 1 ? -1.f : 0.f), z + (j == 2 ? 1.f : j == 3 ? -1.f : 0.f), n) && std::fabs(n - y) < 0.2f;
+            for (int j = 1; ok && j < 5; ++j) ok = floor(x + (e.pos.x - x) * float(j) / 5.f, z + (e.pos.z - z) * float(j) / 5.f, n) && std::fabs(n - y) < 0.7f;
+            for (const game::Vec3& h : hurts) ok = ok && (std::hypot(h.x - x, h.z - z) > 2.6f || std::fabs(h.y - y) > 3.f);
+            if (!ok) continue;
+            if (out) *out = { x, y + 0.3f, z };
+            return true;
+        }
+        return false;
+    };
     static size_t at = 0;
     static double since = 0;
     static int shots = 0;
@@ -3835,12 +3870,21 @@ bool CheckCreatures() {
     if (since == 0) since = now;
     if (kinds.empty()) {
         if (now - since < 3.0) return false;
-        game::ForEachElement([](const game::Element& e) {
+        game::ForEachElement([&](const game::Element& e) {
             uint32_t id = 0;
             if ((e.flags & 3u) || !(game::IsCreatureBehaviour(e.behaviour) || e.behaviour == 12)) return true;
             if (!game::IsCreatureType(e.type) || !game::ReadU32(e.type + game::kTypeId, id)) return true;
-            for (const Kind& k : kinds) if (k.id == id) return true;
-            kinds.push_back({ id, e.elem });
+            if (!g_checkOnly.empty() && std::find(g_checkOnly.begin(), g_checkOnly.end(), id) == g_checkOnly.end()) return true;
+            if (g_checkAt.x != 0.f) {        // the nearest of them to that place
+                for (Kind& k : kinds) if (k.id == id) {
+                    game::Element o{};
+                    void* after = nullptr;
+                    if (game::ReadElement(k.elem, o, after) && std::hypot(e.pos.x - g_checkAt.x, e.pos.z - g_checkAt.z) < std::hypot(o.pos.x - g_checkAt.x, o.pos.z - g_checkAt.z)) k.elem = e.elem;
+                    return true;
+                }
+            }
+            for (Kind& k : kinds) if (k.id == id) { if (k.good || !Spot(e, nullptr)) return true; k = { id, e.elem, true }; return true; }
+            kinds.push_back({ id, e.elem, Spot(e, nullptr) });
             return true;
         });
         Log("check: %s kinds of creatures here", std::to_string(kinds.size()).c_str());
@@ -3848,7 +3892,7 @@ bool CheckCreatures() {
         since = 1;   // the first at once
         at = size_t(-1);
     }
-    const auto place = [](const Kind& k) {
+    const auto place = [&](const Kind& k) {
         game::Element e{};
         void* after = nullptr;
         if (!game::ReadElement(k.elem, e, after)) return;
@@ -3856,24 +3900,11 @@ bool CheckCreatures() {
         for (int i = 0; i < 3; ++i) game::ReadF(k.elem + game::kElemTarget + 4 * i, t[i]);
         float dx = t[0] - e.pos.x, dz = t[2] - e.pos.z;
         const float d = std::sqrt(dx * dx + dz * dz), go = std::min(d, 6.f);
-        if (void* self = game::SantaController(); self && !shooter::Active()) {   // v120: where there is floor, also round him
-            const auto floor = [&](float x, float z, float& y) {
-                game::ray::Hit h;
-                if (game::ray::Cast(self, x, e.pos.y + 1.5f, z, 0.f, -1.f, 0.f, 3.f, h) != 1) return false;
-                y = e.pos.y + 1.5f - h.dist;
-                return true;
-            };
-            for (float far_ : { 6.5f, 5.5f, 4.5f, 8.f }) for (int k = 0; k < 24; ++k) {
-                const float a = float(k) * 0.2618f, x = e.pos.x + std::cos(a) * far_, z = e.pos.z + std::sin(a) * far_;
-                float y = 0.f, n = 0.f;
-                bool ok = floor(x, z, y);
-                for (int j = 0; ok && j < 4; ++j) ok = floor(x + (j == 0 ? 1.f : j == 1 ? -1.f : 0.f), z + (j == 2 ? 1.f : j == 3 ? -1.f : 0.f), n) && std::fabs(n - y) < 0.4f;
-                for (int j = 1; ok && j < 5; ++j) ok = floor(x + (e.pos.x - x) * float(j) / 5.f, z + (e.pos.z - z) * float(j) / 5.f, n) && std::fabs(n - y) < 0.7f;
-                if (!ok) continue;
-                game::Teleport({ x, y + 0.3f, z });
-                if (uint8_t* p = game::Player()) game::WriteF(p + game::kPlayerYaw, std::atan2(e.pos.x - x, e.pos.z - z) * 57.29578f);
-                return;
-            }
+        const bool asked = g_checkAt.x != 0.f || g_checkAt.y != 0.f || g_checkAt.z != 0.f;
+        if (game::Vec3 to = g_checkAt; asked || Spot(e, &to)) {
+            game::Teleport(to);
+            if (uint8_t* p = game::Player()) game::WriteF(p + game::kPlayerYaw, std::atan2(e.pos.x - to.x, e.pos.z - to.z) * 57.29578f);
+            return;
         }
         if (d > 0.5f && e.behaviour != 12) game::Teleport({ e.pos.x + dx / d * go, e.pos.y + (t[1] - e.pos.y) * go / d + 0.4f, e.pos.z + dz / d * go });
         else game::Teleport({ e.pos.x + 5.f, e.pos.y + 0.4f, e.pos.z });
@@ -3903,9 +3934,11 @@ bool CheckCreatures() {
         if (now - begun > 6.0 && shots < 3 && gameplay::hazards::HasViews()) { static double last = 0; if (now - last > 0.5) { last = now; tour::Request(L"attack-" + std::to_wstring(++shots)); } }
         return now - begun > g_checkStand;
     }
-    if (at == size_t(-1) || now - since > 7.0) {
+    static int marks = 0;
+    static double marked = 0;
+    if (at == size_t(-1) || now - since > (g_checkOnly.empty() ? 7.0 : 25.0 / double(std::max<size_t>(1, g_checkOnly.size())) + 4.0)) {
         ++at;
-        shots = 0;
+        shots = marks = 0;
         since = now;
         if (at >= kinds.size()) { Log("check: every kind of creature was looked at"); return true; }
         char b[120];
@@ -3914,8 +3947,31 @@ bool CheckCreatures() {
         game::ReadElement(kinds[at].elem, e, after);
         snprintf(b, sizeof b, "check: creature %u (behaviour %u, as %u) at %.1f %.1f %.1f", kinds[at].id, e.behaviour, gameplay::brain::KindOf(kinds[at].id), double(e.pos.x), double(e.pos.y), double(e.pos.z));
         Log("%s", b);
+        gameplay::hazards::watched = kinds[at].elem;
         place(kinds[at]);
         return false;
+    }
+    if (g_checkSwing) g_testPad = std::fmod(now - since, 0.9) < 0.12 ? XINPUT_GAMEPAD_X : 0;
+    if (!shooter::Active() && marks < (g_checkOnly.empty() ? 5 : 16) && now - marked > 0.45 && gameplay::hazards::HasViews()) {   // v121: a mark or an attack is to be seen
+        marked = now;
+        char b[80];
+        snprintf(b, sizeof b, "check: %.1f s: something of %u is to be seen", now - since, kinds[at].id);
+        Log("%s", b);
+        tour::Request(L"mark-p" + std::to_wstring(kinds[at].id) + L"-" + std::to_wstring(++marks));
+        return false;
+    }
+    if (!g_checkOnly.empty()) {   // and back in front of it
+        static double back = 0;
+        float death = -1.f;
+        game::Element e{};
+        void* after = nullptr;
+        game::Vec3 me{};
+        const uint8_t* p = game::Player();
+        if (now - since < 0.1) back = now;
+        if (p && game::ReadF(p + game::kPlayerDeath, death) && death < 0.f && game::ReadElement(kinds[at].elem, e, after) && game::GetPos(me)) {
+            if (std::hypot(e.pos.x - me.x, e.pos.z - me.z) < 20.f) back = now;
+            else if (now - back > 3.0) { Log("check: %s", "back in front of it"); place(kinds[at]); back = now; }
+        }
     }
     static constexpr double kWhen[3] = { 0.8, 2.2, 4.2 };
     if (shots < 3 && now - since > kWhen[shots]) {

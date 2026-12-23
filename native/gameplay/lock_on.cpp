@@ -130,7 +130,8 @@ void Watch(const game::Vec3& feet, uint8_t* elem) {
 } // namespace
 
 bool IsTarget(const game::Element& e) {
-    if ((e.flags & 3) || !(game::IsCreatureBehaviour(e.behaviour) || (e.behaviour == 12 && adventure::On()))) return false;
+    // v121: those that keep their place or their line (12: most ravens, some trolls and snowmen) too, not in Adventure alone.
+    if ((e.flags & 3) || !(game::IsCreatureBehaviour(e.behaviour) || e.behaviour == 12)) return false;
     return game::IsCreatureType(e.type);   // animated: a creature, not a trap
 }
 game::Vec3 AimPoint(const game::Element& e) {

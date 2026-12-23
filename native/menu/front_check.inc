@@ -1,14 +1,14 @@
 // Developer check of the four-choice menus, Rewrapped's and Blizzard's (included in native_menu.cpp). SCIT_CHECK holds runs separated by ';':
 //   menu                          New Game with every card's levels and Before You Go, Extras, and every page of Settings, by pad
 //   <set> <chapter> <level> [..]  a level by its Start button (set 0 the game's, 4 Way Home, 6 Rosso, 7 of 2002, 8 Advent; the others from 1), photographed at
-//                                 the start, running, jumping, twice jumping and paused; the words after it: "naughty" (creatures), "creatures" (one of
+//                                 the start, running, jumping, twice jumping and paused; the words after it: "naughty" (creatures), "nosy" (the milder ones), "only<id>" ("creatures", but these kinds alone, 14 s each), "at<x>,<y>,<z>" (he is put there), "swing" (and swings the sack), "creatures" (one of
 //                                 each kind, looked at for 7 s; only once in a check), "stand<s>" (in front of one that leaves its path), "bells<n>", "effects" (Blizzard: warp and marks on the ground), "nopause",
 //                                 "music<n>" (the soundtrack), "suit<n>", "restart" (by the pause menu, after he ran on), "walls" (Reindeer: to the nearest
 //                                 wall, down it, off it; every picture of it is written down) or "along" (a run along it, and off it)
 //   quit                          the main menu's Quit
 // Pictures: scit-shots\fc-<run>-<what>.png; "check: done" ends the log.
 void RunFrontCheck() {
-    struct Run { bool menu = false, quit = false, naughty = false, creatures = false, effects = false, pause = true, restart = false, walls = false, along = false; int stand = 0, bells = -1; int set = 0, chapter = 1, level = 1, music = -1, suit = -1; };
+    struct Run { bool swing = false; game::Vec3 place{}; std::vector<uint32_t> only; bool menu = false, quit = false, nosy = false, naughty = false, creatures = false, effects = false, pause = true, restart = false, walls = false, along = false; int stand = 0, bells = -1; int set = 0, chapter = 1, level = 1, music = -1, suit = -1; };
     static std::vector<Run> runs;
     static size_t at = 0;
     static int state = 0, step = 0, tries = 0;
@@ -30,7 +30,11 @@ void RunFrontCheck() {
             if (!(in >> r.set >> r.chapter >> r.level)) continue;   // ("walls" is best tried at 0 5 1)
             while (in >> w) {
                 if (w == "naughty") r.naughty = true;
+                else if (w == "nosy") r.nosy = true;
+                else if (w == "swing") r.swing = true;
                 else if (w == "creatures") r.creatures = true;
+                else if (w.rfind("at", 0) == 0) sscanf_s(w.c_str() + 2, "%f,%f,%f", &r.place.x, &r.place.y, &r.place.z);
+                else if (w.rfind("only", 0) == 0) { r.creatures = true; r.only.push_back(uint32_t(atoi(w.c_str() + 4))); }
                 else if (w == "effects") r.effects = true;
                 else if (w.rfind("bells", 0) == 0) r.bells = std::clamp(atoi(w.c_str() + 5), 0, 2);
                 else if (w.rfind("stand", 0) == 0) { r.creatures = true; r.stand = std::max(5, atoi(w.c_str() + 5)); }
@@ -77,6 +81,7 @@ void RunFrontCheck() {
         HookDeskCommand(game::Desk(), nullptr, 0, kCmdNewGame, 0);
         if (g_front != fr::kSets && g_front != fr::kLevels) { say("NEW GAME DID NOT OPEN"); ++at; next(1); return; }
         if (std::find(g_fSets.begin(), g_fSets.end(), r.set) == g_fSets.end()) { say("this set of levels is NOT HERE"); ++at; next(1); return; }
+        if (r.nosy && !Fps()) ch::Set(c, ch::kCreatures, ch::At(ch::kCreatures).options - 2);
         if (r.naughty) { if (Fps()) ch::fps::Set(c, ch::fps::kDifficulty, 3); else ch::Set(c, ch::kCreatures, ch::At(ch::kCreatures).options - 1); }
         if (r.bells >= 0 && !Fps()) ch::Set(c, ch::kBells, r.bells);
         if (r.walls && !Fps()) { ch::Set(c, ch::kControls, 1); ch::Set(c, ch::kMoves, 2); }
@@ -210,6 +215,9 @@ void RunFrontCheck() {
     }
     case 7:
         g_checkStand = r.stand;
+        g_checkOnly = r.only;
+        g_checkAt = r.place;
+        g_checkSwing = r.swing;
         if (CheckCreatures()) next(r.pause ? 8 : 9);
         return;
     case 8:   // the pause menu, its Settings, and back into the level, all by pad

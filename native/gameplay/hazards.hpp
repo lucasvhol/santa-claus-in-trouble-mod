@@ -15,7 +15,9 @@ namespace scit::gameplay::hazards {
 
 void Frame(bool newLevel, bool paused, double dt);   // game thread, in a level, after creature_ai::Frame
 void Leave();
+inline const uint8_t* watched = nullptr;              // developer check: once a second the log says what this one waits for
 bool HasViews();
+bool HasPictures();                                   // v121: something of it is to be drawn right now (Pictures)
 inline bool rendered = false; // render thread only, reset before each world pass
 inline bool Room(bool fair, int active, int attackers) {
     return fair && active < (attackers == 0 ? 3 : attackers);
