@@ -75,4 +75,4 @@ jobs:
 
           What the mod does, and how to report a problem: see the README. What is new: see docs/CHANGELOG.md.
           NOTES
-          gh release create "$TAG" dist/* --draft --verify-tag --title "SCIT HD Enhanced ${TAG#v}" --notes-file notes.md $(case "$TAG" in *-*) echo --prerelease;; esac)
+          gh release create "$TAG" dist/* --draft --verify-tag --title "Rewrapped ${TAG#v}" --notes-file notes.md $(case "$TAG" in *-*) echo --prerelease;; esac)

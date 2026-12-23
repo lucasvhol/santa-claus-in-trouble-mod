@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: Rewrapped
+## 1.0.0-beta.6: Rewrapped
 
 - The mod is called **Rewrapped** now (it was SCIT HD Enhanced). Its files and settings keep their names, so nothing has to be set again.
 - **Naughty creatures attack as they do in Blizzard**: falling icicles, fire, waves of snow, rolling snowballs and diving ravens have the game's own effect
