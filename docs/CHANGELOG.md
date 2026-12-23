@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: Rewrapped
+
+- The mod is called **Rewrapped** now (it was SCIT HD Enhanced). Its files and settings keep their names, so nothing has to be set again.
+- **Free camera** in Third Person, with every kind of controls: the mouse or the right stick turns it all round Santa, up and down too. It
+  stops at walls. The middle mouse button or R3 puts it behind him. *Settings > Camera*, and on the page before a level: *Original*, *Free*
+  or *First Person*. With tank controls the mouse then turns the camera, and the keys or the left stick turn Santa.
+- The mod's own looks are called *Rewrapped* where there is a choice (model, animations, scenery, lighting), and technical settings have
+  their usual names.
+
 ## 1.0.0-beta.6 (v54): Blizzard, a first-person mode
 
 - **Blizzard** (v54 to v57, working name): a mode of its own, in the style of the arena shooters of the 1990s, started with its own button in

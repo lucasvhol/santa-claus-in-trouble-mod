@@ -295,7 +295,7 @@ bool Install(const fs::path& dir, const std::vector<File>& files, const InstallO
         if (blizzard && Exists(dir / kSettings)) core::CopyBlizzard(c, core::LoadConfigFile((dir / kSettings).wstring()).config);
         if (!core::SaveConfigFileAtomic((dir / settings).wstring(), c)) { error = L"Couldn't write the settings file."; back(); return false; }
     }
-    std::string list = std::string(blizzard ? "SCIT Blizzard " : "SCIT HD Enhanced ") + SCIT_ENHANCED_VERSION "\r\n";
+    std::string list = std::string(blizzard ? "SCIT Blizzard " : "Rewrapped ") + SCIT_ENHANCED_VERSION "\r\n";
     for (const File& f : files) for (wchar_t ch : f.name + L"\r\n") list += char(ch);
     if (!WriteFileWhole(dir / manifest, list.data(), list.size(), error)) {
         if (fresh) DeleteFileW((dir / settings).c_str());

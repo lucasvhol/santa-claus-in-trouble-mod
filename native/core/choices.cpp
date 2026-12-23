@@ -134,6 +134,7 @@ void SetDefaults(ModConfig& c) {
     c.santa_anims = 3;
     c.plusSuit = c.feet_ground = true;
     c.world_enabled = 2;
+    c.camera_free = true;
     c.choices_made = true;
 }
 void Translate(ModConfig& c) {

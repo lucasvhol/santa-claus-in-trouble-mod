@@ -75,6 +75,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
     config_ = cfgRes.config;
     if (edition == 0 && blizzardHere && there(L"scit-blizzard.toml")) CopyBlizzard(config_, LoadConfigFile(blizzard_path_).config);
     config_.edition = edition;
+    if (!kDefinitive && edition != 2 && !cfgRes.camera_free_seen) config_.camera_free = true;   // new, and on for everyone once
 
     instance::Detect();   // v15: a second copy beside the first (local co-op) gets its own log and saves
     const auto shared=base_dir_+L"\\scit-shared.toml";

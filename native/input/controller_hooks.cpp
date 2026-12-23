@@ -192,10 +192,9 @@ HRESULT STDMETHODCALLTYPE Hooked_DIDev_GetDeviceState(void* self, DWORD cbData, 
         } else if (cbData == 16 || cbData == 20) {
             // DIMOUSESTATE / DIMOUSESTATE2 begin with LONG lX, lY, lZ
             auto* axes = static_cast<LONG*>(lpvData);
-            if (!overlayOpen) { gameplay::analog::AddMouse(axes[0]); gameplay::LookMouse(axes[1]); }
             if (overlayOpen) {
                 std::memset(lpvData, 0, cbData);
-            } else if (cfg.controls_enabled && !shooter::Active() && std::fabs(cfg.mouse_sensitivity - 1.0f) > 0.01f) {
+            } else if (cfg.controls_enabled && !shooter::Active() && !gameplay::CameraHasMouse() && std::fabs(cfg.mouse_sensitivity - 1.0f) > 0.01f) {
                 axes[0] = static_cast<LONG>(static_cast<float>(axes[0]) * cfg.mouse_sensitivity);
                 axes[1] = static_cast<LONG>(static_cast<float>(axes[1]) * cfg.mouse_sensitivity);
             }

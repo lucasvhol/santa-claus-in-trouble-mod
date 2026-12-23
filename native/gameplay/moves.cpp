@@ -5,6 +5,7 @@
 #include "audio/music_player.hpp"
 #include "core/plugin_main.hpp"
 #include "diagnostics/logger.hpp"
+#include "gameplay/camera_control.hpp"
 #include "game/game_api.hpp"
 #include "gameplay/analog_move.hpp"
 #include "gameplay/exp_math.hpp"
@@ -520,7 +521,7 @@ void FinderUpdate() {
     // Forward = (sin yaw, cos yaw); turning right raises the yaw, so right = (cos yaw, -sin yaw).
     float yaw = 0.f;
     uint8_t* pl = game::Player();
-    if (!(!shooter::On() && analog::CameraYaw(yaw)) && !(pl && game::ReadF(pl + game::kPlayerYaw, yaw))) yaw = 0.f;   // v80: in Blizzard he looks where he faces
+    if (!(!shooter::On() && analog::CameraYaw(yaw)) && !(pl && game::ReadF(pl + game::kPlayerYaw, yaw) && ((yaw += CameraTurn()), true))) yaw = 0.f;   // v80: in Blizzard he looks where he faces
     const float fx = std::sin(yaw * kDeg), fz = std::cos(yaw * kDeg);
     const float dx = e.pos.x - feet.x, dz = e.pos.z - feet.z;
     const float fwd = dx * fx + dz * fz;
@@ -1942,6 +1943,7 @@ void OnSchemeInput(uint32_t* out) {
     // 3D analog movement rewrites the game's tank input first (dash and dash-jump then read its "forward").
     analog::Frame();
     analog::FixOutput(out);
+    CameraFixOutput(out);
     travel::Update();
     if (!g_forceForward) g_forwardHeld = (out[0] & 2) != 0;
 

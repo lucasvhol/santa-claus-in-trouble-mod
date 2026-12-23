@@ -376,11 +376,11 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
             QuadRaw(b.x, b.y, b.x + b.w, b.y + b.h, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
             UseTex(atlas_);
         } else RoundRect(b.x, b.y, b.w, b.h, r, 0xff17284e, 0xff35507e);
-        const float side = 344.f * u, cx = b.x + b.w * 0.5f;
+        const float side = 312.f * u, cx = b.x + b.w * 0.5f;
         RoundRect(cx - side * 0.2f, floor - 18.f * u, side * 0.4f, 16.f * u, 8.f * u, 0x50202028);
         if (IDirect3DTexture9* p = rendering::portraits::Get(device, v.who, true, cfg)) {
             UseTex(p);
-            QuadRaw(cx - side * 0.5f, floor - side + 40.f * u, cx + side * 0.5f, floor + 40.f * u, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
+            QuadRaw(cx - side * 0.5f, floor - side + 36.f * u, cx + side * 0.5f, floor + 36.f * u, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
             UseTex(atlas_);
         }
         RoundRect(b.x, floor, b.w, foot, r, kOlive, kOliveDeep);
@@ -389,12 +389,13 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
         middle(30.f * u, cx, floor + foot * 0.53f, "Santa", kCream);
         UseTex(atlas_);
     }
-    for (const auto& [box, id, label] : { std::tuple{ fr::kLookBox, int(fr::kLook), "Model" }, { fr::kAnimBox, int(fr::kAnim), "Animation" } }) {
+    for (const auto& [box, id, label] : { std::tuple{ fr::kLookBox, int(fr::kLook), "Model" }, { fr::kAnimBox, int(fr::kAnim), "Animation" }, { fr::kCamBox, int(fr::kCam), "Camera" } }) {
         const auto b = place(box);
         left(shrink(22.f * u, b.x - place(fr::kHero).x - 10.f * u, "Animation"), place(fr::kHero).x, b.y + b.h * 0.5f, label, v.focus == id ? kRed : kInk);
     }
-    options(fr::kLookBox, { "HD", "Enhanced" }, nullptr, v.look, v.focus == fr::kLook);
-    options(fr::kAnimBox, { "Original", "Smooth", "Expressive" }, nullptr, v.anims, v.focus == fr::kAnim);
+    options(fr::kLookBox, { "HD", "Rewrapped" }, nullptr, v.look, v.focus == fr::kLook);
+    options(fr::kAnimBox, { "Original", "Smooth", "Rewrapped" }, nullptr, v.anims, v.focus == fr::kAnim);
+    options(fr::kCamBox, { "Original", "Free", "First Person" }, nullptr, v.cam, v.focus == fr::kCam);
     {
         const auto b = place(fr::kCard);
         banner(b, v.card.scene, v.card.seed, v.card.day, false, v.card.here, 14.f * u);

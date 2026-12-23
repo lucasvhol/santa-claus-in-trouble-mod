@@ -93,7 +93,7 @@ std::vector<SetCategory>& SetCategories() {
         const auto part = [](SetItem& i, const wchar_t* of) { i.part = of; };
         const auto info = [&](const wchar_t* label, const wchar_t* value, const wchar_t* help) { std::wstring s = value; put(Help(Row{ label, [s] { return s; }, [](int) {} }, help)).info = true; };
 
-        category(L"Play style", L"The four choices, the same as before a level, and a helping hand.");
+        category(L"Play style", L"The four choices, the same as before a level, and assists.");
         head(L"How you play");
         for (int w = 0; w < ch::kCount; ++w) {
             Names names;
@@ -103,144 +103,148 @@ std::vector<SetCategory>& SetCategories() {
             r.help = [&c, w, about] { const int i = ch::Get(c, w); return i < 0 ? std::wstring(L"Own: you changed a detail yourself. Choose one of these to set them all again.") : about[size_t(i)]; };
             put(std::move(r));
         }
-        Row orig{ L"Everything as in the original game", [&c] { return std::wstring(ch::AllOriginal(c) ? L"It is" : L"Set"); }, [&c](int) { ch::SetAllOriginal(c); } };
-        put(Help(std::move(orig), L"Sets the four choices and the helping hand as the game was released. Scores count for the leaderboards then.")).press = true;
-        head(L"A helping hand");
-        take(L"Helpers", L"Gift finder (LB/Tab)", L"Point to presents", { L"Off", L"Hidden", L"Nearest" });
-        take(L"Helpers", L"Checkpoint travel", L"Travel between checkpoints");
-        take(L"Helpers", L"Pit rescue", L"Rescue from pits", {}, L"Falling into a pit puts Santa back on the last safe ground, without losing a life.");
-        take(L"Helpers", L"Infinite lives", L"Never run out of lives");
+        Row orig{ L"Set everything to original", [&c] { return std::wstring(ch::AllOriginal(c) ? L"It is" : L"Set"); }, [&c](int) { ch::SetAllOriginal(c); } };
+        put(Help(std::move(orig), L"Sets the four choices and the assists as the game was released. Scores count for the leaderboards then. The camera and Santa's looks stay.")).press = true;
+        head(L"Assists");
+        take(L"Helpers", L"Gift finder (LB/Tab)", L"Present finder", { L"Off", L"Hidden", L"Nearest" });
+        take(L"Helpers", L"Checkpoint travel", L"Checkpoint travel");
+        take(L"Helpers", L"Pit rescue", L"Pit rescue", {}, L"Falling into a pit puts Santa back on the last safe ground, without losing a life.");
+        take(L"Helpers", L"Infinite lives", L"Infinite lives");
 
         category(L"Moves", L"What Santa can do. The choices Controls and Moves set these for you; here you can change each one.");
-        head(L"Running and jumping", ch::kControls);
-        SetItem& steer = take(L"Moves", L"Movement", L"Steering", { L"Original", L"Sidestep", L"Full analog" });
+        head(L"Movement", ch::kControls);
+        SetItem& steer = take(L"Moves", L"Movement", L"Steering", { L"Tank", L"Sidestep", L"Full analog" });
         steer.row = HelpEach(std::move(steer.row), [pick = steer.row.pick] { return pick(); },
                              { L"Tank controls, as in the original game: left and right turn Santa, up makes him run.",
                                L"For mouse and keyboard: A and D step sideways. The mouse or the left and right arrow keys turn Santa.", L"Santa runs where the stick points, at any angle and speed." });
         part(steer, L"Modern");
         part(take(L"Moves", L"Speed", L"Running speed"), L"Modern");
-        part(take(L"Helpers", L"Air control", L"Steering in the air"), L"Modern");
-        part(take(L"Helpers", L"Jump buffer", L"Jump pressed too early", {}, L"A jump pressed this long before landing still happens."), L"Modern");
-        part(take(L"Helpers", L"Ledge jump time", L"Jump pressed too late", {}, L"How long after running off an edge Santa can still jump."), L"Modern");
+        part(take(L"Helpers", L"Air control", L"Air control"), L"Modern");
+        part(take(L"Helpers", L"Jump buffer", L"Early jump window", {}, L"A jump pressed this long before landing still happens."), L"Modern");
+        part(take(L"Helpers", L"Ledge jump time", L"Late jump window", {}, L"How long after running off an edge Santa can still jump."), L"Modern");
         head(L"Elf moves", ch::kMoves);
         part(take(L"Moves", L"Dash (RB/Shift)", L"Dash", { L"Off", L"Short", L"Long" }), L"Elf");
-        SetItem& hop = take(L"Moves", L"Dash style", L"A dash begins with", { L"A hop", L"A glide" });
+        SetItem& hop = take(L"Moves", L"Dash style", L"Dash start", { L"Hop", L"Glide" });
         shownWhen(hop, [&c] { return c.santa_dash != 0; }); part(hop, L"Elf");
-        SetItem& sack = take(L"Moves", L"Sack (X/F)", L"Swing the sack");
+        SetItem& sack = take(L"Moves", L"Sack (X/F)", L"Sack attack");
         sack.row.names = { L"Off", L"Two swings", L"Three + spin" };
         sack.row.pick = [&c] { return SackNow(c); };
         sack.row.value = [&c, n = sack.row.names] { return n[size_t(SackNow(c))]; };
         part(sack, L"Elf");
-        part(take(L"Behaviour", L"Bounce kills", L"Jump on heads"), L"Elf");
+        part(take(L"Behaviour", L"Bounce kills", L"Stomp attack"), L"Elf");
         head(L"Reindeer moves", ch::kMoves);
-        part(take(L"Moves", L"Ledges", L"Climb ledges", { L"Off", L"Grab", L"Everything" }), L"Reindeer");
-        part(take(L"Extra moves", L"Wall run", L"Run along walls"), L"Reindeer");
-        part(take(L"Extra moves", L"Wall jump + slide", L"Jump off walls"), L"Reindeer");
-        part(take(L"Extra moves", L"Belly slide (B/Ctrl)", L"Slide on his belly"), L"Reindeer");
+        part(take(L"Moves", L"Ledges", L"Ledge climbing", { L"Off", L"Basic", L"Full" }), L"Reindeer");
+        part(take(L"Extra moves", L"Wall run", L"Wall run"), L"Reindeer");
+        part(take(L"Extra moves", L"Wall jump + slide", L"Wall jump"), L"Reindeer");
+        part(take(L"Extra moves", L"Belly slide (B/Ctrl)", L"Belly slide"), L"Reindeer");
         part(take(L"Extra moves", L"Bunny hop", L"Bunny hop", { L"Off", L"Keep speed", L"Gain speed" }), L"Reindeer");
-        head(L"Just for fun");
-        take(L"Extra moves", L"Ground pound (B/Ctrl)", L"Slam down from the air");
-        take(L"Extra moves", L"Glide (hold jump)", L"Glide while jump is held");
-        take(L"Extra moves", L"Super bounce", L"Higher bounce off heads");
+        head(L"Extra moves");
+        take(L"Extra moves", L"Ground pound (B/Ctrl)", L"Ground pound");
+        take(L"Extra moves", L"Glide (hold jump)", L"Glide");
+        take(L"Extra moves", L"Super bounce", L"Super bounce");
         take(L"Extra moves", L"Low gravity", L"Gravity", { L"Original", L"Moon", L"Floaty" });
 
         category(L"Creatures", L"How they behave and how strong they are. The choice Creatures sets these for you.");
         head(L"Behaviour", ch::kCreatures);
-        put(HelpEach(Choice(L"When they see you", { L"Ignore you", L"Chase you", L"Hunt you" }, [] { return HowTheyAct(); },
+        put(HelpEach(Choice(L"When they see Santa", { L"Ignore", L"Chase", L"Hunt" }, [] { return HowTheyAct(); },
                             [&c](int i) { c.creature_where = i ? 1 : 0; c.creature_fight = i == 2 ? 2 : 1; }),
                      [] { return HowTheyAct(); },
                      { L"They walk their path, as in the original game.", L"The ones on foot come after you and strike once, after a warning.", L"They come after you, strike more often, and do not give up soon." }));
         const auto awake = [] { return HowTheyAct() != 0; };
-        shownWhen(take(L"Behaviour", L"Sight", L"How far they see", { L"Near", L"Normal", L"Far" }), awake);
-        shownWhen(take(L"Strength", L"Attackers at once", L"How many attack at once"), awake);
-        shownWhen(take(L"Behaviour", L"Out of reach", L"When they cannot reach you"), awake);
-        shownWhen(take(L"Strength", L"Reactions", L"How fast they react"), awake);
-        shownWhen(take(L"Strength", L"Own attacks", L"Every kind attacks its own way"), awake);
-        shownWhen(take(L"Strength", L"Rush", L"Run at you from afar"), awake);
+        shownWhen(take(L"Behaviour", L"Sight", L"Sight range", { L"Near", L"Normal", L"Far" }), awake);
+        shownWhen(take(L"Strength", L"Attackers at once", L"Attackers at once"), awake);
+        shownWhen(take(L"Behaviour", L"Out of reach", L"When out of reach"), awake);
+        shownWhen(take(L"Strength", L"Reactions", L"Reaction speed"), awake);
+        shownWhen(take(L"Strength", L"Own attacks", L"Special attacks"), awake);
+        shownWhen(take(L"Strength", L"Rush", L"Charge attacks"), awake);
         head(L"Strength");
-        take(L"Strength", L"Creature speed", L"Walking speed");
-        take(L"Strength", L"Toughness", L"Hits it takes", { L"Original", L"1 more", L"2 more" });
+        take(L"Strength", L"Creature speed", L"Movement speed");
+        take(L"Strength", L"Toughness", L"Health", { L"Original", L"+1 hit", L"+2 hits" });
 
         category(L"Santa", L"How he looks and moves. This never changes how the game plays.");
         v.back().hero = true;
         head(L"Look");
-        take(L"Look", L"Suit finish", L"Model", { L"HD", L"Enhanced" });
+        take(L"Look", L"Suit finish", L"Model", { L"HD", L"Rewrapped" });
         put(SuitRow(L"Suit"));
         g_setTaken.insert(L"Look/Suit colour");
         head(L"Animation");
         take(L"Look", L"Animations", L"Style");
-        take(L"Look", L"Feet on the ground", L"Feet follow the ground");
+        take(L"Look", L"Feet on the ground", L"Foot placement");
         head(L"Extra");
-        take(L"Look", L"Present combo", L"Sparkling present streaks");
+        take(L"Look", L"Present combo", L"Present streak effects");
 
-        category(L"Camera", L"Where the camera is and how it follows.");
+        category(L"Camera", L"First or Third Person, who turns the camera, and where it stands.");
         head(L"View");
-        take(L"Camera", L"View", L"See the game", { L"From behind", L"With his eyes" });
+        take(L"Camera", L"View", L"View", { L"Third Person", L"First Person" });
+        take(L"Camera", L"Camera control", L"Third Person camera");
+        take(L"Camera", L"Return behind Santa", L"Return behind Santa");
+        head(L"Position");
         take(L"Camera", L"Field of view", L"Field of view");
         take(L"Camera", L"Distance", L"Distance");
         take(L"Camera", L"Height", L"Height");
-        head(L"Following", ch::kControls);
-        part(take(L"Camera", L"Smooth follow", L"Glide after Santa"), L"Modern");
+                part(take(L"Camera", L"Smooth follow", L"Camera smoothing"), L"Modern");
 
         category(L"World", L"The sky and the land round the levels.");
-        head(L"Round the level");
-        Row world{ L"New sky and scenery", [&c] { return OnOff(c.world_enabled == 2); }, [&c](int) { c.world_enabled = c.world_enabled == 2 ? 1 : 2; } };   // 1: only Blizzard's, which has a place for it of its own
-        world.names = { L"Off", L"On" };
+        head(L"Environment");
+        Row world{ L"Scenery", [&c] { return OnOff(c.world_enabled == 2); }, [&c](int) { c.world_enabled = c.world_enabled == 2 ? 1 : 2; } };   // 1: only Blizzard's, which has a place for it of its own
+        world.names = { L"Original", L"Rewrapped" };
         world.pick = [&c] { return c.world_enabled == 2 ? 1 : 0; };
-        put(Help(std::move(world), L"A sky all the way round, mist and a valley below. Off: the dark depths of the original game."));
+        put(Help(std::move(world), L"Rewrapped: a sky all the way round, mist and a valley below. Original: the dark depths of the original game."));
         const auto lit = [&c] { return c.world_enabled == 2; };
         const wchar_t* scenery = L"Visuals & World";
-        shownWhen(take(scenery, L"Whole sky", L"Stars and snow all round"), lit);
-        SetItem& below = take(scenery, L"Mist below", L"Mist below the path");
+        shownWhen(take(scenery, L"Whole sky", L"Full sky"), lit);
+        SetItem& below = take(scenery, L"Mist below", L"Mist");
         shownWhen(below, lit);
         const auto misty = [lit, pick = below.row.pick] { return lit() && pick && pick() != 0; };
-        shownWhen(take(scenery, L"Mist tone", L"Colour of the mist", { L"Original", L"Darker" }), misty);
-        shownWhen(take(scenery, L"Mist surface", L"Drifting sheets of mist", {}, L"Soft, slowly drifting sheets show where the mist begins."), misty);
-        shownWhen(take(scenery, L"Valley floor", L"Snowy valley floor", {}, L"The houses and trees below the path stand on snowy ground that fades into the mist."), misty);
+        shownWhen(take(scenery, L"Mist tone", L"Mist colour", { L"Original", L"Darker" }), misty);
+        shownWhen(take(scenery, L"Mist surface", L"Mist layers", {}, L"Soft, slowly drifting sheets show where the mist begins."), misty);
+        shownWhen(take(scenery, L"Valley floor", L"Valley floor", {}, L"The houses and trees below the path stand on snowy ground that fades into the mist."), misty);
         shownWhen(take(scenery, L"Solid undersides", L"Closed undersides"), lit);
-        shownWhen(take(scenery, L"Floating props", L"Ground under houses and trees"), lit);
-        shownWhen(take(scenery, L"Far props", L"Houses and trees far away", { L"Show", L"Hide" }), lit);
-        shownWhen(take(scenery, L"Dark corners", L"Dark corners", { L"Original", L"Lighter", L"Lightest" }), lit);
+        shownWhen(take(scenery, L"Floating props", L"Ground under props"), lit);
+        shownWhen(take(scenery, L"Far props", L"Distant props", { L"Show", L"Hide" }), lit);
+        shownWhen(take(scenery, L"Dark corners", L"Dark areas", { L"Original", L"Lighter", L"Lightest" }), lit);
         head(L"Extra chapters");
-        take(L"On-screen info", L"Chapter colours", L"Light and colours", { L"Original", L"Their own" });
+        take(L"On-screen info", L"Chapter colours", L"Lighting", { L"Original", L"Rewrapped" });
 
         category(L"Controls", L"Mouse, controller, and what every button does.");
         head(L"Mouse and keyboard");
-        take(L"Controls", L"Mouse speed", L"Mouse speed");
-        take(L"Controls", L"Restart key", L"Key to start the level again");
+        take(L"Controls", L"Mouse speed", L"Mouse sensitivity");
+        take(L"Controls", L"Restart key", L"Quick restart key");
         head(L"Controller");
-        take(L"Controls", L"Camera stick speed", L"Camera speed");
-        take(L"Controls", L"Move deadzone", L"Dead zone, left stick");
-        take(L"Controls", L"Camera deadzone", L"Dead zone, right stick");
+        take(L"Controls", L"Camera stick speed", L"Right stick sensitivity");
+        take(L"Controls", L"Move deadzone", L"Left stick dead zone");
+        take(L"Controls", L"Camera deadzone", L"Right stick dead zone");
         take(L"Controls", L"Vibration", L"Vibration");
-        Row pad{ L"Play with", [] { return opt::Words(0x3B + opt::Get(0xBC), L"All"); }, [](int dir) { for (int i = 0; i < (dir < 0 ? 3 : 1); ++i) opt::Send(opt::kPad); } };
+        Row pad{ L"Input device", [] { return opt::Words(0x3B + opt::Get(0xBC), L"All"); }, [](int dir) { for (int i = 0; i < (dir < 0 ? 3 : 1); ++i) opt::Send(opt::kPad); } };
         pad.visible = opt::Here;
         put(Help(std::move(pad), L"Which of keyboard, mouse and controller the game listens to. Takes effect when you leave Settings."));
-        head(L"Turning the camera");
-        take(L"Controls", L"Invert camera X", L"Swap left and right");
-        take(L"Controls", L"Invert camera Y", L"Swap up and down");
-        head(L"The buttons");
-        info(L"Jump, and again in the air", L"Space  /  A", L"Always there.");
-        info(L"Dash, hold to sprint", L"Shift  /  RB", L"With Elf or Reindeer moves.");
-        info(L"Swing the sack", L"F  /  X", L"With Elf or Reindeer moves.");
-        info(L"Slide on his belly", L"Ctrl  /  B", L"With Reindeer moves, while running.");
-        info(L"Show the way to a present", L"Tab  /  LB", L"With Point to presents, under Play style.");
-        info(L"Travel, at a checkpoint", L"E  /  Y", L"With Travel between checkpoints, under Play style.");
+        head(L"Camera direction");
+        take(L"Controls", L"Invert camera X", L"Invert horizontal");
+        take(L"Controls", L"Invert camera Y", L"Invert vertical");
+        head(L"Button list");
+        info(L"Turn the camera", L"Mouse  /  right stick", L"With the Free camera, First Person or Modern controls.");
+        info(L"Camera behind Santa", L"Middle mouse  /  R3", L"With the Free camera or Modern controls.");
+        info(L"Jump / double jump", L"Space  /  A", L"Always there.");
+        info(L"Dash / hold to sprint", L"Shift  /  RB", L"With Elf or Reindeer moves.");
+        info(L"Sack attack", L"F  /  X", L"With Elf or Reindeer moves.");
+        info(L"Belly slide", L"Ctrl  /  B", L"With Reindeer moves, while running.");
+        info(L"Present finder", L"Tab  /  LB", L"With Present finder, under Play style.");
+        info(L"Checkpoint travel", L"E  /  Y", L"With Checkpoint travel, under Play style.");
 
         category(L"Display", L"The picture, and what the mod shows on it.");
         head(L"Picture");
-        take(L"Display", L"Window", L"Window");
+        take(L"Display", L"Window", L"Window mode");
         Row size{ L"Resolution", [] { return std::to_wstring(opt::Get(0xA8)) + L" x " + std::to_wstring(opt::Get(0xAC)); }, [](int dir) { opt::Send(dir > 0 ? opt::kSizeUp : opt::kSizeDown); } };
         // Borderless has the screen's own size, and a window may have one of its own, below.
         size.visible = [&c] { return opt::Here() && c.window_mode != core::WindowMode::Borderless && !(c.window_mode == core::WindowMode::Windowed && c.width > 0); };
         put(Help(std::move(size), L"Takes effect the next time the game starts."));
-        take(L"Display", L"Window size", L"Size of the window");
-        take(L"Display", L"Monitor", L"Screen");
+        take(L"Display", L"Window size", L"Window size");
+        take(L"Display", L"Monitor", L"Monitor");
         take(L"Display", L"Vertical sync", L"Vertical sync");
-        Row keep{ L"Keep the new picture", [] { return Fmt(L"Keep (%.0f s)", std::max(0., displayUntil - Now())); }, [](int) { displayUntil = 0; }, [] { return displayUntil > 0; } };
+        Row keep{ L"Keep these settings", [] { return Fmt(L"Keep (%.0f s)", std::max(0., displayUntil - Now())); }, [](int) { displayUntil = 0; }, [] { return displayUntil > 0; } };
         put(Help(std::move(keep), L"Press this to keep it. Otherwise it goes back to how it was.")).press = true;
-        take(L"Display", L"Frame rate limit", L"Most frames per second");
-        take(L"Display", L"Texture filtering", L"Sharp ground far away");
+        take(L"Display", L"Frame rate limit", L"Frame rate limit");
+        take(L"Display", L"Texture filtering", L"Texture filtering");
         Row shadows{ L"Shadows", [] { return std::to_wstring(opt::Get(0xB8)); }, [](int dir) { opt::Send(dir > 0 ? opt::kShadowUp : opt::kShadowDown); } };
         shadows.names = { L"Low", L"Good", L"Best" };
         shadows.pick = [] { return int(opt::Get(0xB8)); };
@@ -248,31 +252,31 @@ std::vector<SetCategory>& SetCategories() {
         shadows.step = [](int dir) { const uint32_t i = opt::Get(0xB8); if (dir > 0 && i >= 2) { opt::Send(opt::kShadowDown); opt::Send(opt::kShadowDown); } else opt::Send(dir > 0 ? opt::kShadowUp : opt::kShadowDown); };
         shadows.visible = opt::Here;
         put(Help(std::move(shadows), L"How fine Santa's and the creatures' shadows are. Takes effect when you leave Settings."));
-        head(L"On the screen");
+        head(L"On-screen display");
         take(L"On-screen info", L"Presents left", L"Presents left");
-        take(L"On-screen info", L"Level timer", L"Clock");
+        take(L"On-screen info", L"Level timer", L"Level timer");
         take(L"On-screen info", L"Ranks", L"Rank at the exit", {}, L"S to D when a level is finished. Your best times and medals are kept either way.");
-        take(L"On-screen info", L"FPS counter", L"Frames per second");
-        take(L"On-screen info", L"Frame time graph", L"Graph of the frames");
-        take(L"On-screen info", L"Mod info position", L"Where they stand");
+        take(L"On-screen info", L"FPS counter", L"FPS counter");
+        take(L"On-screen info", L"Frame time graph", L"Frame time graph");
+        take(L"On-screen info", L"Mod info position", L"Display position");
         head(L"Language");
-        Row language{ L"Language of the game", [] { return opt::Words(0x80 + opt::Language(), L"English"); }, [](int dir) { opt::NextLanguage(dir); } };
+        Row language{ L"Game language", [] { return opt::Words(0x80 + opt::Language(), L"English"); }, [](int dir) { opt::NextLanguage(dir); } };
         language.visible = [] { return opt::g_loaded; };
         put(Help(std::move(language), L"The game's own texts. What the mod adds is in English. Takes effect when you leave Settings."));
 
         category(L"Sound", L"How loud everything is, and which music plays.");
         head(L"Volume");
-        for (const auto& [row, label] : { std::pair{ L"Music", L"Music" }, { L"Effects", L"Effects" }, { L"Ambience", L"Wind, fire and water" }, { L"Voices", L"Voices" }, { L"Menu", L"Menu sounds" } }) {
+        for (const auto& [row, label] : { std::pair{ L"Music", L"Music" }, { L"Effects", L"Effects" }, { L"Ambience", L"Ambience" }, { L"Voices", L"Voices" }, { L"Menu", L"Menu sounds" } }) {
             SetItem& k = take(L"Volume", row, label, {}, L"Left and right for small steps, or drag it. A double click sets it back.");
             k.row.value = [was = k.row.value] { const std::wstring s = was(); return s.empty() || s[0] != L'-' ? s : std::wstring(L"100%"); };   // -1: never touched
         }
-        take(L"Volume", L"Mute music", L"Music off", {}, L"Silences the music and keeps its volume for later.");
+        take(L"Volume", L"Mute music", L"Mute music", {}, L"Silences the music and keeps its volume for later.");
         head(L"Music");
         take(L"Soundtrack", L"Soundtrack", L"Soundtrack");
-        take(L"Soundtrack", L"Shuffle music", L"Mixed order");
-        take(L"Soundtrack", L"MIDI loudness", L"Loudness of the MIDI pieces");
-        take(L"Soundtrack", L"Preview track", L"Listen to the pieces");
-        for (const auto& [row, label, word] : { std::tuple{ L"Stop preview", L"Back to the music of this place", L"Stop" }, { L"Restart track", L"This piece from the start", L"Play" } }) {
+        take(L"Soundtrack", L"Shuffle music", L"Shuffle");
+        take(L"Soundtrack", L"MIDI loudness", L"MIDI volume");
+        take(L"Soundtrack", L"Preview track", L"Preview track");
+        for (const auto& [row, label, word] : { std::tuple{ L"Stop preview", L"Stop preview", L"Stop" }, { L"Restart track", L"Restart track", L"Restart" } }) {
             SetItem& k = take(L"Soundtrack", row, label);
             k.press = true;
             k.row.value = [w = std::wstring(word)] { return w; };

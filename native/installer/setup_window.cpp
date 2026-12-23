@@ -24,7 +24,7 @@ constexpr bool kBliz = true;
 constexpr wchar_t kTitle[] = L"SCIT Blizzard Setup";
 #else
 constexpr bool kBliz = false;
-constexpr wchar_t kTitle[] = L"SCIT HD Enhanced Setup";
+constexpr wchar_t kTitle[] = L"Rewrapped Setup";
 #endif
 constexpr setup::Part kPart = kBliz ? setup::Part::Blizzard : setup::Part::Platform;
 enum Id { kDir = 100, kBrowse, kState, kClassic, kLooks, kRecommended, kKeep, kChapters, kInstall, kUninstall, kMusic, kClose, kBar, kNote };
@@ -91,8 +91,8 @@ void Refresh() {
     else if (ours) {
         s = g_look.version.empty() ? L"An older version of the mod is installed." : L"Installed: version " + Wide(core::VersionText(g_look.version)) + L".";
         if (g_look.version != SCIT_ENHANCED_VERSION) s += L" This is version " + Wide(core::VersionText()) + L".";
-    } else if (files && other) s = kBliz ? L"Game found. Blizzard isn't installed yet. SCIT HD Enhanced is: the two work side by side, each with its own settings."
-                                         : L"Game found. SCIT HD Enhanced isn't installed yet. Blizzard is: the two work side by side, each with its own settings.";
+    } else if (files && other) s = kBliz ? L"Game found. Blizzard isn't installed yet. Rewrapped is: the two work side by side, each with its own settings."
+                                         : L"Game found. Rewrapped isn't installed yet. Blizzard is: the two work side by side, each with its own settings.";
     else s = L"Game found. The mod isn't installed yet.";
     if (g_look.game && g_look.running) s += L"\nThe game is running: close it first.";
     Text(kState, s);
@@ -199,7 +199,7 @@ void DoUninstall() {
     if (!IsWindowEnabled(Item(kUninstall)) || !GameClosed() || !Writable()) return;
     BOOL mine = FALSE;
     const bool stays = kBliz ? g_look.platform : g_look.blizzard;   // v65: the other mod, and the files the two share
-    const std::wstring what = stays ? (kBliz ? L"This removes Blizzard from the game. SCIT HD Enhanced stays as it is." : L"This removes SCIT HD Enhanced from the game. Blizzard stays as it is.")
+    const std::wstring what = stays ? (kBliz ? L"This removes Blizzard from the game. Rewrapped stays as it is." : L"This removes Rewrapped from the game. Blizzard stays as it is.")
                                     : L"This removes the mod, its menus and the extra chapters. Your saved game and your own music files stay.";
     if (Ask(L"Remove the mod?", what, TD_WARNING_ICON, { { 100, L"Uninstall" } },
             kBliz ? L"Also delete my Blizzard settings and best times" : L"Also delete my mod settings, records and ghosts", &mine) != 100) return;
@@ -253,7 +253,7 @@ HWND Make(const wchar_t* cls, const wchar_t* text, DWORD style, int id, int x, i
 constexpr int kW = 560, kH = 470;
 
 void Fill() {
-    const std::wstring head = (kBliz ? L"SCIT Blizzard " : L"SCIT HD Enhanced ") + Wide(core::VersionText());
+    const std::wstring head = (kBliz ? L"SCIT Blizzard " : L"Rewrapped ") + Wide(core::VersionText());
     Make(L"STATIC", head.c_str(), SS_NOPREFIX, 0, 20, 16, 520, 28, g_bold);
     Make(L"STATIC", kBliz ? L"An unofficial first-person mode for Santa Claus in Trouble (HD)" : L"An unofficial mod for Santa Claus in Trouble (HD)", SS_NOPREFIX, 0, 20, 46, 520, 20);
     Make(L"STATIC", L"Game folder", 0, 0, 20, 80, 520, 18);
@@ -264,7 +264,7 @@ void Fill() {
         Make(L"BUTTON", L"What is installed", BS_GROUPBOX, 0, 20, 180, 520, 118);
         Make(L"STATIC", L"Blizzard: the game's levels in first person, with eight weapons. Its own button in the main menu.", SS_NOPREFIX, 0, 34, 202, 490, 20);
         Make(L"STATIC", L"The fixes: widescreen, frame rate, controller and sound. The game itself plays as the original.", SS_NOPREFIX, 0, 34, 226, 490, 20);
-        Make(L"STATIC", L"Nothing of the platform mod (new moves, levels, modes, co-op). That is SCIT HD Enhanced.", SS_NOPREFIX, 0, 34, 250, 490, 20);
+        Make(L"STATIC", L"Nothing of the platform mod (new moves, levels, modes, co-op). That is Rewrapped.", SS_NOPREFIX, 0, 34, 250, 490, 20);
         Make(L"STATIC", L"Your Blizzard settings are kept. Change them in the game under Mod Options.", 0, kKeep, 34, 273, 490, 18);
         Make(PROGRESS_CLASSW, L"", 0, kBar, 20, 362, 520, 14);
         Make(L"STATIC", L"", SS_NOPREFIX, kNote, 20, 382, 520, 20);

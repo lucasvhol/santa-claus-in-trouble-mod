@@ -1778,7 +1778,7 @@ void OverlayRenderer::DrawHud(core::ModConfig& cfg, float W, float H, bool overl
         if (fade > 0.0f) {
             alpha_mul_ = fade;
             const char* key = input::InputManager::HotkeyDisplayName(input::InputManager::Instance().GetHotkeyVk());
-            const char* msg = core::kDefinitive ? "Settings" : "Enhanced settings";
+            const char* msg = core::kDefinitive ? "Settings" : "Rewrapped settings";
             const float kw = Measure(FontId::Small, key) + S(12);
             const float w = pad + kw + S(8) + Measure(FontId::Body, msg) + pad;
             const float h = S(32);
@@ -3010,7 +3010,7 @@ void OverlayRenderer::DrawGames(float W, float H, bool behind) {
 
 // v34: bottom right, away from the game's buttons (left) and logo (top); v37: above the player's Steam name.
 void OverlayRenderer::DrawVersion(float W, float H) {
-    static const std::string text = core::kDefinitive ? std::string("Santa & Rosso Definitive 0.1") : "HD Enhanced " + core::VersionText();
+    static const std::string text = core::kDefinitive ? std::string("Santa & Rosso Definitive 0.1") : "Rewrapped " + core::VersionText();
     const float px = S(20), m = S(16);
     static bool logged = false;
     if (!logged) { logged = true; diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "hud", "title screen: %s", text.c_str()); }
@@ -3476,7 +3476,7 @@ void OverlayRenderer::DrawMenu(core::ModConfig& cfg, float W, float H) {
     Rect(px, py + headerH - S(2), pw, S(2), kGold);
 
     const float titleX = px + S(24);
-    Text(FontId::Title, titleX, py + S(9), core::kDefinitive ? "Santa & Rosso" : "HD Enhanced", kText);
+    Text(FontId::Title, titleX, py + S(9), core::kDefinitive ? "Santa & Rosso" : "Rewrapped", kText);
     Text(FontId::Small, titleX, py + S(9) + FontH(FontId::Title) - S(2),
          "Santa Claus in Trouble  \xC2\xB7  v" SCIT_ENHANCED_VERSION, Argb(255, 246, 206, 196));
 

@@ -5,6 +5,7 @@
 #include "diagnostics/logger.hpp"
 #include "game/scene_ray.hpp"
 #include "gameplay/adventure.hpp"
+#include "gameplay/camera_control.hpp"
 #include "gameplay/analog_move.hpp"
 #include "gameplay/creature_ai.hpp"
 #include "gameplay/lock_math.hpp"
@@ -97,7 +98,7 @@ int FirstSeen(void* controller, const game::Vec3& feet, const std::vector<int>& 
 std::vector<int> PickOrder(const std::vector<lockm::Cand>& cands) {
     float yaw = g_heading;
     if (!analog::CameraYaw(yaw))
-        if (uint8_t* pl = game::Player()) game::ReadF(pl + game::kPlayerYaw, yaw);
+        if (uint8_t* pl = game::Player(); pl && game::ReadF(pl + game::kPlayerYaw, yaw)) yaw += CameraTurn();
     return lockm::Order(cands, std::sin(yaw * lockm::kDeg), std::cos(yaw * lockm::kDeg), lockm::kRange, lockm::kConeCos);
 }
 // v19.1: the marked creature's head, and whether it is coming at Santa.

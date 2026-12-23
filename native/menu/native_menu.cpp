@@ -696,7 +696,7 @@ Row WorldLookRow(core::ModConfig& c) {
 }
 // The original game through his own eyes (gameplay/first_person): on Play and on the camera page.
 Row ViewRow(core::ModConfig& c) {
-    return HelpEach(Choice(L"View", { L"Third person", L"First person" }, [&c] { return c.first_person ? 1 : 0; }, [&c](int i) { c.first_person = i == 1; }),
+    return HelpEach(Choice(L"View", { L"Third Person", L"First Person" }, [&c] { return c.first_person ? 1 : 0; }, [&c](int i) { c.first_person = i == 1; }),
                     [&c] { return c.first_person ? 1 : 0; },
                     { L"The camera behind the hero, as in the original game.",
                       L"The same game through his own eyes: his hands swing as he runs. No weapons. The mouse or right stick looks round." });
@@ -738,7 +738,7 @@ std::wstring ModeHelp(const core::ModConfig& c) {
 }
 // What is set now, for the list of groups.
 std::wstring SantaNow(const core::ModConfig& c) {
-    std::vector<std::wstring> v{ c.santa_anims ? L"Enhanced animations" : L"original animations", c.free_move ? L"3D analog" : c.key_strafe ? L"A/D sidestep" : L"original movement" };
+    std::vector<std::wstring> v{ c.santa_anims ? L"Rewrapped animations" : L"original animations", c.free_move ? L"3D analog" : c.key_strafe ? L"A/D sidestep" : L"original movement" };
     v.push_back(DashNow(c) == 0 ? L"dash off" : DashNow(c) == 1 ? L"short dash" : L"long dash");
     if (c.santa_ledge) v.push_back(L"ledges");
     if (SackNow(c)) v.push_back(L"sack");
@@ -950,8 +950,13 @@ bool StartLevel(int episode, int level);
 namespace {
 #include "menu/definitive_pages.inc"
 // Santa's animations: three to choose from.
-const wchar_t* const kAnimNames[3] = { L"Original", L"Smooth", L"Expressive" };
-const wchar_t* const kAnimAbout[3] = { L"The run, jump and idle of the original game.", L"A new run, jump and idle with real steps. He plays the same.", L"Smooth, with bigger strides, more arm swing and a bouncing hat. He plays the same." };
+const wchar_t* const kAnimNames[3] = { L"Original", L"Smooth", L"Rewrapped" };
+const wchar_t* const kAnimAbout[3] = { L"The run, jump and idle of the original game.", L"A new run, jump and idle with real steps. He plays the same.", L"The new run, jump and idle in full: bigger strides, more arm swing and a bouncing hat. He plays the same." };
+// The camera, as the page before a level has it in one row.
+const wchar_t* const kCameraNames[3] = { L"Original", L"Free", L"First Person" };
+const wchar_t* const kCameraAbout[3] = { L"Third Person. The original camera: behind Santa, at one height.", L"Third Person. Turn it all round Santa, and up and down, with the mouse or the right stick. Works with all controls.",
+                                         L"Through Santa's own eyes. The mouse or the right stick looks round." };
+int CameraNow3() { return Cfg().first_person ? 2 : Cfg().camera_free ? 1 : 0; }
 int AnimsNow() { const int a = Cfg().santa_anims; return a == 0 ? 0 : a == 3 ? 2 : 1; }
 void SetAnims(int i) { Cfg().santa_anims = i == 2 ? 3 : i; }
 Row SuitRow(const wchar_t* label) {   // the colour of his clothes, in the menus' order
@@ -1348,7 +1353,7 @@ std::vector<Page> BuildPages() {
     // -- Santa (v21): one row a thing, the same in every mode. v33: Look changes nothing about how he plays, Moves does --
     {
         Page pg{ L"Look", {} };
-        pg.rows.push_back(HelpEach(Choice(L"Suit finish",{L"Original",L"Enhanced Plus"},[&c]{return int(c.plusSuit);},[&c](int i){c.plusSuit=i!=0;}), [&c]{return int(c.plusSuit);},
+        pg.rows.push_back(HelpEach(Choice(L"Suit finish",{L"Original",L"Rewrapped"},[&c]{return int(c.plusSuit);},[&c](int i){c.plusSuit=i!=0;}), [&c]{return int(c.plusSuit);},
                                    { L"Santa's suit as in the original game.", L"Finer cloth, fur and leather, and a smoother shape. Looks only." }));
         pg.rows.push_back(animations());
         pg.rows.push_back(HelpEach(Toggle(L"Feet on the ground", c.feet_ground), [&c] { return c.feet_ground ? 1 : 0; },
@@ -1503,6 +1508,18 @@ std::vector<Page> BuildPages() {
     {
         Page pg{ L"Camera", {} };
         pg.rows.push_back(ViewRow(c));
+        if (!core::kDefinitive) {   // (that edition has its own: definitive_pages.inc)
+            Row turn = HelpEach(Choice(L"Camera control", { kCameraNames[0], kCameraNames[1] }, [&c] { return c.camera_free ? 1 : 0; }, [&c](int i) { c.camera_free = i == 1; }), [&c] { return c.camera_free ? 1 : 0; },
+                                { L"The original camera: behind Santa, at one height. With Modern controls you can turn it sideways.", L"Turn the camera all round Santa, and up and down, with the mouse or the right stick. The middle mouse button or R3 puts it behind him again." });
+            turn.visible = [&c] { return !c.first_person; };
+            pg.rows.push_back(std::move(turn));
+            static const float kBackAt[4] = { 0.f, 0.5f, 1.f, 2.f };
+            const auto back = [&c] { for (int i = 0; i < 4; ++i) if (std::fabs(c.camera_follow - kBackAt[i]) < 0.02f) return i; return -1; };
+            Row ret = Help(Choice(L"Return behind Santa", { L"Off", L"Slow", L"Normal", L"Fast" }, back, [&c](int i) { c.camera_follow = kBackAt[i]; }),
+                           L"How fast the camera comes back behind a running Santa. With tank controls it always does.");
+            ret.visible = [&c] { return !c.first_person && (c.camera_free || c.free_move); };
+            pg.rows.push_back(std::move(ret));
+        }
         pg.rows.push_back(Help(FovRow(c), L"How wide the camera sees."));
         pg.rows.push_back(Help(Scale(L"Distance", c.camera_distance, 0.6f, 1.6f, 0.1f), L"How far the camera stays behind Santa."));
         pg.rows.push_back(Help(Scale(L"Height", c.camera_height, 0.5f, 2.f, 0.1f), L"How high the camera sits."));
@@ -1786,7 +1803,7 @@ std::vector<Page> BuildPages() {
         []{return previewAction;},[](int i){previewAction=i;}),L"Change the action to try a different pose. No gameplay settings change."));
     preview.rows.push_back(Help(Choice(L"Angle",{L"Front",L"Quarter",L"Side",L"Back",L"Rotate"},
         []{return previewAngle;},[](int i){previewAngle=i;}),L"Turn Santa to inspect the suit and movement."));
-    preview.rows.push_back(Help(Choice(L"Finish",{L"Original",L"Enhanced Plus"},[&c]{return int(c.plusSuit);},[&c](int i){c.plusSuit=i!=0;}),
+    preview.rows.push_back(Help(Choice(L"Finish",{L"Original",L"Rewrapped"},[&c]{return int(c.plusSuit);},[&c](int i){c.plusSuit=i!=0;}),
         L"Compare the two models. Changes also apply in the game."));
     p.push_back(std::move(preview));
     auto shared=FpsPages(p,c);

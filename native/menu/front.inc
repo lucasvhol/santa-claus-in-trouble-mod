@@ -165,16 +165,20 @@ void FillFront() {
     }
     if (p.focus == fr::kLook) {
         p.boxTitle = "Model";
-        p.about = { { "HD: Santa as the game has him.", !c.plusSuit }, { "Enhanced: finer cloth, fur and leather, and a smoother shape. Only the looks change.", c.plusSuit } };
+        p.about = { { "HD: Santa as the game has him.", !c.plusSuit }, { "Rewrapped: finer cloth, fur and leather, and a smoother shape. Only the looks change.", c.plusSuit } };
     } else if (p.focus == fr::kAnim) {
         p.boxTitle = "Animation";
         for (int i = 0; i < 3; ++i) p.about.push_back({ Utf8(std::wstring(kAnimNames[i]) + L": " + kAnimAbout[i]), i == AnimsNow() });
+    } else if (p.focus == fr::kCam) {
+        p.boxTitle = "Camera";
+        for (int i = 0; i < 3; ++i) p.about.push_back({ Utf8(std::wstring(kCameraNames[i]) + L": " + kCameraAbout[i]), i == CameraNow3() });
     } else if (p.focus == fr::kOriginal) {
         p.boxTitle = "All original";
-        p.about = { { "Sets all four choices to Original, and switches off the helpers: the game plays as it was released.", true } };
+        p.about = { { "Sets all four choices to Original, and switches off the assists: the game plays as it was released. The camera and Santa's looks stay as you set them.", true } };
     } else if (p.about.empty()) FillBox(g_fLevel);
     p.look = c.plusSuit ? 1 : 0;
     p.anims = AnimsNow();
+    p.cam = CameraNow3();
     p.who = c.plusSuit ? rendering::portraits::kSantaPlus : rendering::portraits::kSantaHD;
     FillFrontLevel(p.card, g_fSet, g_fChapter, g_fLevel);
     p.cardLine = Utf8(std::wstring(FrontSetName(g_fSet)) + L" \u00B7 " + FrontChapter(g_fSet, g_fChapter));
@@ -253,6 +257,10 @@ void FrontChange(int f, int dir, int to = -1) {   // a choice: the next option, 
         c.plusSuit = to >= 0 ? to == 1 : !c.plusSuit;
     } else if (f == fr::kAnim) {
         SetAnims(to >= 0 ? to : Wrap(AnimsNow() + dir, 3));
+    } else if (f == fr::kCam) {
+        const int next = to >= 0 ? to : Wrap(CameraNow3() + dir, 3);
+        c.first_person = next == 2;
+        if (next < 2) c.camera_free = next == 1;
     } else {
         const int i = f - fr::kChoice0, n = ch::At(i).options, now = ch::Get(c, i);
         const int next = to >= 0 ? to : now < 0 ? (dir > 0 ? 0 : n - 1) : (now + dir + n) % n;
@@ -282,7 +290,7 @@ void FrontPress(int f, int part = -1) {
         g_fShown[g_fSet] = g_fChapter;
         PlayMenuSound(0);
         ShowFront(fr::kGo, fr::kStart);
-    } else if (f == fr::kLook || f == fr::kAnim || f >= fr::kChoice0 && f < fr::kChoice0 + fr::kChoiceRows) FrontChange(f, 1, part);
+    } else if (f == fr::kLook || f == fr::kAnim || f == fr::kCam || f >= fr::kChoice0 && f < fr::kChoice0 + fr::kChoiceRows) FrontChange(f, 1, part);
     else if (f == fr::kOriginal) { ch::SetAllOriginal(Cfg()); NormalizeMasters(Cfg()); PlayMenuSound(0); FillFront(); }
     else if (f == fr::kStart) FrontLaunch(g_fSet, g_fChapter, g_fLevel);
     else if (f == fr::kBack || f == fr::kFootBack) FrontBack();
@@ -431,7 +439,7 @@ void FrontFrame() {
     } else if (step) {
         g_view3.part = -1;
         const int f = g_view3.focus, to = fr::Step(g_view3, f, x, y);
-        if (to == f && x && (f == fr::kLook || f == fr::kAnim || f >= fr::kChoice0 && f < fr::kChoice0 + fr::kChoiceRows)) FrontChange(f, x);
+        if (to == f && x && (f == fr::kLook || f == fr::kAnim || f == fr::kCam || f >= fr::kChoice0 && f < fr::kChoice0 + fr::kChoiceRows)) FrontChange(f, x);
         else if (to != f) {
             if (g_front == fr::kLevels && to >= fr::kChapter0 && to < fr::kChapter0 + fr::kChapterMost) ChooseFrontChapter(to - fr::kChapter0);
             FrontFocus(to, true);

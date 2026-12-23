@@ -113,7 +113,7 @@ void Apply(ModConfig& c, int i) {
     c.camera_height = s.height;
     c.camera_smoothing = s.smooth;
     c.first_person = false;
-    c.camera_look = false; c.camera_follow = 0.f;
+    c.camera_look = false; c.camera_follow = 0.f; c.camera_free = s.analog;   // the first two play exactly like the original: the mouse turns Santa
     c.santa_anims = s.anims ? 3 : 0; c.plusSuit=s.anims;
     c.feet_ground = i != 0;   // v22.1
     c.free_move = s.analog;
@@ -224,7 +224,7 @@ void CopyStyle(ModConfig& to, const ModConfig& from) {
     to.fov_degrees = from.fov_degrees;
     to.camera_distance = from.camera_distance; to.camera_height = from.camera_height; to.camera_smoothing = from.camera_smoothing;
     to.first_person = from.first_person;
-    to.camera_look = from.camera_look; to.camera_follow = from.camera_follow;
+    to.camera_look = from.camera_look; to.camera_free = from.camera_free; to.camera_follow = from.camera_follow;
     to.plusSuit=from.plusSuit; to.santa_anims = from.santa_anims; to.feet_ground = from.feet_ground;
     to.free_move = from.free_move;
     to.key_strafe = from.key_strafe;
@@ -288,7 +288,7 @@ void NormalizeMasters(ModConfig& c) {
                          c.stomp_kills || c.gift_finder || c.checkpoint_travel || c.free_move || c.key_strafe ||
                          c.pit_rescue || c.practice_mode || c.infinite_lives || c.AnyMove();
     c.camera_enabled = std::fabs(c.fov_degrees - 100.f) > 0.1f || std::fabs(c.camera_distance - 1.f) > 0.01f ||
-                       std::fabs(c.camera_height - 1.f) > 0.01f || c.camera_smoothing > 0.01f || c.camera_look || c.first_person;
+                       std::fabs(c.camera_height - 1.f) > 0.01f || c.camera_smoothing > 0.01f || c.camera_look || c.camera_free || c.first_person;
     c.controls_enabled = std::fabs(c.left_stick_deadzone - 0.15f) > 0.001f || std::fabs(c.right_stick_deadzone - 0.15f) > 0.001f ||
                          std::fabs(c.right_stick_sensitivity - 1.f) > 0.01f || c.invert_camera_x || c.invert_camera_y ||
                          std::fabs(c.mouse_sensitivity - 1.f) > 0.01f || std::fabs(c.rumble_scale - 1.f) > 0.01f ||

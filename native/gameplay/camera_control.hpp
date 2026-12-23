@@ -10,10 +10,17 @@
 // yaw are swapped for smoothed copies (and the air time for 0, so the camera stops pitching in jumps), then
 // put back right after.
 #include "core/config.hpp"
+#include <cstdint>
 
 namespace scit::gameplay {
 
-void LookMouse(long dy);   // DirectInput mouse Y counts, for "Look up and down"
+void LookMouse(float dy);  // mouse Y counts, for looking up and down
+float CameraTurn();        // the free camera with tank controls: degrees it is turned from behind Santa (else 0)
+// Around the game's keyboard scheme: hands the mouse to the camera, and keeps it from turning Santa while the free camera has it.
+void CameraBeforeKeyboard(unsigned char* manager);
+void CameraAfterKeyboard(unsigned char* manager);
+void CameraFixOutput(uint32_t* out);   // after either scheme: the right stick turns the camera, not Santa
+bool CameraHasMouse();     // its counts are wanted plain: the sensitivity is put on them later
 void LookLevel();          // straight ahead again (the first-person view, after a restart)
 float LookNow();           // degrees it is tilted by now
 

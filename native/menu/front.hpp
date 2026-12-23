@@ -16,13 +16,13 @@ constexpr Box In(float x, float y, float w, float h) { return { kPanel.x + kBord
 enum Screen { kNone, kSets, kLevels, kGo, kSettings };
 constexpr int kSetCount = 7, kChapterMost = 6, kLevelMost = 4, kChoiceRows = 4;
 // What can have the focus.
-enum Id { kNobody = -1, kSet0 = 0, kChapter0 = 100, kLevel0 = 200, kChoice0 = 300, kLook = 310, kBack = 311, kOriginal = 312, kStart = 313, kAnim = 314, kFootBack = 320, kCat0 = 400, kRow0 = 500 };
+enum Id { kNobody = -1, kSet0 = 0, kChapter0 = 100, kLevel0 = 200, kChoice0 = 300, kLook = 310, kBack = 311, kOriginal = 312, kStart = 313, kAnim = 314, kCam = 315, kFootBack = 320, kCat0 = 400, kRow0 = 500 };
 
 constexpr Box SetBox(int i) { return i == 0 ? In(28, 76, 1340, 150) : In(i & 1 ? 28.f : 706.f, 246.f + 148.f * float((i - 1) / 2), 662, 132); }
 constexpr Box ChapterBox(int count, int i) { return count > 5 ? In(24, 82.f + 72.f * float(i), 376, 62) : In(24, 82.f + 86.f * float(i), 376, 72); }
 constexpr Box LevelBox(int i) { return In(424, 82.f + 130.f * float(i), 944, 116); }
 constexpr Box kLegend = In(24, 524, 376, 200), kStory = In(424, 612, 944, 112);
-constexpr Box kHero = In(28, 78, 440, 380), kLookBox = In(134, 472, 334, 56), kAnimBox = In(134, 540, 334, 56), kCard = In(28, 608, 440, 92);
+constexpr Box kHero = In(28, 78, 440, 346), kLookBox = In(134, 436, 334, 50), kAnimBox = In(134, 492, 334, 50), kCamBox = In(134, 548, 334, 50), kCard = In(28, 608, 440, 92);
 constexpr float kFoot = 60.f;   // the hero's name below him
 constexpr Box ChoiceBox(int i) { return In(676, 78.f + 96.f * float(i), 692, 82); }
 constexpr Box ChoiceLabel(int i) { return In(500, 78.f + 96.f * float(i), 176, 82); }
@@ -50,7 +50,7 @@ struct View {
     struct Choice { std::string label; std::vector<std::string> name, line; int now = 0; } choice[kChoiceRows];
     struct Line { std::string text; bool on; };
     std::vector<Line> about;           // the choice looked at, an option a line; empty: box
-    int look = 0, anims = 0, who = 0;
+    int look = 0, anims = 0, cam = 0, who = 0;
     Level card;
     std::string cardLine, start = "Start", board[2];
     bool startOff = false;
@@ -136,6 +136,7 @@ inline int At(const View& v, float x, float y, int& part) {
     }
     if (kLookBox.Has(x, y)) { part = Part(kLookBox, 2, 0).Has(x, y) ? 0 : 1; return kLook; }
     if (kAnimBox.Has(x, y)) { for (int k = 0; k < 3; ++k) if (Part(kAnimBox, 3, k).Has(x, y)) part = k; return kAnim; }
+    if (kCamBox.Has(x, y)) { for (int k = 0; k < 3; ++k) if (Part(kCamBox, 3, k).Has(x, y)) part = k; return kCam; }
     return kBackBox.Has(x, y) ? int(kBack) : kOriginalBox.Has(x, y) ? int(kOriginal) : kStartBox.Has(x, y) ? int(kStart) : int(kNobody);
 }
 
@@ -171,7 +172,7 @@ inline int Step(const View& v, int f, int dx, int dy) {
         return c < 0 || c >= cats ? f : kCat0 + c;
     }
     if (v.screen != kGo) return f;
-    // His look, his animations, the four choices, then the row of Back, All original and Start.
+    // His look, his animations, the camera, the four choices, then the row of Back, All original and Start.
     if (f == kStart || f == kOriginal || f == kBack) {
         if (dy < 0) return kChoice0 + kChoiceRows - 1;
         if (dy > 0) return f;
@@ -179,10 +180,11 @@ inline int Step(const View& v, int f, int dx, int dy) {
     }
     if (dx) return f;
     if (f == kLook) return dy > 0 ? int(kAnim) : f;
-    if (f == kAnim) return dy > 0 ? int(kChoice0) : int(kLook);
+    if (f == kAnim) return dy > 0 ? int(kCam) : int(kLook);
+    if (f == kCam) return dy > 0 ? int(kChoice0) : int(kAnim);
     if (f >= kChoice0 && f < kChoice0 + kChoiceRows) {
         const int i = f - kChoice0 + dy;
-        return i < 0 ? int(kAnim) : i >= kChoiceRows ? int(kStart) : kChoice0 + i;
+        return i < 0 ? int(kCam) : i >= kChoiceRows ? int(kStart) : kChoice0 + i;
     }
     return kStart;
 }

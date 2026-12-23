@@ -315,6 +315,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             else if (key == "camera_smoothing") res.config.camera_smoothing = std::clamp(ParseFloat(val, &ok), 0.0f, 1.0f);
             else if (key == "camera_distance") res.config.camera_distance = std::clamp(ParseFloat(val, &ok), 0.5f, 2.0f);
             else if (key == "first_person") res.config.first_person = ParseBool(val, &ok);
+            else if (key == "camera_free") { res.config.camera_free = ParseBool(val, &ok); res.camera_free_seen = true; }
             else if (key == "camera_look") res.config.camera_look = ParseBool(val, &ok);
             else if (key == "camera_follow") res.config.camera_follow = std::clamp(ParseFloat(val, &ok), 0.0f, 3.0f);
             else if (key == "camera_height") res.config.camera_height = std::clamp(ParseFloat(val, &ok), 0.5f, 2.0f);
@@ -556,7 +557,7 @@ ConfigLoadResult LoadConfigFile(const std::wstring& path) {
 
 std::string SerializeConfigToml(const ModConfig& cfg) {
     std::ostringstream out;
-    out << "# SCIT HD Enhanced Configuration\n\n";
+    out << "# Santa Claus in Trouble: Rewrapped (SCIT HD Enhanced), settings\n\n";
     out << "[General]\n";
     out << "plus_suit = " << (cfg.plusSuit?"true":"false") << "\n";
     if (kDefinitive) out << "hero = " << cfg.hero << "\nsanta_look = " << cfg.santa_look << "\nrosso_look = " << cfg.rosso_look
@@ -598,6 +599,7 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "camera_distance = " << cfg.camera_distance << "\n";
     out << "camera_height = " << cfg.camera_height << "\n";
     out << "first_person = " << (cfg.first_person ? "true" : "false") << "\n";
+    out << "camera_free = " << (cfg.camera_free ? "true" : "false") << "\n";
     out << "camera_look = " << (cfg.camera_look ? "true" : "false") << "\n";
     out << "camera_follow = " << cfg.camera_follow << "\n\n";
 

@@ -1,4 +1,4 @@
-# SCIT HD Enhanced
+# Santa Claus in Trouble: Rewrapped
 
 An unofficial, open-source mod for **Santa Claus in Trouble (HD)** on Steam. Not affiliated with Joymania Development.
 

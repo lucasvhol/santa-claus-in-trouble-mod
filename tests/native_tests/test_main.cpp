@@ -1,6 +1,7 @@
 #include "rendering/backdrop_math.hpp"
 #include "rendering/backdrop_plan.hpp"
 #include "performance/watchdog.hpp"
+#include "gameplay/free_camera.hpp"
 #include "gameplay/collectibles.hpp"
 #include "gameplay/hazard_models.hpp"
 #include "gameplay/hazards.hpp"
@@ -650,6 +651,58 @@ int TestMenuFiles() {
 
 // The four choices before a level, the pages that lead there, and the bells.
 // The Settings screen: rows stay inside the list, every row can be reached with the arrows and with the pointer, and the list follows.
+int TestFreeCamera() {
+    namespace fc = scit::gameplay::freecam;
+    int bad = 0;
+    const auto want = [&](bool ok, const char* what) { if (!ok) { ++bad; std::printf("Free camera: %s\n", what); } };
+    // Wherever the two settings put it, the camera stays above his feet, does not go over the top, and level is always possible.
+    for (float d = 0.5f; d <= 2.f; d += 0.1f) for (float h = 0.5f; h <= 2.f; h += 0.1f) {
+        const auto r = fc::ReachOf(d, h);
+        const float stands = std::atan2(3.f * h, 7.f * d) * 57.29578f;
+        want(r.up < r.sink && r.sink <= 0.f && r.down >= 0.f, "it can look level, up and down");
+        want(stands + r.sink > 1.f && stands + r.down < 81.f, "it stays between the ground and overhead");
+        for (float look = r.up; look <= r.down; look += 1.f) {
+            const auto p = fc::Split(look, r);
+            want(std::fabs(p.round + p.tilt - look) < 1e-3f && p.tilt <= 0.f && p.round >= r.sink && (p.tilt == 0.f || p.round == r.sink), "it sinks first and tilts only then");
+        }
+    }
+    for (float a : { -540.f, -181.f, -180.f, 0.f, 90.f, 180.f, 181.f, 359.f, 725.f }) { const float w = fc::Wrap(a); want(w >= -180.f && w <= 180.f && std::fabs(std::remainder(w - a, 360.f)) < 1e-3f, "wrapped"); }
+    // Turned by hand: at once, all the way round, and it stays there while he stands. It comes back when he runs, and never goes past.
+    fc::Orbit o;
+    for (int i = 0; i < 100; ++i) o.Step(2.f, false, 0.f, 0.f, 1.f / 60.f);
+    want(std::fabs(o.off + 160.f) < 0.01f, "200 degrees to the right is 160 to the left");
+    for (int i = 0; i < 600; ++i) o.Step(0.f, false, 0.f, 2.f, 1.f / 60.f);
+    want(std::fabs(o.off + 160.f) < 0.01f, "it stays while he stands");
+    for (float follow : { 0.f, 0.5f, 1.f, 2.f }) for (float fps : { 30.f, 60.f, 144.f }) for (float from : { 170.f, -90.f, 3.f }) {
+        fc::Orbit k;
+        k.Step(from, false, 1.f, follow, 1.f / fps);
+        k.Step(0.f, false, 1.f, follow, 1.f / fps);
+        want(k.off == from, "it waits a moment after the hand");
+        float was = k.off;
+        for (int i = 0; i < int(fps * 5.f); ++i) { k.Step(0.f, false, 1.f, follow, 1.f / fps); want(k.off * from >= 0.f && std::fabs(k.off) <= std::fabs(was), "back without going past"); was = k.off; }
+        want(k.off == 0.f, "behind him within five seconds");
+        k.Step(from, false, 0.f, follow, 1.f / fps);
+        for (int i = 0; i < int(fps * 0.25f) + 1; ++i) k.Step(0.f, true, 0.f, follow, 1.f / fps);
+        want(k.off == 0.f, "the button puts it behind him at once");
+    }
+    const float eye[3] = { 0.f, 1.f, -7.f }, at[3] = { 0.f, 1.5f, 0.f };
+    float to[3];
+    fc::TiltUp(eye, at, -30.f, to);
+    want(std::fabs(std::atan2(to[1] - eye[1], to[2] - eye[2]) * 57.29578f - (std::atan2(0.5f, 7.f) * 57.29578f + 30.f)) < 0.01f && to[0] == 0.f, "30 degrees further up, straight ahead");
+    // On from the start, off in Classic, kept in the file.
+    using scit::core::ModConfig;
+    ModConfig c;
+    scit::core::choices::SetDefaults(c);
+    want(c.camera_free && scit::core::ParseConfigToml("[Camera]\ncamera_free = true\n").config.camera_free && scit::core::ParseConfigToml("[Camera]\ncamera_free = false\n").camera_free_seen && !scit::core::ParseConfigToml("[Camera]\n").camera_free_seen, "kept in the file");
+    scit::core::choices::SetAllOriginal(c);
+    want(c.camera_free && scit::core::choices::AllOriginal(c), "All original leaves the camera");
+    scit::core::presets::NormalizeMasters(c);
+    want(scit::core::EvaluateLeaderboardCompatibility(c).leaderboard_compatible, "a camera is no advantage for the boards");
+    scit::core::presets::Apply(c, 0);
+    want(!c.camera_free, "Classic has the original camera");
+    CHECK(bad == 0);
+    return 0;
+}
 int TestSettingsScreen() {
     namespace fr = scit::menu::front;
     using R = fr::View::Row;
@@ -766,7 +819,7 @@ int TestChoices() {
             for (int i = 0; i < levels; ++i) items.push_back({ fr::kLevel0 + i, fr::LevelBox(i) });
         } else {
             for (int i = 0; i < fr::kChoiceRows; ++i) items.push_back({ fr::kChoice0 + i, fr::ChoiceBox(i) });
-            items.push_back({ fr::kLook, fr::kLookBox }); items.push_back({ fr::kAnim, fr::kAnimBox }); items.push_back({ fr::kBack, fr::kBackBox });
+            items.push_back({ fr::kLook, fr::kLookBox }); items.push_back({ fr::kAnim, fr::kAnimBox }); items.push_back({ fr::kCam, fr::kCamBox }); items.push_back({ fr::kBack, fr::kBackBox });
             items.push_back({ fr::kOriginal, fr::kOriginalBox }); items.push_back({ fr::kStart, fr::kStartBox });
         }
         const auto known = [&](int id) { for (const auto& i : items) if (i.first == id) return true; return false; };
@@ -6025,6 +6078,7 @@ int main(int argc, char** argv) {
         GROUP(TestMenuFiles),
         GROUP(TestChoices),
         GROUP(TestSettingsScreen),
+        GROUP(TestFreeCamera),
         GROUP(TestSkinAndConfigV5),
         GROUP(TestGameFont),
         GROUP(TestKeyHold),

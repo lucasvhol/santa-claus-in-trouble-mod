@@ -134,7 +134,7 @@ bool Logger::ExportDiagnosticReport(const std::wstring& out_path, const std::str
     std::lock_guard<std::mutex> lock(mutex_);
     std::ofstream out(out_path, std::ios::out | std::ios::trunc);
     if (!out.is_open()) return false;
-    out << "=== SCIT HD Enhanced Diagnostic Report ===\n";
+    out << "=== Santa Claus in Trouble: Rewrapped, diagnostic report ===\n";
     out << extra_summary << "\n\n=== Recent Log Lines ===\n";
     for (const auto& l : recent_lines_) {
         out << l << '\n';

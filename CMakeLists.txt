@@ -12,7 +12,7 @@ endif()
 # v69: ON builds Blizzard's own project: the first-person mod alone, with its own settings file and log.
 option(SCIT_BLIZZARD "Build the first-person mod alone" OFF)
 set(SCIT_VERSION_NUMS "1,0,0,1")
-set(SCIT_RC_PRODUCT "SCIT HD Enhanced")
+set(SCIT_RC_PRODUCT "Santa Claus in Trouble: Rewrapped")
 if(SCIT_DEFINITIVE)
     set(SCIT_VERSION_NUMS "0,1,0,1")
     set(SCIT_RC_PRODUCT "Santa & Rosso Definitive")
@@ -342,7 +342,7 @@ target_link_libraries(scit_shooter_view PRIVATE scit_core)
 add_executable(scit_random_builder tools/random_builder.cpp)
 target_link_libraries(scit_random_builder PRIVATE scit_random)
 set_target_properties(scit_random_builder PROPERTIES OUTPUT_NAME "scit-levels")
-scit_version_resource(scit_random_builder scit-levels.exe VFT_APP "SCIT HD Enhanced: builds the extra chapters")
+scit_version_resource(scit_random_builder scit-levels.exe VFT_APP "Rewrapped: builds the extra chapters")
 
 # v34: the installer, one program with d3d9.dll and scit-levels.exe inside.
 file(GLOB SCIT_CAROLS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/assets/carols/*.mid)   # tools/make_carols.py
@@ -359,7 +359,7 @@ target_compile_definitions(scit_setup PRIVATE UNICODE _UNICODE)
 target_link_libraries(scit_setup PRIVATE scit_setup_core comctl32 shell32 ole32)
 target_link_options(scit_setup PRIVATE /MANIFEST:NO)
 set_target_properties(scit_setup PROPERTIES OUTPUT_NAME "SCIT-HD-Enhanced-Setup")
-scit_version_resource(scit_setup SCIT-HD-Enhanced-Setup.exe VFT_APP "SCIT HD Enhanced Setup")
+scit_version_resource(scit_setup SCIT-HD-Enhanced-Setup.exe VFT_APP "Rewrapped Setup")
 # v65: Blizzard's own installer: the same program and files, asking nothing about the platform mod.
 add_executable(scit_setup_blizzard WIN32 native/installer/setup_window.cpp ${CMAKE_BINARY_DIR}/gen/setup.rc)
 add_dependencies(scit_setup_blizzard scit_d3d9_proxy scit_random_builder scit_import)

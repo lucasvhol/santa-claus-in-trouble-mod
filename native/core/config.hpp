@@ -70,6 +70,7 @@ struct ModConfig {
     float camera_distance = 1.0f;  // x the original (0, 3, -7) offset distance
     float camera_height = 1.0f;    // x the original 3 m camera height
     bool first_person = false;     // the original game through his own eyes (gameplay/first_person)
+    bool camera_free = false;      // third person: the mouse or the right stick turns the camera all round him, whatever the controls (gameplay/free_camera.hpp)
     bool camera_look = false;      // the right stick / mouse also look up and down
     float camera_follow = 0.0f;    // 3D analog: how fast the camera comes back behind him (x 90 degrees a second; 0: it stays where it was turned)
 
@@ -377,6 +378,7 @@ struct ConfigLoadResult {
     ModConfig config;
     bool loaded_from_file = false;
     bool world_seen = false;      // v90: the file has the [World] section (the shared file before v90 has none)
+    bool camera_free_seen = false;
     bool controls_seen = false;   // v90: ... and the [Controls] one (shared since v90)
     bool had_parse_errors = false;
     std::vector<std::string> warnings;
