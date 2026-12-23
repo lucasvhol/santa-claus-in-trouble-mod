@@ -13,10 +13,10 @@ constexpr Box kPanel{ 180.f, 60.f, 1560.f, 960.f };
 constexpr float kBorder = 82.f;
 constexpr Box In(float x, float y, float w, float h) { return { kPanel.x + kBorder + x, kPanel.y + kBorder + y, w, h }; }   // inside the frame: 1396 x 796
 
-enum Screen { kNone, kSets, kLevels, kGo };
+enum Screen { kNone, kSets, kLevels, kGo, kSettings };
 constexpr int kSetCount = 7, kChapterMost = 6, kLevelMost = 4, kChoiceRows = 4;
 // What can have the focus.
-enum Id { kNobody = -1, kSet0 = 0, kChapter0 = 100, kLevel0 = 200, kChoice0 = 300, kLook = 310, kBack = 311, kOriginal = 312, kStart = 313, kFootBack = 320 };
+enum Id { kNobody = -1, kSet0 = 0, kChapter0 = 100, kLevel0 = 200, kChoice0 = 300, kLook = 310, kBack = 311, kOriginal = 312, kStart = 313, kFootBack = 320, kCat0 = 400, kRow0 = 500 };
 
 constexpr Box SetBox(int i) { return i == 0 ? In(28, 76, 1340, 150) : In(i & 1 ? 28.f : 706.f, 246.f + 148.f * float((i - 1) / 2), 662, 132); }
 constexpr Box ChapterBox(int count, int i) { return count > 5 ? In(24, 82.f + 72.f * float(i), 376, 62) : In(24, 82.f + 86.f * float(i), 376, 72); }
@@ -30,6 +30,12 @@ constexpr Box kAbout = In(500, 470, 868, 230);
 constexpr Box kBackBox = In(28, 722, 190, 66), kOriginalBox = In(234, 722, 234, 66), kStartBox = In(1068, 718, 300, 72);
 constexpr Box kHints = In(28, 748, 900, 36), kFootBackBox = In(1178, 738, 190, 50);
 constexpr Box Part(const Box& b, int count, int i) { const float w = (b.w - 8.f) / float(count); return { b.x + 4.f + w * float(i), b.y + 4.f, w, b.h - 8.f }; }
+
+// Settings: the categories on the left, one list on the right with a box of words below it. The list shows whole rows and moves by rows.
+constexpr int kCatMost = 9;
+constexpr Box CatBox(int i) { return In(24, 82.f + 72.f * float(i), 296, 62); }
+constexpr Box kSetStory = In(350, 612, 1018, 112), kSetHero = In(1060, 82, 308, 516), kScrollBar = In(1378, 82, 9, 514);
+constexpr float kListTop = 78.f, kListH = 524.f, kHeadH = 48.f, kRowH = 58.f;
 
 struct View {
     int screen = kNone, focus = kNobody, part = -1;   // part: the option under the pointer
@@ -48,7 +54,49 @@ struct View {
     Level card;
     std::string cardLine, start = "Start", board[2];
     bool startOff = false;
+    // Settings
+    struct Row { enum Kind { Head, Switch, Pills, Step, Rail, Press, Info } kind = Info; std::string label, value; std::vector<std::string> names; int now = -1; float at = 0.f, normal = -1.f; };
+    std::vector<std::string> cats;
+    std::vector<Row> rows;
+    int cat = 0, top = 0;              // top: the first row that shows
+    bool hero = false, peek = false, inLevel = false;   // Santa beside the list; the page is out of the way; over a paused level
+    std::string boxTag;
 };
+
+inline float RowHeight(const View& v, int i) { return v.rows[size_t(i)].kind == View::Row::Head ? kHeadH : kRowH; }
+// Where row i stands; nothing (w = 0) while it does not show.
+inline Box RowBox(const View& v, int i) {
+    if (i < v.top || i >= int(v.rows.size())) return {};
+    float y = kListTop;
+    for (int k = v.top; k < i; ++k) y += RowHeight(v, k);
+    if (y + RowHeight(v, i) > kListTop + kListH) return {};
+    if (v.rows[size_t(i)].kind == View::Row::Head && i + 1 < int(v.rows.size()) && y + kHeadH + RowHeight(v, i + 1) > kListTop + kListH) return {};   // no name at the end without a row under it
+    return In(350, y, v.hero ? 690.f : 1018.f, RowHeight(v, i) - 4.f);
+}
+inline int LastTop(const View& v) {   // the furthest the list goes
+    float h = 0;
+    int i = int(v.rows.size());
+    while (i > 0 && h + RowHeight(v, i - 1) <= kListH) h += RowHeight(v, --i);
+    return i;
+}
+inline bool Pickable(const View& v, int i) { return i >= 0 && i < int(v.rows.size()) && v.rows[size_t(i)].kind != View::Row::Head; }
+inline int FirstRow(const View& v) { for (int i = 0; i < int(v.rows.size()); ++i) if (Pickable(v, i)) return i; return -1; }
+inline void Reveal(View& v, int i) {   // moves the list as little as it takes; a section's name comes along with its first row
+    if (i < 0 || i >= int(v.rows.size())) return;
+    const int from = i > 0 && !Pickable(v, i - 1) ? i - 1 : i;
+    if (from < v.top) v.top = from;
+    while (v.top < i && RowBox(v, i).w <= 0.f) ++v.top;
+}
+// The part of a row that sets it, by what it is.
+inline Box ValueBox(const View& v, int i) {
+    const Box b = RowBox(v, i);
+    const auto& r = v.rows[size_t(i)];
+    const float most = b.w * 0.6f, n = float(r.names.size());
+    const float w = r.kind == View::Row::Switch ? 78.f : r.kind == View::Row::Pills ? (n * 150.f < most ? n * 150.f : most) : r.kind == View::Row::Press ? 200.f : v.hero ? 330.f : 450.f;
+    return { b.x + b.w - 12.f - w, b.y + 5.f, w, b.h - 10.f };
+}
+constexpr float kRailWords = 96.f;   // a slider's number stands behind it
+inline Box RailBox(const View& v, int i) { const Box b = ValueBox(v, i); return { b.x, b.y, b.w - kRailWords, b.h }; }
 
 // The item at a point of the page, and which part of it.
 inline int At(const View& v, float x, float y, int& part) {
@@ -60,6 +108,23 @@ inline int At(const View& v, float x, float y, int& part) {
     if (v.screen == kLevels) {
         for (int i = 0; i < v.chapters; ++i) if (ChapterBox(v.chapters, i).Has(x, y)) return kChapter0 + i;
         for (int i = 0; i < v.levels; ++i) if (LevelBox(i).Has(x, y)) return kLevel0 + i;
+        return kFootBackBox.Has(x, y) ? kFootBack : kNobody;
+    }
+    if (v.screen == kSettings) {
+        for (int i = 0; i < int(v.cats.size()); ++i) if (CatBox(i).Has(x, y)) return kCat0 + i;
+        for (int i = v.top; i < int(v.rows.size()); ++i) {
+            const Box b = RowBox(v, i);
+            if (b.w <= 0.f) break;
+            if (!b.Has(x, y)) continue;
+            if (!Pickable(v, i)) return kNobody;
+            const auto& r = v.rows[size_t(i)];
+            const Box k = ValueBox(v, i);
+            if (r.kind == View::Row::Pills) { for (int n = 0; n < int(r.names.size()); ++n) if (Part(k, int(r.names.size()), n).Has(x, y)) part = n; }
+            else if (r.kind == View::Row::Step) part = k.Has(x, y) ? (x < k.x + k.w * 0.5f ? 0 : 1) : -1;
+            else if (r.kind == View::Row::Rail) part = Box{ k.x - 14.f, b.y, k.w - kRailWords + 28.f, b.h }.Has(x, y) ? 0 : -1;
+            else part = 0;
+            return kRow0 + i;
+        }
         return kFootBackBox.Has(x, y) ? kFootBack : kNobody;
     }
     if (v.screen != kGo) return kNobody;
@@ -90,6 +155,18 @@ inline int Step(const View& v, int f, int dx, int dy) {
         if (dx) return dx > 0 && v.levels ? int(kLevel0) : f;
         const int c = f - kChapter0 + dy;
         return c < 0 || c >= v.chapters ? f : kChapter0 + c;
+    }
+    if (v.screen == kSettings) {
+        const int cats = int(v.cats.size()), first = FirstRow(v);
+        if (f >= kRow0 && Pickable(v, f - kRow0)) {
+            if (dx) return f;   // changes it
+            for (int i = f - kRow0 + dy; i >= 0 && i < int(v.rows.size()); i += dy) if (Pickable(v, i)) return kRow0 + i;
+            return f;
+        }
+        if (f < kCat0 || f >= kCat0 + cats) return kCat0 + v.cat;
+        if (dx) return dx > 0 && first >= 0 ? kRow0 + first : f;
+        const int c = f - kCat0 + dy;
+        return c < 0 || c >= cats ? f : kCat0 + c;
     }
     if (v.screen != kGo) return f;
     // His look, the four choices, then the row of Back, All original and Start.

@@ -42,6 +42,8 @@
 #include <Xinput.h>
 
 #include <algorithm>
+#include <set>
+#include <tuple>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -787,6 +789,8 @@ bool FrontCommand(int cmd);
 bool OpenFront(int screen);
 void CloseFront(bool save);
 extern int g_front;
+std::atomic<int> wheel{ 0 };             // notches of the mouse wheel not used yet
+bool g_optQuiet = false;                // the game's own options window is used from here: what it tells the desktop is not a command
 void ShowHub(int focusRow);
 void ShowSlots();
 void Close(bool save);
@@ -3069,6 +3073,16 @@ void Close(bool save) {
 }
 
 #include "menu/definitive_play.inc"
+void OneMixer() {   // the game's own volumes and the mod's become one set, once
+    auto& c=Cfg();
+    if(c.unifiedAudio)return;
+    int index=0;
+    for(float* v:{&c.interface_volume,&c.fx_volume,&c.ambient_volume,&c.music_volume,&c.voices_volume})
+        *v=std::sqrt(std::clamp(audio::AudioMixer::Instance().Effective(index++),0.f,1.f));
+    c.unifiedAudio=true;
+    for(float* v:{&c.blizzard_snd_weapons,&c.blizzard_snd_hits,&c.blizzard_snd_pickups}) *v*=c.blizzard_snd_all;
+    c.blizzard_snd_all=1;
+}
 bool Open(bool fromPause, bool sets = false) {   // sets: "Choose your levels" instead of Mod Options
     if (!g_tried) { g_tried = true; if (!Create()) { g_available = false; return false; } }
     if (!g_win) return false;
@@ -3087,18 +3101,8 @@ bool Open(bool fromPause, bool sets = false) {   // sets: "Choose your levels" i
         return true;
     }
     if(!Cfg().fpsShell){g_hubFrom=kMainGroup;g_coopFromFirst=false;PresetsBegin();}
-    {
-        auto& c=Cfg();
-        if(!c.unifiedAudio){
-            int index=0;
-            for(float* v:{&c.interface_volume,&c.fx_volume,&c.ambient_volume,&c.music_volume,&c.voices_volume})
-                *v=std::sqrt(std::clamp(audio::AudioMixer::Instance().Effective(index++),0.f,1.f));
-            c.unifiedAudio=true;
-            for(float* v:{&c.blizzard_snd_weapons,&c.blizzard_snd_hits,&c.blizzard_snd_pickups}) *v*=c.blizzard_snd_all;
-            c.blizzard_snd_all=1;
-        }
-        branch=Branch::Root; ShowHub(0);return true;
-    }
+    OneMixer();
+    branch=Branch::Root; ShowHub(0);return true;
 }
 // ---- co-op: from the lobby on to a level ----
 bool CanChooseForBoth() { return gameplay::coop::Active() && gameplay::coop::Leading() && !game::InLevel(); }
@@ -3307,6 +3311,7 @@ bool HubCommand(int i) {
 
 bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param) {
     game::SetDesk(desk);
+    if (g_optQuiet) return true;
     if (g_open) {
         if (cmd == kCmdBack) { GoBack(); return true; }
         if (cmd >= kCmdRow && cmd < kCmdRow + 2 * kNativeRows) return RowCommand(cmd);
@@ -4079,6 +4084,7 @@ void RunTour() {
 
 } // namespace
 
+void StartWanted();
 void Install(bool native_window) {
     if (!game::Ready()) return;
     void** slot = game::Rva<void*>(game::kRvaDeskCmdSlot);
@@ -4089,6 +4095,7 @@ void Install(bool native_window) {
     }
     g_realCmd = reinterpret_cast<PFN_DeskCmd>(*slot);
     game::PatchPointer(slot, reinterpret_cast<void*>(&HookDeskCommand));
+    game::AfterDeskUpdate(&StartWanted);
     if (!game::WatchDesk()) Log("The desktop's update differs: the title screen's version shows after the first click");
     g_nativeWindow = native_window;
     g_available = native_window;
@@ -4127,7 +4134,6 @@ bool PreviewSanta(SantaView& v){
     }
     return true;
 }
-static std::atomic<int> wheel{0};
 void SliderWheel(int steps){wheel.fetch_add(steps);}
 static int grabbed=-1;
 bool WeaponTracks(ViewTracks& t) {
@@ -4240,6 +4246,7 @@ bool PlayScreen(PlayDraw& d) {
     return true;
 }
 static void DragWeaponView(){
+    if(g_front)return;   // the wheel is the front's
     static bool held=false;
     const bool down=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
     const bool press=down&&!held;
@@ -4386,14 +4393,22 @@ bool StartShared(int episode, int level, int extra) {
 int OldPlaying() { return OldLevelNow(); }
 int CastNow() { return core::kDefinitive ? PickNow() : 0; }
 
+int g_startWanted = 0;
+void StartWanted() {
+    if (opt::g_apply) { opt::g_apply = false; opt::Send(opt::kApply); Log("Resolution, shadows, controller or language: set through the game's own options"); }
+    if (!g_startWanted) return;
+    const int at = g_startWanted;
+    g_startWanted = 0;
+    if (!GameCommand(kCmdPlayLevel, at)) Log("Level %s could not be started", (std::to_string(at >> 8) + "-" + std::to_string(at & 255)).c_str());
+}
 bool StartLevel(int episode, int level) {
     if (!g_realCmd || !game::Desk() || episode < 1 || episode > 255 || level < 1 || level > 255) return false;
     if (g_open) Close(true);   // a partner in co-op, taken along from the menu
     if (g_front) CloseFront(true);
     g_fromSets = false;
     gameplay::heroes::Asked(episode);
-    __try { g_realCmd(game::Desk(), nullptr, 0, 0x0E, (episode << 8) | level); return true; }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    if (!game::CommandsCount()) { g_startWanted = (episode << 8) | level; return true; }   // from the mod's own frame: at the desktop's next update
+    return GameCommand(kCmdPlayLevel, (episode << 8) | level);
 }
 
 // v80: the key for a Blizzard action is taken here, straight from the keyboard and the mouse.

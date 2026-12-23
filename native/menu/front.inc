@@ -8,6 +8,10 @@ fr::View g_view3;                        // what the overlay draws
 int g_front = fr::kNone;
 int g_fSet = 0, g_fChapter = 0, g_fLevel = 0;
 int g_fShown[7] = { -1, -1, -1, -1, -1, -1, -1 };   // by set: the chapter looked at last
+void FillSettings(fr::View& p);          // front_settings.inc
+void LeaveSettings();
+void ChangeSetting(int focus, int dir, int part);
+void ChooseCategory(int i, bool rows);
 double g_frontAt = 0, g_frontLive = 0;
 bool g_frontHold = false;               // the key or button that closed it is still down
 constexpr int kFrontSets[fr::kSetCount] = { 0, 2, 1, 3, 5, 4, 6 };
@@ -141,6 +145,7 @@ void FillFront() {
         }
         return;
     }
+    if (g_front == fr::kSettings) { FillSettings(p); return; }
     if (g_front != fr::kGo) return;
     auto& c = Cfg();
     p.title = "Before you go";
@@ -211,6 +216,7 @@ bool FrontKeysDown() {
 }
 void CloseFront(bool save) {
     if (!g_front) return;
+    if (g_front == fr::kSettings) LeaveSettings();
     g_front = g_view3.screen = fr::kNone;
     SetGameMenusEnabled(true);
     NormalizeMasters(Cfg());
@@ -274,6 +280,8 @@ void FrontPress(int f, int part = -1) {
     else if (f == fr::kOriginal) { ch::SetAllOriginal(Cfg()); NormalizeMasters(Cfg()); PlayMenuSound(0); FillFront(); }
     else if (f == fr::kStart) FrontLaunch(g_fSet, g_fChapter, g_fLevel);
     else if (f == fr::kBack || f == fr::kFootBack) FrontBack();
+    else if (f >= fr::kRow0) { ChangeSetting(f, 1, -1); fr::Reveal(g_view3, g_view3.focus - fr::kRow0); }
+    else if (f >= fr::kCat0) { PlayMenuSound(0); ChooseCategory(f - fr::kCat0, true); }
 }
 
 // The last level played, for Continue. A new save: the first level that is not finished.
@@ -337,11 +345,14 @@ bool OpenFront(int screen) {
     return true;
 }
 
+#include "menu/front_settings.inc"
+
 // Every frame: the pointer, the keys and the pad.
 void FrontFrame() {
     if (g_frontHold && !g_front && !FrontKeysDown()) g_frontHold = false;
     if (!g_front) return;
-    if (game::InLevel()) { CloseFront(false); return; }   // a co-op partner started one
+    const bool settings = g_front == fr::kSettings;
+    if (settings ? game::InLevel() != g_setPause || (g_setPause && !game::WindowVisible(game::kDeskPauseMenu)) : game::InLevel()) { CloseFront(settings); return; }   // a co-op partner started one, or went on
     if (Now() - g_frontLive > 0.5) { g_frontLive = Now(); FillFront(); }
     TrackInput();
     g_view3.pad = g_usingPad;
@@ -366,14 +377,24 @@ void FrontFrame() {
     POINT pt{};
     RECT area{};
     int over = fr::kNobody, part = -1;
+    float px = -1.f, py = -1.f;
     if (ours && GetCursorPos(&pt)) {
         const bool moved = pt.x != last.x || pt.y != last.y;
         last = pt;
         if (ScreenToClient(fg, &pt) && GetClientRect(fg, &area) && area.right > 0 && area.bottom > 0) {
             const fr::Fit f = fr::FitTo(float(area.right), float(area.bottom));
-            over = fr::At(g_view3, (float(pt.x) - f.x) / f.scale, (float(pt.y) - f.y) / f.scale, part);
+            px = (float(pt.x) - f.x) / f.scale;
+            py = (float(pt.y) - f.y) / f.scale;
+            over = fr::At(g_view3, px, py, part);
         }
-        if (moved) { g_view3.part = part; if (over != fr::kNobody) FrontFocus(over, true); }
+        if (moved) { g_setMouse = true; g_view3.part = part; if (over != fr::kNobody && !(settings && now[kClick])) FrontFocus(over, true); }   // (a slider that is dragged keeps the focus)
+    }
+    if (settings) {
+        g_view3.peek = g_setPause && (key(VK_TAB) || (pad & XINPUT_GAMEPAD_Y));
+        if (g_view3.peek) return;
+        const bool back = hit[kGoBack] || hit[kClick2];
+        if (SettingsFrame(px, py, over, part, hit[kClick], now[kClick], hit[kGoBack], hit[kNext] ? 1 : hit[kPrev] ? -1 : 0)) return;
+        if (back) { FrontBack(); return; }
     }
     if (hit[kClick] && over != fr::kNobody) { FrontPress(over, part); return; }
     if (hit[kGoBack] || hit[kClick2]) { FrontBack(); return; }
@@ -387,8 +408,21 @@ void FrontFrame() {
     static double repeatAt = 0;
     bool step = false;
     if (x != heldX || y != heldY) { heldX = x; heldY = y; step = x || y; repeatAt = Now() + 0.42; }
-    else if ((x || y) && Now() >= repeatAt) { step = true; repeatAt = Now() + 0.14; }
-    if (step) {
+    else if ((x || y) && Now() >= repeatAt) {
+        const int r = g_view3.focus - fr::kRow0;
+        step = true;
+        repeatAt = Now() + (x && settings && r >= 0 && r < int(g_view3.rows.size()) && g_view3.rows[size_t(r)].kind == fr::View::Row::Rail ? 0.05 : 0.14);
+    }
+    if (step && settings) {
+        g_setMouse = false;
+        g_view3.part = -1;
+        const int f = g_view3.focus, to = fr::Step(g_view3, f, x, y);
+        if (to >= fr::kCat0 && to < fr::kCat0 + fr::kCatMost) { if (to != f) { PlayMenuSound(3); ChooseCategory(to - fr::kCat0, false); } }
+        else if (to != f) { fr::Reveal(g_view3, to - fr::kRow0); FrontFocus(to, true); }
+        else if (x && f >= fr::kRow0) {
+            if (g_view3.rows[size_t(f - fr::kRow0)].kind != fr::View::Row::Press) { ChangeSetting(f, x, -1); fr::Reveal(g_view3, g_view3.focus - fr::kRow0); }   // a button only when it is pressed
+        }
+    } else if (step) {
         g_view3.part = -1;
         const int f = g_view3.focus, to = fr::Step(g_view3, f, x, y);
         if (to == f && x && (f == fr::kLook || f >= fr::kChoice0 && f < fr::kChoice0 + fr::kChoiceRows)) FrontChange(f, x);
@@ -411,7 +445,9 @@ void FrontFrame() {
 bool FrontCommand(int cmd) {
     if (!FrontMode()) return false;
     // The menu behind it does nothing meanwhile, nor at the press that closed it (a level still starts: a partner's, or its own).
-    if (g_front || g_frontHold) return cmd != kCmdPlayLevel && game::WindowVisible(game::kDeskMainMenu);
+    if (g_front || g_frontHold) return cmd != kCmdPlayLevel && (game::WindowVisible(game::kDeskMainMenu) || (game::InLevel() && game::WindowVisible(game::kDeskPauseMenu)));
+    if (cmd == kCmdModOptionsMain || cmd == kCmdModOptionsPause) return OpenSettings();
+    if (cmd == 0x44) return OpenSettings(kSetControls);   // Controls in the pause menu
     if (cmd == kCmdNewGame) return OpenFront(fr::kSets);
     if (cmd == kCmdGoOn) {
         int set = 0, c = 0, l = 0;
@@ -425,6 +461,15 @@ bool FrontCommand(int cmd) {
 // Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=front<screen>-<focus>, "front3-301".
 bool FrontPreview() {
     static const std::string which = [] { char b[32]{}; GetEnvironmentVariableA("SCIT_UI_PREVIEW", b, sizeof b); return std::string(b); }();
+    static bool listed = false;
+    if (which == "settings-list" && !listed) {   // every setting there is, into the log
+        listed = true;
+        for (const Page& p : Pages()) for (const Row& r : p.rows) {
+            std::string names;
+            for (const auto& n : r.names) names += Narrow(n) + "|";
+            Log("ROW %s", (Narrow(p.name) + " # " + std::to_string(p.group) + (p.live ? "L" : "") + " # " + Narrow(LabelOf(r)) + " # " + Narrow(r.value ? r.value() : L"") + " # " + names + (r.header ? "H" : "") + (r.action ? "A" : "") + (r.button ? "B" : "") + (r.open ? "O" : "") + (r.sliderValue ? "S" : "") + (r.readRail ? "R" : "") + (r.display ? "D" : "") + (r.visible && !r.visible() ? " hidden" : "") + " # " + Narrow(r.help ? r.help() : L"")).c_str());
+        }
+    }
     if (which.rfind("front", 0) || which.size() < 8) return false;
     static bool made = false;
     if (made) return true;
@@ -438,6 +483,15 @@ bool FrontPreview() {
     g_fLevel = 1;
     g_front = which[5] - '0';
     g_view3.focus = atoi(which.c_str() + 7);
+    if (g_front == fr::kSettings) {   // front4-<category><row, two digits; 99: the category itself>
+        const int n = g_view3.focus;
+        opt::g_shot = opt::g_loaded = true;
+        CheckSettings();
+        g_setCat = n / 100;
+        g_view3.focus = fr::kCat0 + g_setCat;
+        FillFront();
+        if (n % 100 != 99) { g_view3.focus = fr::kRow0 + n % 100; fr::Reveal(g_view3, n % 100); }
+    }
     FillFront();
     if (g_front == fr::kSets) for (int i = 0; i < fr::kSetCount; ++i) { static constexpr int done[] = { 9, 4, 2, 5, 0, 3, 1 }; g_view3.set[i].done = done[i]; }
     static constexpr int medals[4] = { 15, 3, 1, 0 };

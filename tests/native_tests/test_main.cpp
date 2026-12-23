@@ -649,6 +649,57 @@ int TestMenuFiles() {
 } // namespace
 
 // The four choices before a level, the pages that lead there, and the bells.
+// The Settings screen: rows stay inside the list, every row can be reached with the arrows and with the pointer, and the list follows.
+int TestSettingsScreen() {
+    namespace fr = scit::menu::front;
+    using R = fr::View::Row;
+    int bad = 0;
+    const auto want = [&](bool ok, const char* what) { if (!ok) { ++bad; std::printf("Settings screen: %s\n", what); } };
+    for (int count = 1; count <= 40; ++count) for (int hero = 0; hero < 2; ++hero) {
+        fr::View v;
+        v.screen = fr::kSettings;
+        v.hero = hero != 0;
+        v.cats.assign(9, "x");
+        v.cat = 3;
+        for (int i = 0; i < count; ++i) {
+            R r;
+            r.kind = i % 7 == 0 ? R::Head : i % 7 == 1 ? R::Switch : i % 7 == 2 ? R::Pills : i % 7 == 3 ? R::Step : i % 7 == 4 ? R::Rail : i % 7 == 5 ? R::Press : R::Info;
+            if (r.kind == R::Pills) r.names.assign(size_t(2 + i % 3), "o");
+            v.rows.push_back(r);
+        }
+        const int first = fr::FirstRow(v);
+        int f = fr::Step(v, fr::kCat0 + 3, 1, 0);
+        want(count == 1 ? f == fr::kCat0 + 3 && first < 0 : f == fr::kRow0 + first, "right goes from a category to its first row");
+        if (count == 1) continue;
+        // Down through all of them, then up again: each one shows whole, inside the list, and the pointer finds it there.
+        for (int dy : { 1, -1 }) for (int n = 0; n < 60; ++n) {
+            const int i = f - fr::kRow0;
+            fr::Reveal(v, i);
+            const fr::Box b = fr::RowBox(v, i), k = fr::ValueBox(v, i), all = fr::In(350, fr::kListTop, 1018, fr::kListH);
+            want(b.w > 0.f && b.y >= all.y && b.y + b.h <= all.y + all.h, "the row with the focus shows whole");
+            want(k.x > b.x + 100.f && k.x + k.w <= b.x + b.w && k.y >= b.y && k.y + k.h <= b.y + b.h, "its value stands inside it");
+            want(!hero || b.x + b.w < fr::kSetHero.x, "the rows end before Santa");
+            want(v.top >= 0 && v.top <= fr::LastTop(v), "the list does not go past its end");
+            int part = -1;
+            want(fr::At(v, k.x + k.w - 1.f, b.y + b.h * 0.5f, part) == f, "the pointer finds the row");
+            const auto kind = v.rows[size_t(i)].kind;
+            if (kind == R::Pills) want(fr::At(v, k.x + 8.f, k.y + k.h * 0.5f, part) == f && part == 0 && fr::At(v, k.x + k.w - 8.f, k.y + k.h * 0.5f, part) == f && part == int(v.rows[size_t(i)].names.size()) - 1, "the pointer finds the options");
+            if (kind == R::Step) want(fr::At(v, k.x + 8.f, k.y + 8.f, part) == f && part == 0 && fr::At(v, k.x + k.w - 8.f, k.y + 8.f, part) == f && part == 1, "back and on");
+            if (kind == R::Rail) want(fr::At(v, fr::RailBox(v, i).x + 4.f, k.y + 8.f, part) == f && part == 0 && fr::At(v, b.x + 8.f, k.y + 8.f, part) == f && part == -1, "a slider is taken by its line");
+            want(fr::Step(v, f, 1, 0) == f && fr::Step(v, f, -1, 0) == f, "left and right change a row and do not leave it");
+            const int to = fr::Step(v, f, 0, dy);
+            if (to == f) break;
+            want(to > fr::kRow0 && v.rows[size_t(to - fr::kRow0)].kind != R::Head, "a section's name never has the focus");
+            f = to;
+        }
+        want(f == fr::kRow0 + first, "down and up again ends where it began");
+        fr::Reveal(v, first);
+        want(v.top == 0, "the first section's name shows again at the top");
+        for (int c = 0; c < 9; ++c) { int part; const fr::Box b = fr::CatBox(c); want(fr::At(v, b.x + 5.f, b.y + 5.f, part) == fr::kCat0 + c && b.y + b.h < fr::kHints.y, "the categories stand above the foot"); }
+    }
+    want(fr::kSetStory.y >= fr::In(0, fr::kListTop + fr::kListH, 1, 1).y && fr::kSetStory.y + fr::kSetStory.h < fr::kFootBackBox.y, "the words stand between the list and the foot");
+    return bad;
+}
 int TestChoices() {
     if (scit::core::kDefinitive) return 0;   // it has settings of its own and none of these
     namespace ch = scit::core::choices;
@@ -5960,6 +6011,7 @@ int main(int argc, char** argv) {
         GROUP(TestControllerAndProjection),
         GROUP(TestMenuFiles),
         GROUP(TestChoices),
+        GROUP(TestSettingsScreen),
         GROUP(TestSkinAndConfigV5),
         GROUP(TestGameFont),
         GROUP(TestKeyHold),

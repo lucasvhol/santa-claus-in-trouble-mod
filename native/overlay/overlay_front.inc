@@ -121,6 +121,14 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
     };
 
     // ---- the page: what is behind goes dark, then the frame in mirrored pieces, so that they always meet
+    if (v.peek) {   // out of the way, for a look at the level
+        const std::string text = v.pad ? "Release Y: back to Settings" : "Release Tab: back to Settings";
+        const float px = 26.f * u, w = wide(px, text) + 60.f * u, y = H - 74.f * u;
+        RoundRect((W - w) * 0.5f, y, w, 50.f * u, 25.f * u, 0xc00b1022);
+        middle(px, W * 0.5f, y + 25.f * u, text, kCream);
+        UseTex(atlas_);
+        return;
+    }
     Rect(0, 0, W, H, 0xb4060a1c);
     {
         const auto p = place(fr::kPanel);
@@ -155,7 +163,9 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
     middle(42.f * u, title.x + title.w * 0.5f, title.y + title.h * 0.5f, v.title, kInk);
     if (v.screen != fr::kGo) {
         const auto h = place(fr::kHints);
-        const std::string hint = v.pad ? v.screen == fr::kLevels ? "LB / RB: chapter     A: choose     B: back" : "A: choose     B: back"
+        const std::string look = !v.inLevel ? "" : v.pad ? "     Hold Y: look at the level" : "     Hold Tab: look at the level";
+        const std::string hint = v.screen == fr::kSettings ? (v.pad ? "LB / RB: next section     A: change     B: back" : "Q / E: next section     Arrows: choose and change     Esc: back") + look
+                                       : v.pad ? v.screen == fr::kLevels ? "LB / RB: chapter     A: choose     B: back" : "A: choose     B: back"
                                        : v.screen == fr::kLevels ? "Q / E: chapter     Enter: choose     Esc: back" : "Enter: choose     Esc: back";
         left(22.f * u, h.x, h.y + h.h * 0.5f, hint, kSoft);
         if (!v.pad) button(fr::kFootBackBox, "Back", v.focus == fr::kFootBack, false, false, 25.f);
@@ -222,6 +232,122 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
         const auto b = wordBox(fr::kStory);
         const float x = b.x + 24.f * u, room = b.w - 48.f * u;
         left(27.f * u, x, b.y + 29.f * u, v.boxTitle, kRed);
+        float px = 22.f * u;
+        auto text = lines(px, room, v.box);
+        while (text.size() > 2 && px > 14.f * u) { px *= 0.95f; text = lines(px, room, v.box); }
+        for (size_t i = 0; i < text.size(); ++i) left(px, x, b.y + (text.size() == 1 ? 74.f : 62.f + 29.f * float(i)) * u, text[i], kInk);
+        UseTex(atlas_);
+        return;
+    }
+
+    if (v.screen == fr::kSettings) {
+        using R = fr::View::Row;
+        for (int i = 0; i < int(v.cats.size()); ++i) {
+            const auto b = place(fr::CatBox(i));
+            const bool on = v.focus == fr::kCat0 + i, is = i == v.cat;
+            edge(b, on, 14.f * u);
+            RoundRect(b.x, b.y, b.w, b.h, 14.f * u, is ? kOlive : kPaper, is ? kOliveDeep : kPaperLow);
+            left(shrink(28.f * u, b.w - 44.f * u, v.cats[size_t(i)]), b.x + 22.f * u, b.y + b.h * 0.5f, v.cats[size_t(i)], is ? kCream : on ? 0xff8e2a20 : kInk);
+            UseTex(atlas_);
+        }
+        const auto arrow = [&](float cx, float cy, bool right, bool hot) {
+            const float s = 9.f * u, d = right ? 1.f : -1.f;
+            Tri(cx - s * 0.7f * d, cy - s, cx + s * 0.8f * d, cy, cx - s * 0.7f * d, cy + s, hot ? 0xffd8414f : kRed);
+        };
+        for (int i = v.top; i < int(v.rows.size()); ++i) {
+            const auto& k = v.rows[size_t(i)];
+            const fr::Box page = fr::RowBox(v, i);
+            if (page.w <= 0.f) break;
+            const auto b = place(page);
+            const float cy = b.y + b.h * 0.5f;
+            if (k.kind == R::Head) {
+                const float base = b.y + b.h - 6.f * u;
+                left(25.f * u, b.x + 6.f * u, b.y + b.h * 0.5f, k.label, kRed);
+                if (!k.value.empty()) left(22.f * u, b.x + b.w - 12.f * u - wide(22.f * u, k.value), b.y + b.h * 0.5f, k.value, kOliveDeep);
+                Rect(b.x, base, b.w, std::max(1.f, 2.f * u), 0x80b8a48f);
+                continue;
+            }
+            const bool on = v.focus == fr::kRow0 + i;
+            if (on) {
+                RoundRect(b.x - 3.f * u, b.y - 1.f * u, b.w + 6.f * u, b.h + 2.f * u, 14.f * u, 0xffc9303f, 0xff8e1623);
+                RoundRect(b.x, b.y + 2.f * u, b.w, b.h - 4.f * u, 11.f * u, 0xfffff7df);
+            }
+            const fr::Box at = fr::ValueBox(v, i);
+            const auto p = place(at);
+            // The words that say how it is may be longer than a value's place (what a button does): then they take what they need.
+            const float info = k.kind == R::Info ? std::min(wide(24.f * u, k.value), b.w * 0.6f) : p.w;
+            left(shrink(27.f * u, b.w - info - 44.f * u, k.label), b.x + 16.f * u, cy, k.label, on ? 0xff8e2a20 : kInk);
+            if (k.kind == R::Info) left(shrink(24.f * u, info, k.value), b.x + b.w - 14.f * u - std::min(info, wide(24.f * u, k.value)), cy, k.value, kOliveDeep);
+            else if (k.kind == R::Switch) {
+                const bool yes = k.now == 1;
+                const float h = 38.f * u, y = std::round(cy - h * 0.5f), r = h * 0.5f, kx = yes ? p.x + p.w - r : p.x + r;
+                RoundRect(p.x - 2.f * u, y - 2.f * u, p.w + 4.f * u, h + 4.f * u, r + 2.f * u, kRim);
+                RoundRect(p.x, y, p.w, h, r, yes ? kOlive : 0xffd9cbb8, yes ? kOliveDeep : 0xffc4b39d);
+                Circle(kx, y + r, r - 3.f * u, 0xff9a8670);
+                Circle(kx, y + r, r - 5.f * u, kPaper);
+            } else if (k.kind == R::Pills) {
+                const int n = int(k.names.size());
+                RoundRect(p.x - 2.f * u, p.y - 2.f * u, p.w + 4.f * u, p.h + 4.f * u, 14.f * u, 0xffb8a48f);
+                RoundRect(p.x, p.y, p.w, p.h, 12.f * u, kPaper, kPaperLow);
+                for (int o = 0; o < n; ++o) {
+                    const auto q = place(fr::Part(at, n, o));
+                    const bool is = o == k.now;
+                    if (is) RoundRect(q.x + u, q.y, q.w - 2.f * u, q.h, 9.f * u, kOlive, kOliveDeep);
+                    else if (on && v.part == o) RoundRect(q.x + u, q.y, q.w - 2.f * u, q.h, 9.f * u, 0x40c8b48c);
+                    middle(shrink(22.f * u, q.w - 12.f * u, k.names[size_t(o)]), q.x + q.w * 0.5f, q.y + q.h * 0.5f, k.names[size_t(o)], is ? kCream : 0xff6a5a50);
+                    UseTex(atlas_);
+                }
+            } else if (k.kind == R::Step) {
+                RoundRect(p.x - 2.f * u, p.y - 2.f * u, p.w + 4.f * u, p.h + 4.f * u, 14.f * u, 0xffb8a48f);
+                RoundRect(p.x, p.y, p.w, p.h, 12.f * u, kPaper, kPaperLow);
+                arrow(p.x + 24.f * u, cy, false, on && v.part == 0);
+                arrow(p.x + p.w - 24.f * u, cy, true, on && v.part == 1);
+                middle(shrink(23.f * u, p.w - 96.f * u, k.value), p.x + p.w * 0.5f, cy, k.value, kOliveDeep);
+            } else if (k.kind == R::Rail) {
+                const auto t = place(fr::RailBox(v, i));
+                const float h = 10.f * u, x = t.x + t.w * k.at;
+                RoundRect(t.x - 2.f * u, cy - h * 0.5f - 2.f * u, t.w + 4.f * u, h + 4.f * u, h * 0.5f + 2.f * u, kRim);
+                RoundRect(t.x, cy - h * 0.5f, t.w, h, h * 0.5f, 0xffe5d9c4);
+                if (k.at > 0.01f) RoundRect(t.x, cy - h * 0.5f, std::max(h, t.w * k.at), h, h * 0.5f, kOlive, kOliveDeep);
+                if (k.normal >= 0.f) Rect(t.x + t.w * k.normal - u, cy + h * 0.5f + 5.f * u, 2.f * u, 7.f * u, kRim);   // how it was made
+                Circle(x, cy, 15.f * u, on ? 0xffc9303f : kRim);
+                Circle(x, cy, 12.f * u, kPaper);
+                const float px = shrink(23.f * u, 74.f * u, k.value);
+                left(px, p.x + p.w - 6.f * u - wide(px, k.value), cy, k.value, kOliveDeep);
+            } else {   // a button
+                RoundRect(p.x - 2.f * u, p.y - 2.f * u, p.w + 4.f * u, p.h + 4.f * u, 14.f * u, on ? 0xffe0a53c : 0xffb8a48f);
+                RoundRect(p.x, p.y, p.w, p.h, 12.f * u, kOlive, kOliveDeep);
+                middle(shrink(23.f * u, p.w - 20.f * u, k.value), p.x + p.w * 0.5f, cy, k.value, kCream);
+            }
+            UseTex(atlas_);
+        }
+        if (const int room = fr::LastTop(v); room > 0) {
+            const auto b = place(fr::kScrollBar);
+            const float thumb = std::max(40.f * u, b.h * (1.f - float(room) / float(v.rows.size()))), y = b.y + (b.h - thumb) * float(std::min(v.top, room)) / float(room);
+            RoundRect(b.x, b.y, b.w, b.h, b.w * 0.5f, 0x60b8a48f);
+            RoundRect(b.x, y, b.w, thumb, b.w * 0.5f, kRed);
+        }
+        if (v.hero) {   // Santa as these settings make him
+            const auto b = place(fr::kSetHero);
+            const float r = 16.f * u, floor = b.y + b.h - 34.f * u, side = 470.f * u, cx = b.x + b.w * 0.5f;
+            edge(b, false, r);
+            if (IDirect3DTexture9* t = rendering::banners::Get(device, rendering::banners::kVillage, -3, false, int(b.w), int(b.h), r)) {
+                UseTex(t);
+                QuadRaw(b.x, b.y, b.x + b.w, b.y + b.h, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
+                UseTex(atlas_);
+            } else RoundRect(b.x, b.y, b.w, b.h, r, 0xff17284e, 0xff35507e);
+            RoundRect(cx - side * 0.2f, floor - 18.f * u, side * 0.4f, 16.f * u, 8.f * u, 0x50202028);
+            if (IDirect3DTexture9* s = rendering::portraits::Get(device, v.who, true, cfg)) {
+                const float cut = 0.5f * b.w / side;   // the picture is wider than the frame
+                UseTex(s);
+                QuadRaw(b.x, floor - side + 71.f * u, b.x + b.w, floor + 71.f * u - 40.f * u, 0.5f - cut, 0, 0.5f + cut, 1.f - 40.f * u / side, 0xffffffff, 0xffffffff);
+                UseTex(atlas_);
+            }
+        }
+        const auto b = wordBox(fr::kSetStory);
+        const float x = b.x + 24.f * u, room = b.w - 48.f * u;
+        left(27.f * u, x, b.y + 29.f * u, v.boxTitle, kRed);
+        if (!v.boxTag.empty()) left(20.f * u, x + wide(27.f * u, v.boxTitle) + 18.f * u, b.y + 30.f * u, v.boxTag, kOliveDeep);
         float px = 22.f * u;
         auto text = lines(px, room, v.box);
         while (text.size() > 2 && px > 14.f * u) { px *= 0.95f; text = lines(px, room, v.box); }
