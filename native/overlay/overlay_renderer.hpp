@@ -50,7 +50,7 @@ struct FontData {
 
 struct UiRow; // defined in the .cpp
 }
-namespace scit::menu { struct ListDraw; struct PlayDraw; }
+namespace scit::menu { struct ListDraw; struct PlayDraw; namespace front { struct View; } }
 namespace scit::overlay {
 
 class OverlayRenderer {
@@ -87,6 +87,7 @@ private:
     // --- the game's menu art (overlay/game_skin.hpp); only when skin_tex_ is loaded
     void Heart(float cx, float cy, float size, bool full, D3DCOLOR line);
     void DrawHearts(float W, float H);
+    void DrawBells(float W, float H);
     // v25: the game's own counter style (overlay/hud_art.hpp); `hk` = pixels per HUD unit
     void HudIcon(hudart::Icon icon, float cx, float cy, float w, float h);
     void HudNumber(hudart::Style style, std::string_view s, float x, float y, float hk);
@@ -153,6 +154,7 @@ private:
     void DrawHud(core::ModConfig& cfg, float W, float H, bool overlay_open);
     void DrawList(const menu::ListDraw& list, float W, float H);   // v91: switches, pills, headers, scroll bar, pointer
     void DrawPlay(IDirect3DDevice9* device, const menu::PlayDraw& d, const core::ModConfig& cfg);   // the Definitive edition's Play and Levels
+    void DrawFront(IDirect3DDevice9* device, const menu::front::View& v, const core::ModConfig& cfg, float W, float H);   // the way into a level (menu/front.hpp)
     float play_w_ = 0.f, play_h_ = 0.f;
     void DrawMenu(core::ModConfig& cfg, float W, float H);
     void BuildRows(core::ModConfig& cfg, std::vector<UiRow>& rows);

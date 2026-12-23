@@ -27,6 +27,7 @@
 #include "rendering/world_camera.hpp"
 #include "rendering/backdrop.hpp"
 
+#include "core/choices.hpp"
 #include <sstream>
 
 namespace scit::core {
@@ -109,6 +110,16 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
 #endif
                                          ), logLevel,
                                          config_.max_log_bytes);
+    if (!kDefinitive && edition == 1 && !config_.fpsShell && !config_.choices_made) {   // the four choices, for the first time
+        if (cfgRes.loaded_from_file) {
+            CopyFileW(config_path_.c_str(), (config_path_ + L".before-choices").c_str(), TRUE);   // how it was set before: kept beside it
+            choices::Translate(config_);
+        } else choices::SetDefaults(config_);
+        presets::NormalizeMasters(config_);
+        std::string now;
+        for (int i = 0; i < choices::kCount; ++i) now += " " + std::to_string(choices::Get(config_, i));
+        diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "core", "The four choices, set for the first time:%s", now.c_str());
+    }
     if (kDefinitive) {
         if (!cfgRes.loaded_from_file) {   // the first start: the enhanced looks, all of them one row away from the original ones
             config_.world_enabled = 2;
@@ -195,7 +206,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
                 if (slash != std::wstring::npos) gameDir = e.substr(0, slash);
             }
         }
-        const auto menuFiles = menu::EnsureMenuFiles(gameDir, config_.fpsShell?3:config_.edition==1?4:5);
+        const auto menuFiles = menu::EnsureMenuFiles(gameDir, config_.fpsShell?3:config_.edition==1?(kDefinitive?4:6):5);
         menu::Install(menuFiles.ok && menuFiles.native_window);
         gameplay::GameplayQol::Instance().InstallHooks();
         gameplay::CameraControl::Instance().InstallHook();

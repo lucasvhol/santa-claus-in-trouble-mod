@@ -1,0 +1,343 @@
+// The way into a level (menu/front.hpp), drawn whole: the game's holly frame, its font, painted banners and Santa himself. Included in
+// overlay_renderer.cpp. The places are front.hpp's, so what is drawn is what the pointer finds.
+void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::View& v, const core::ModConfig& cfg, float W, float H) {
+    namespace fr = menu::front;
+    const fr::Fit fit = fr::FitTo(W, H);
+    const float u = fit.scale;
+    const D3DCOLOR kInk = 0xff5c4d45, kSoft = 0xff86756a, kOlive = 0xff8d9b2c, kOliveDeep = 0xff5f6c12, kRim = 0xff8f7a66, kRed = 0xffaf2130, kGold = 0xffffd66e,
+                   kCream = 0xfffffbe8, kPaper = 0xfffffaf0, kPaperLow = 0xffefe2cc;
+    const auto place = [&](const fr::Box& b) { const float x = std::round(fit.x + b.x * u), y = std::round(fit.y + b.y * u); return fr::Box{ x, y, std::round(fit.x + (b.x + b.w) * u) - x, std::round(fit.y + (b.y + b.h) * u) - y }; };
+    // The bundled Inika, from the drawn size nearest above: the game's own font picture is made for small words and gets soft at these.
+    const auto face = [&](float px) { for (const FontId f : { FontId::GameSmall, FontId::GameBody }) if (px <= kFontSpecs[int(f)].units * atlas_scale_ + 0.5f) return f; return FontId::GameTitle; };
+    const auto wide = [&](float px, const std::string& s) { const FontId f = face(px); return Measure(f, s) * px / (kFontSpecs[int(f)].units * atlas_scale_); };
+    const auto ink = [&](float px, float x, float cy, const std::string& s, D3DCOLOR c) {
+        const FontId f = face(px);
+        const FontData& fd = fonts_[int(f)];
+        const float k = px / (kFontSpecs[int(f)].units * atlas_scale_), top = cy - fd.height * k * 0.5f;
+        UseTex(atlas_);
+        for (size_t i = 0; i < s.size();) {
+            const uint32_t cp = NextCodepoint(s, i);
+            const Glyph* g = fd.Find(cp);
+            if (!g && !(g = fd.Find('?'))) continue;
+            if (cp != ' ') Quad(x + g->xoff * k, top, x + (g->xoff + g->w) * k, top + g->h * k, g->u0, g->v0, g->u1, g->v1, c, c);
+            x += g->advance * k;
+        }
+    };
+    const auto shrink = [&](float px, float room, const std::string& s) { const float w = wide(px, s); return w > room && w > 0.f ? px * room / w : px; };
+    const auto left = [&](float px, float x, float cy, const std::string& s, D3DCOLOR c) {
+        if ((c >> 8 & 255) > 0xd8) ink(px, x, cy + 1.6f * u, s, 0x70303a00);   // light words on green: a shadow holds them
+        ink(px, x, cy, s, c);
+    };
+    const auto middle = [&](float px, float cx, float cy, const std::string& s, D3DCOLOR c) { left(px, std::round(cx - wide(px, s) * 0.5f), cy, s, c); };
+    const auto words = [&](float px, float x, float cy, const std::string& s, D3DCOLOR c) { 
+        const float o = std::max(1.f, 1.6f * u);
+        for (int i = 0; i < 8; ++i) ink(px, x + std::cos(float(i) * 0.7854f) * o, cy + std::sin(float(i) * 0.7854f) * o, s, 0x480b1022);
+        ink(px, x, cy + 1.5f * u, s, 0xa00b1022);
+        ink(px, x, cy, s, c);
+    };
+    const auto lines = [&](float px, float room, const std::string& s) {
+        std::vector<std::string> out(1);
+        for (size_t at = 0; at < s.size();) {
+            const size_t end = std::min(s.find(' ', at), s.size());
+            const std::string word = s.substr(at, end - at), with = out.back().empty() ? word : out.back() + " " + word;
+            if (wide(px, with) <= room || out.back().empty()) out.back() = with; else out.push_back(word);
+            at = end + 1;
+        }
+        return out;
+    };
+    const auto edge = [&](const fr::Box& b, bool on, float r) {   // quiet, or candy red with gold inside it for what has the focus
+        if (on) {
+            Shadow(b.x, b.y + 6.f * u, b.w, b.h, r, 16.f * u, 120);
+            RoundRect(b.x - 5.f * u, b.y - 5.f * u, b.w + 10.f * u, b.h + 10.f * u, r + 5.f * u, 0xffc9303f, 0xff8e1623);
+            RoundRect(b.x - 2.f * u, b.y - 2.f * u, b.w + 4.f * u, b.h + 4.f * u, r + 2.f * u, 0xffffe49a, 0xffe0a53c);
+        } else {
+            Shadow(b.x, b.y + 3.f * u, b.w, b.h, r, 8.f * u, 60);
+            RoundRect(b.x - 2.f * u, b.y - 2.f * u, b.w + 4.f * u, b.h + 4.f * u, r + 2.f * u, kRim);
+        }
+    };
+    const auto banner = [&](const fr::Box& b, int scene, int seed, bool day, bool on, bool here, float r) {
+        edge(b, on, r);
+        IDirect3DTexture9* t = rendering::banners::Get(device, scene, seed, day, int(b.w), int(b.h), r);
+        if (!t) { RoundRect(b.x, b.y, b.w, b.h, r, 0xff17284e, 0xff35507e); return; }
+        const D3DCOLOR c = !here ? 0xff808080 : on ? 0xffffffff : 0xffe6e6e6;
+        UseTex(t);
+        QuadRaw(b.x, b.y, b.x + b.w, b.y + b.h, 0, 0, 1, 1, c, c);
+        UseTex(atlas_);
+    };
+    const auto number = [&](float cx, float cy, float r, int n, bool on) {
+        Circle(cx, cy, r + 2.f * u, 0xa00b1022);
+        Circle(cx, cy, r, on ? kGold : 0xfffff5dc);
+        middle(r * 1.12f, cx, cy, std::to_string(n), 0xff8a3b1c);
+        UseTex(atlas_);
+    };
+    // The four medals: finished (a flag), all presents, all creatures (a paw), in time (a clock).
+    const auto medal = [&](float cx, float cy, float r, int kind, bool won, bool dark) {
+        const D3DCOLOR ink = won ? 0xff6b3f08 : dark ? 0xb0dfe6f5 : 0xff86756a, hole = won ? 0xffeebb55 : dark ? 0xff1c2a50 : 0xffe5d9c4;
+        Circle(cx, cy, r, won ? 0xffa8741a : dark ? 0x90c9d2e6 : 0xffa89684);
+        Circle(cx, cy, r * 0.88f, hole);
+        if (won) Circle(cx - r * 0.16f, cy - r * 0.2f, r * 0.55f, 0x70ffefb4);
+        const float s = r / 12.f;   // drawn on 24 x 24
+        const auto R = [&](float x, float y, float w, float h) { Rect(cx + x * s * 0.62f, cy + y * s * 0.62f, w * s * 0.62f, h * s * 0.62f, ink); };
+        const auto C = [&](float x, float y, float q, D3DCOLOR c) { Circle(cx + x * s * 0.62f, cy + y * s * 0.62f, q * s * 0.62f, c); };
+        const auto T = [&](float a, float b, float c, float d, float e, float f) { const float k = s * 0.62f; Tri(cx + a * k, cy + b * k, cx + c * k, cy + d * k, cx + e * k, cy + f * k, ink); };
+        if (kind == 0) { R(-7, -10, 2.2f, 20); R(-4, -9, 8, 10); T(3.9f, -9, 11, -9, 3.9f, 1); T(3.9f, -4, 11, 1, 3.9f, 1); }
+        else if (kind == 1) { R(-9, -4, 8, 4); R(1, -4, 8, 4); R(-8, 1, 7, 9); R(1, 1, 7, 9); C(-3.6f, -7, 3.2f, ink); C(3.6f, -7, 3.2f, ink); C(-3.6f, -7, 1.3f, hole); C(3.6f, -7, 1.3f, hole); }
+        else if (kind == 2) { C(-7.5f, -1, 2.7f, ink); C(-2.8f, -6.4f, 2.9f, ink); C(2.8f, -6.4f, 2.9f, ink); C(7.5f, -1, 2.7f, ink); C(-2.4f, 5, 4.2f, ink); C(2.4f, 5, 4.2f, ink); C(0, 2.4f, 3.8f, ink); }
+        else { C(0, 0, 10, ink); C(0, 0, 7.2f, hole); R(-1.1f, -5.5f, 2.2f, 7); R(-1.1f, -0.6f, 5.6f, 2.2f); }
+        UseTex(atlas_);
+    };
+    const auto button = [&](const fr::Box& at, const std::string& text, bool on, bool green, bool off, float size) {
+        const auto b = place(at);
+        const float r = 14.f * u, px = shrink(size * u, b.w - 30.f * u, text);
+        edge(b, on, r);
+        RoundRect(b.x, b.y, b.w, b.h, r, off ? 0xffb9ad9d : green ? on ? 0xffa1b035 : kOlive : kPaper, off ? 0xff94887a : green ? kOliveDeep : kPaperLow);
+        middle(px, b.x + b.w * 0.5f, b.y + b.h * 0.5f, text, green || off ? kCream : on ? 0xff8e2a20 : kInk);
+        UseTex(atlas_);
+    };
+    const auto options = [&](const fr::Box& at, const std::vector<std::string>& name, const std::vector<std::string>* line, int now, bool on) {
+        const auto b = place(at);
+        const float r = 16.f * u;
+        const int n = int(name.size());
+        edge(b, on, r);
+        RoundRect(b.x, b.y, b.w, b.h, r, kPaper, kPaperLow);
+        for (int i = 0; i < n; ++i) {
+            const auto p = place(fr::Part(at, n, i));
+            const float g = 2.f * u, cx = p.x + p.w * 0.5f, room = p.w - 14.f * u;
+            const bool is = i == now;
+            if (is) RoundRect(p.x + g, p.y, p.w - 2 * g, p.h, 11.f * u, kOlive, kOliveDeep);
+            else if (on && v.part == i) RoundRect(p.x + g, p.y, p.w - 2 * g, p.h, 11.f * u, 0x40c8b48c);
+            if (line) {
+                middle(shrink(26.f * u, room, name[size_t(i)]), cx, p.y + p.h * 0.34f, name[size_t(i)], is ? kCream : 0xff6a5a50);
+                middle(shrink(19.f * u, room, (*line)[size_t(i)]), cx, p.y + p.h * 0.70f, (*line)[size_t(i)], is ? 0xffeef0c4 : kSoft);
+            } else middle(shrink(26.f * u, room, name[size_t(i)]), cx, p.y + p.h * 0.5f, name[size_t(i)], is ? kCream : 0xff6a5a50);
+            UseTex(atlas_);
+        }
+    };
+    const auto wordBox = [&](const fr::Box& at) {
+        const auto b = place(at);
+        RoundRect(b.x - 2.f * u, b.y - 2.f * u, b.w + 4.f * u, b.h + 4.f * u, 15.f * u, 0xffb8a48f);
+        RoundRect(b.x, b.y, b.w, b.h, 13.f * u, 0xfff9f2e6, 0xfff3e8dc);
+        return b;
+    };
+
+    // ---- the page: what is behind goes dark, then the frame in mirrored pieces, so that they always meet
+    Rect(0, 0, W, H, 0xb4060a1c);
+    {
+        const auto p = place(fr::kPanel);
+        const float e = std::round(fr::kBorder * u);
+        Shadow(p.x, p.y + 10.f * u, p.w, p.h, 10.f * u, 40.f * u, 170);
+        RoundRect(p.x + e * 0.8f, p.y + e * 0.8f, p.w - e * 1.6f, p.h - e * 1.6f, 4.f * u, 0xfff8f0e2, 0xffe8d8d4);
+        if (skin_tex_) {
+            using namespace skin;
+            // The wide striped frame round the game's own atlas, at half its size: a corner and half of a side of it, mirrored for the rest,
+            // so that nothing is stretched and every piece meets the next one.
+            const float A = kAtlasSize, L = 13.f / A, T = 17.f / A, E = 2.f * fr::kBorder / A;
+            const float x0 = p.x, y0 = p.y, x1 = p.x + p.w, y1 = p.y + p.h, mx = std::round((x0 + x1) * 0.5f), my = std::round((y0 + y1) * 0.5f);
+            const float ue = L + E, um = ue + (fr::kPanel.w - 2 * fr::kBorder) / A, ve = T + E, vm = ve + (fr::kPanel.h - 2 * fr::kBorder) / A;
+            for (int i = 0; i < 4; ++i) {
+                const bool r = i & 1, d = i & 2;
+                const auto blit = [&](float dx0, float dy0, float dx1, float dy1, float u0, float v0, float u1, float v1) {   // given for the upper left quarter
+                    if (r) { const float t = x0 + x1 - dx0; dx0 = x0 + x1 - dx1; dx1 = t; std::swap(u0, u1); }
+                    if (d) { const float t = y0 + y1 - dy0; dy0 = y0 + y1 - dy1; dy1 = t; std::swap(v0, v1); }
+                    SkinBlit(dx0, dy0, dx1, dy1, u0, v0, u1, v1, 0xffffffff);
+                };
+                blit(x0, y0, x0 + e, y0 + e, L, T, ue, ve);
+                blit(x0 + e, y0, mx, y0 + e, ue, T, um, ve);
+                blit(x0, y0 + e, x0 + e, my, L, ve, ue, vm);
+            }
+            SkinSpriteH(kHolly, x0 + e - 24.f * u, y0 + e - 26.f * u, 64.f * u);
+            const float hw = SkinSpriteH(kHolly, -4000.f, 0, 64.f * u);
+            SkinSpriteH(kHolly, x1 - e + 24.f * u - hw, y0 + e - 26.f * u, 64.f * u, 0xffffffff, true);
+        }
+        UseTex(atlas_);
+    }
+    const auto title = place(fr::In(0, 6, 1396, 56));
+    middle(42.f * u, title.x + title.w * 0.5f, title.y + title.h * 0.5f, v.title, kInk);
+    if (v.screen != fr::kGo) {
+        const auto h = place(fr::kHints);
+        const std::string hint = v.pad ? v.screen == fr::kLevels ? "LB / RB: chapter     A: choose     B: back" : "A: choose     B: back"
+                                       : v.screen == fr::kLevels ? "Q / E: chapter     Enter: choose     Esc: back" : "Enter: choose     Esc: back";
+        left(22.f * u, h.x, h.y + h.h * 0.5f, hint, kSoft);
+        if (!v.pad) button(fr::kFootBackBox, "Back", v.focus == fr::kFootBack, false, false, 25.f);
+    }
+
+    if (v.screen == fr::kSets) {
+        for (int i = 0; i < fr::kSetCount; ++i) {
+            const auto& k = v.set[i];
+            const auto b = place(fr::SetBox(i));
+            const bool on = v.focus == fr::kSet0 + i, big = i == 0;
+            banner(b, k.scene, k.seed, k.day, on, k.wait.empty(), 14.f * u);
+            const float x = b.x + 27.f * u, room = b.w * (big ? 0.6f : 0.72f), by = b.y + b.h - (big ? 20.f : 18.f) * u, bw = (big ? 300.f : 190.f) * u, bh = 9.f * u;
+            words((big ? 42.f : 32.f) * u, x, b.y + (big ? 48.f : 34.f) * u, k.name, on ? kGold : kCream);
+            const std::string& line = k.wait.empty() ? k.line : k.wait;
+            words(shrink(21.f * u, room, line), x, b.y + (big ? 94.f : 72.f) * u, line, 0xfffff4da);
+            UseTex(atlas_);
+            RoundRect(x - 1.5f * u, by - bh * 0.5f - 1.5f * u, bw + 3.f * u, bh + 3.f * u, bh * 0.5f + 1.5f * u, 0xb00b1022);
+            if (k.done > 0 && k.total > 0) RoundRect(x, by - bh * 0.5f, std::max(bh, bw * float(std::min(k.done, k.total)) / float(k.total)), bh, bh * 0.5f, 0xffffe08a, 0xffe8a835);
+            words(18.f * u, x + bw + 14.f * u, by, std::to_string(k.done) + " of " + std::to_string(k.total), 0xfffff4da);
+            UseTex(atlas_);
+        }
+        return;
+    }
+
+    if (v.screen == fr::kLevels) {
+        for (int i = 0; i < v.chapters; ++i) {
+            const auto& k = v.chapter[i];
+            const auto b = place(fr::ChapterBox(v.chapters, i));
+            const bool on = v.focus == fr::kChapter0 + i, is = i == v.chosen, all = k.total > 0 && k.done >= k.total;
+            const float cy = b.y + b.h * 0.5f, right = b.x + b.w - 20.f * u, px = 22.f * u;
+            const std::string count = std::to_string(k.done) + "/" + std::to_string(k.total);
+            const float cw = all ? 26.f * u : wide(px, count);
+            edge(b, on, 14.f * u);
+            RoundRect(b.x, b.y, b.w, b.h, 14.f * u, is ? kOlive : kPaper, is ? kOliveDeep : kPaperLow);
+            if (all) {
+                if (is) Circle(right - 13.f * u, cy, 17.f * u, kPaper);
+                SkinSpriteH(skin::kCheck, right - 26.f * u, cy - 13.f * u, 26.f * u);
+            } else left(px, right - cw, cy, count, is ? 0xffe9efb4 : kSoft);
+            left(shrink(27.f * u, right - cw - 14.f * u - b.x - 22.f * u, k.name), b.x + 22.f * u, cy, k.name, is ? kCream : on ? 0xff8e2a20 : kInk);
+            UseTex(atlas_);
+        }
+        for (int i = 0; i < v.levels; ++i) {
+            const auto& k = v.level[i];
+            const auto b = place(fr::LevelBox(i));
+            const bool on = v.focus == fr::kLevel0 + i;
+            banner(b, k.scene, k.seed, k.day, on, k.here, 14.f * u);
+            const float cy = b.y + b.h * 0.5f, medals = k.here ? 246.f * u : 20.f * u, x = b.x + 98.f * u;
+            number(b.x + 50.f * u, cy, 28.f * u, k.number, on);
+            words(shrink(35.f * u, b.w - 98.f * u - medals, k.name), x, b.y + 41.f * u, k.name, on ? kGold : kCream);
+            words(shrink(21.f * u, b.w - 98.f * u - medals, k.line), x, b.y + 81.f * u, k.line, 0xffffe3a0);
+            UseTex(atlas_);
+            if (k.here) for (int m = 0; m < 4; ++m) medal(b.x + b.w - (49.f + 55.f * float(3 - m)) * u, cy, 23.f * u, m, (k.medals >> m & 1) != 0, true);
+        }
+        {
+            const auto b = place(fr::kLegend);
+            const std::string text[4] = { "Finished", "All presents", "All creatures", v.limit };
+            for (int m = 0; m < 4; ++m) {
+                const float cy = b.y + (25.f + 50.f * float(m)) * u;
+                medal(b.x + 25.f * u, cy, 19.f * u, m, true, false);
+                left(20.f * u, b.x + 60.f * u, cy, text[m], kSoft);
+                UseTex(atlas_);
+            }
+        }
+        const auto b = wordBox(fr::kStory);
+        const float x = b.x + 24.f * u, room = b.w - 48.f * u;
+        left(27.f * u, x, b.y + 29.f * u, v.boxTitle, kRed);
+        float px = 22.f * u;
+        auto text = lines(px, room, v.box);
+        while (text.size() > 2 && px > 14.f * u) { px *= 0.95f; text = lines(px, room, v.box); }
+        for (size_t i = 0; i < text.size(); ++i) left(px, x, b.y + (text.size() == 1 ? 74.f : 62.f + 29.f * float(i)) * u, text[i], kInk);
+        UseTex(atlas_);
+        return;
+    }
+
+    // ---- Before you go
+    {   // Santa in the level's country; he moves while something about him is chosen, or Start has the focus
+        const auto b = place(fr::kHero);
+        const float foot = fr::kFoot * u, r = 16.f * u, floor = b.y + b.h - foot;
+        edge(b, false, r);
+        if (IDirect3DTexture9* t = rendering::banners::Get(device, v.card.scene, -v.card.seed, v.card.day, int(b.w), int(b.h), r)) {
+            UseTex(t);
+            QuadRaw(b.x, b.y, b.x + b.w, b.y + b.h, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
+            UseTex(atlas_);
+        } else RoundRect(b.x, b.y, b.w, b.h, r, 0xff17284e, 0xff35507e);
+        const float side = 396.f * u, cx = b.x + b.w * 0.5f;
+        RoundRect(cx - side * 0.2f, floor - 18.f * u, side * 0.4f, 16.f * u, 8.f * u, 0x50202028);
+        if (IDirect3DTexture9* p = rendering::portraits::Get(device, v.who, true, cfg)) {
+            UseTex(p);
+            QuadRaw(cx - side * 0.5f, floor - side + 46.f * u, cx + side * 0.5f, floor + 46.f * u, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
+            UseTex(atlas_);
+        }
+        RoundRect(b.x, floor, b.w, foot, r, kOlive, kOliveDeep);
+        Rect(b.x, floor, b.w, r, kOlive);
+        Rect(b.x, floor, b.w, 3.f * u, kOliveDeep);
+        middle(30.f * u, cx, floor + foot * 0.53f, "Santa", kCream);
+        UseTex(atlas_);
+    }
+    options(fr::kLookBox, { "HD", "Enhanced" }, nullptr, v.look, v.focus == fr::kLook);
+    {
+        const auto b = place(fr::kCard);
+        banner(b, v.card.scene, v.card.seed, v.card.day, false, v.card.here, 14.f * u);
+        number(b.x + 39.f * u, b.y + b.h * 0.5f, 24.f * u, v.card.number, false);
+        const float x = b.x + 77.f * u, room = b.w - 92.f * u;
+        words(shrink(27.f * u, room, v.card.name), x, b.y + 31.f * u, v.card.name, kCream);
+        const std::string& line = v.card.here ? v.cardLine : v.card.line;
+        words(shrink(19.f * u, room, line), x, b.y + 63.f * u, line, 0xffffe3a0);
+        UseTex(atlas_);
+    }
+    for (int i = 0; i < fr::kChoiceRows; ++i) {
+        const auto& k = v.choice[i];
+        const auto b = place(fr::ChoiceLabel(i));
+        const bool on = v.focus == fr::kChoice0 + i;
+        const float cy = b.y + b.h * (k.now < 0 ? 0.36f : 0.5f);
+        left(30.f * u, b.x, cy, k.label, on ? kRed : kInk);
+        if (k.now < 0) left(20.f * u, b.x, b.y + b.h * 0.74f, "Own", kOliveDeep);
+        UseTex(atlas_);
+        options(fr::ChoiceBox(i), k.name, &k.line, k.now, on);
+    }
+    {
+        const auto b = wordBox(fr::kAbout);
+        const float x = b.x + 24.f * u, room = b.w - 48.f * u;
+        left(27.f * u, x, b.y + 33.f * u, v.boxTitle, kRed);
+        // Every option in a paragraph, the one that is on in green; or the level's story, and what is left to win there.
+        struct Text { std::string s; D3DCOLOR c; float gap; };
+        std::vector<Text> all;
+        if (v.about.empty()) { all.push_back({ v.box, kInk, 0.f }); if (!v.more.empty()) all.push_back({ v.more, kOliveDeep, 0.7f }); }
+        else for (const auto& l : v.about) all.push_back({ l.text, l.on ? kOliveDeep : kInk, all.empty() ? 0.f : 0.12f });
+        float px = 22.5f * u;
+        const float most = b.h - 62.f * u;
+        for (;; px *= 0.96f) {
+            float h = 0;
+            for (const auto& t : all) h += (float(lines(px, room, t.s).size()) + t.gap) * px * 1.38f;
+            if (h <= most || px < 13.f * u) break;
+        }
+        float y = b.y + 58.f * u;
+        for (const auto& t : all) {
+            y += t.gap * px * 1.38f;
+            for (const auto& l : lines(px, room, t.s)) { left(px, x, y + px * 0.69f, l, t.c); y += px * 1.38f; }
+        }
+        UseTex(atlas_);
+    }
+    button(fr::kBackBox, "Back", v.focus == fr::kBack, false, false, 27.f);
+    button(fr::kOriginalBox, "All original", v.focus == fr::kOriginal, false, false, 27.f);
+    {
+        const auto b = place(fr::kStartBox);
+        const bool on = v.focus == fr::kStart, off = v.startOff;
+        edge(b, on, 14.f * u);
+        RoundRect(b.x, b.y, b.w, b.h, 14.f * u, off ? 0xffb9ad9d : on ? 0xffa1b035 : kOlive, off ? 0xff94887a : kOliveDeep);
+        const float px = 36.f * u, tw = wide(px, v.start), cy = b.y + b.h * 0.5f, x = b.x + (b.w - tw - 48.f * u) * 0.5f;
+        Tri(x, cy - 15.f * u, x + 26.f * u, cy, x, cy + 15.f * u, kCream);
+        left(px, x + 48.f * u, cy, v.start, kCream);
+        UseTex(atlas_);
+        const float bx = place(fr::kAbout).x;
+        for (int i = 0; i < 2; ++i) left(shrink(20.f * u, 548.f * u, v.board[i]), bx, b.y + (24.f + 27.f * float(i)) * u, v.board[i], kSoft);
+        UseTex(atlas_);
+    }
+}
+
+// The bells he has, as the game's counters stand on the left, and one small one, pale, for each that is still hidden here.
+void OverlayRenderer::DrawBells(float, float H) {
+    const auto v = gameplay::bells::Get();
+    if (!v.show) return;
+    const float hk = game::HudScale(H), step = 46.f * hk, y = 222.f * hk;
+    float x = 34.f * hk;
+    const auto bell = [&](float cx, float cy, float r, float swing, bool full) {
+        const D3DCOLOR line = full ? 0xff4a0e06 : 0xff4b546c, top = full ? 0xffffe28a : 0xffdde4f0, low = full ? 0xffd98a1e : 0xff9aa6bf;
+        const float s = std::sin(swing) * r * 0.35f;
+        const auto shape = [&](float g, D3DCOLOR a, D3DCOLOR b) {
+            Circle(cx, cy - r * 0.35f, r * 0.62f + g, a);
+            RoundRect(cx - r * 0.62f - g, cy - r * 0.4f, r * 1.24f + 2 * g, r * 0.95f + g, r * 0.12f, a, b);
+            RoundRect(cx - r - g, cy + r * 0.42f - g, 2 * r + 2 * g, r * 0.30f + 2 * g, r * 0.15f + g, b);
+        };
+        Circle(cx, cy - r * 1.05f, r * 0.24f + 2.f * hk, line);
+        Circle(cx + s, cy + r * 0.88f, r * 0.26f + 2.f * hk, line);
+        shape(2.4f * hk, line, line);
+        Circle(cx, cy - r * 1.05f, r * 0.24f, top);
+        Circle(cx + s, cy + r * 0.88f, r * 0.26f, low);
+        shape(0.f, top, low);
+        if (full) Circle(cx - r * 0.26f, cy - r * 0.45f, r * 0.2f, 0xb0fffbe8);
+    };
+    const float ring = v.rang < 0.9f ? std::sin(v.rang * 40.f) * (0.9f - v.rang) : 0.f, pop = v.found < 0.4f ? 1.f + 0.6f * (0.4f - v.found) : 1.f;
+    for (int i = 0; i < v.bells; ++i, x += step) bell(x + ring * 5.f * hk, y, 17.f * hk * (i + 1 == v.bells ? pop : 1.f), ring * 2.f, true);
+    for (int i = 0; i < v.left; ++i, x += step * 0.62f) bell(x - 4.f * hk, y + 3.f * hk, 10.f * hk, 0.f, false);
+    UseTex(atlas_);
+}

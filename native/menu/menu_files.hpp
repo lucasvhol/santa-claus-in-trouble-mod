@@ -15,6 +15,7 @@ namespace scit::menu {
 constexpr int kCmdModOptionsMain  = 0x40;
 constexpr int kCmdModOptionsPause = 0x41;
 constexpr int kCmdCoopMain        = 0x46;   // the Definitive edition: Co-op in the main menu
+constexpr int kCmdGoOn            = 0x47;   // Continue in the platform mod's main menu (front.inc)
 constexpr int kCmdBlizzard        = 0x42;   // v54: the shooter mode's button in the main menu
 constexpr int kCmdBack            = 0x12;   // the game's own Options "Confirm" / back command
 // String id 11 is empty in every language of the game; it would name a sixth chapter, so it says "Hard".
@@ -75,7 +76,7 @@ struct MenuFilesResult {
 };
 
 // Pure data transform (unit-tested): original ctx + cui in, edited copies out.
-// edition (v64, core::ModConfig): 1 has no Blizzard button in the main menu.
+// edition (v64, core::ModConfig): 1 has no Blizzard button in the main menu. 6: the platform mod alone, with Continue and Co-op (front.inc).
 MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui_in, std::string& ctx_out, std::string& cui_out, int edition = 0);
 
 // Reads one file out of a PKBE archive without loading the whole archive.

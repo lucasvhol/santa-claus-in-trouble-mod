@@ -15,6 +15,9 @@
 #include "diagnostics/logger.hpp"
 #include "display/display_manager.hpp"
 #include "gameplay/adventure.hpp"
+#include "gameplay/bells.hpp"
+#include "menu/front.hpp"
+#include "rendering/portraits.hpp"
 #include "gameplay/adventure_math.hpp"
 #include "gameplay/fun.hpp"
 #include "gameplay/hazards.hpp"
@@ -1355,7 +1358,7 @@ bool OverlayRenderer::WantsToDraw(const core::ModConfig& cfg, bool overlay_open)
     menu::ListDraw list;
     if (menu::PreviewSanta(preview) || menu::WeaponTracks(tracks) || menu::ListWidgets(list) || OnTitleScreen() || TitleBehind()) return true;
     menu::PlayDraw play;
-    if (menu::PlayScreen(play)) return true;
+    if (menu::PlayScreen(play) || menu::FrontScreen() || gameplay::bells::Get().show) return true;
     if (overlay_open || cfg.show_fps_counter || cfg.show_frametime_graph) return true;
     if (cfg.gameplay_enabled && (cfg.practice_mode || cfg.present_tracker)) return true;
     if (gameplay::moves::Finder().visible) return true;
@@ -1524,7 +1527,8 @@ void OverlayRenderer::Render(IDirect3DDevice9* device, core::ModConfig& cfg, boo
         menu::ListDraw list;
         if (!overlay_open && menu::ListWidgets(list)) DrawList(list, W, H);
         menu::SantaView preview;
-        if(menu::IsOpen() && !core::kDefinitive) rendering::WarmPreview();   // v97: read while the player finds his way to it
+        if (!overlay_open) if (const auto* front = menu::FrontScreen()) { DrawFront(device, *front, cfg, W, H); UseTex(atlas_); }
+        if(menu::IsOpen() && !menu::FrontScreen() && !core::kDefinitive) rendering::WarmPreview();   // v97: read while the player finds his way to it
         if(!overlay_open && menu::PreviewSanta(preview)){
             float h=H*preview.height, x=W*.5f-h*.5f, y=H*.5f-h*.12f;
             if(preview.left>=0.f){   // v91: beside the window, larger, as far as the screen has room
@@ -1641,6 +1645,7 @@ void OverlayRenderer::DrawList(const menu::ListDraw& d, float W, float H) {
 }
 
 #include "overlay/overlay_play.inc"
+#include "overlay/overlay_front.inc"
 
 // ============================================================================
 // HUD (visible while playing)
@@ -1790,6 +1795,7 @@ void OverlayRenderer::DrawHud(core::ModConfig& cfg, float W, float H, bool overl
         DrawHazards(W, H);   // v73
         DrawLockOn(W, H);
         DrawHearts(W, H);
+        DrawBells(W, H);
         DrawCombo(W, H);
         DrawGhost(W, H);
         DrawPartner(W, H);

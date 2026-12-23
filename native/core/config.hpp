@@ -200,6 +200,10 @@ struct ModConfig {
     // Game mode (Quick setup): 0 Original Game, 1 Creature Hunt, 2 Full Hunt, 3 Time Attack,
     // 4 Adventure (v17.1).
     int game_mode = 0;
+    // The four choices before a level (core/choices.hpp). bells: 0 none, 1 some to find, 2 one at the start as well.
+    int bells = 0;
+    bool choices_made = false;     // the settings have been put into the four choices (once, see choices::Translate)
+    int last_set = 0, last_chapter = -1, last_level = 0;   // Continue: the level played last (chapter_levels, and both from 0; -1: none yet)
     // v64: which of the two mods is installed. 0 the platform mod and Blizzard, 1 the platform mod alone, 2 Blizzard alone: the
     // original game with the fixes, and none of the platform mod's changes or menus. v65: not in the file: each mod has
     // its own installer, and the game sees which is there by their lists (core/plugin_main.cpp).

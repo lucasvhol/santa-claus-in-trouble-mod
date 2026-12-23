@@ -12,6 +12,7 @@
 #include "anim/anim_data.hpp"
 #include "gameplay/travel.hpp"
 #include "gameplay/adventure.hpp"
+#include "gameplay/bells.hpp"
 #include "gameplay/creature_ai.hpp"
 #include "gameplay/creature_brain.hpp"
 #include "gameplay/adventure_math.hpp"
@@ -1568,6 +1569,7 @@ extern "C" int __stdcall ScitStompDecide(uint8_t* type, const float* enemyPos) {
     if (creature_ai::Preparing(elem) || (adventure::On() && creature_ai::Walled(elem))) return 1;
     // v19.3: he strikes first. The creature a swing is aimed at can't hurt him until the swing is through.
     if (g_aimElem && !creature_ai::Unmoved(elem) && (g_atk == 1 || g_atk == 2 || g_atk == 4) && SwingTime() <= adv::HitTo(g_atk) && elem == g_aimElem) return 1;
+    if (bells::Absorb()) return 1;   // creatures, traps and shots alike: a bell for the hit, and he goes on as he was
     game::Vec3 feet{};
     if (team::BubbleAllowed() && Playing() && game::GetPos(feet)) {
         game::Vec3 safe = feet;
@@ -2324,6 +2326,7 @@ bool HazardHit(float fromX, float fromY, float fromZ) {
     const core::CreatureSet rules = core::ResolveCreatures(core::PluginMain::Instance().GetConfig(), coop::Active());
     const adv::Knock how = adv::KnockOf(rules.knock, false);
     if (!adventure::On()) {
+        if (bells::Absorb()) return true;
         if (Now() < g_knockSafeUntil) return false;
         g_knockSafeUntil = Now() + adv::kProtect;
         StartKnock(feet, from, how);

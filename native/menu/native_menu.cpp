@@ -27,6 +27,10 @@
 #include "menu/menu_tour.hpp"
 #include "core/plugin_main.hpp"
 #include "core/play_styles.hpp"
+#include "core/choices.hpp"
+#include "core/score_guard.hpp"
+#include "menu/front.hpp"
+#include "rendering/portraits.hpp"
 #include "diagnostics/logger.hpp"
 #include "display/display_manager.hpp"
 #include "game/game_api.hpp"
@@ -778,6 +782,11 @@ std::wstring HelpersNow(const core::ModConfig& c) {
 enum class Branch { Root, Platform, Blizzard };
 Branch branch = Branch::Root;
 bool Combined() { return !Cfg().fpsShell && Cfg().edition==0 && core::HasBlizzard(Cfg()); }
+bool FrontMode() { return !core::kDefinitive && Cfg().edition == 1 && !Cfg().fpsShell; }   // the way into a level in front.inc
+bool FrontCommand(int cmd);
+bool OpenFront(int screen);
+void CloseFront(bool save);
+extern int g_front;
 void ShowHub(int focusRow);
 void ShowSlots();
 void Close(bool save);
@@ -3096,6 +3105,7 @@ bool CanChooseForBoth() { return gameplay::coop::Active() && gameplay::coop::Lea
 void CoopChoose() {
     if (!CanChooseForBoth()) return;
     if (core::kDefinitive) OpenPlay();
+    else if (FrontMode()) { Close(true); OpenFront(front::kSets); }
     else ShowPageButton(kNewGameGroup, L"Start");
 }
 // A friend has joined: whoever is in the main menu sees the lobby, whichever way they came together.
@@ -3110,6 +3120,7 @@ void CoopTick() {
         if (!seen) seen = Now();
         if (Now() - seen < 0.6) return;   // the main menu has just come up
         due = false;
+        if (g_front) CloseFront(true);
         if (!Open(false)) return;
         if (core::kDefinitive) OpenLobby();
         else { g_coopFromFirst = true; OpenGroup(kCoopGroup); }
@@ -3244,6 +3255,7 @@ void GoBack() {
     if (g_view == View::Hub) ShowPageButton(g_hubFrom, g_hubFrom == kNewGameGroup ? L"Customise" : L"All settings");
     else if (g_view == View::Slots) ShowPageButton(g_listFrom, L"My styles");
     else if (g_view == View::SlotAct) ShowList(View::Slots, g_slot);
+    else if (g_cat == kCoopGroup && g_coopFromFirst && FrontMode()) { Close(true); return; }   // its button is in the main menu
     else if (g_cat == kCoopGroup && g_coopFromFirst) ShowFirst(L"Co-op");
     else if (core::BlizzardOnly(Cfg())) ShowFirst(Categories()[size_t(g_cat)].name);   // v64: it has no list, its first page has the buttons
     else {
@@ -3303,11 +3315,13 @@ bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param
         if (cmd >= kCmdButton && cmd < kCmdButton + kButtons) return ButtonCommand(cmd - kCmdButton);
         if (core::kDefinitive && PlayCommand(cmd)) return true;
     }
+    if (FrontCommand(cmd)) return true;
     if (cmd == kCmdModOptionsMain || cmd == kCmdModOptionsPause) {
         if (g_available) Open(cmd == kCmdModOptionsPause);
         return true;
     }
     if (core::kDefinitive && cmd == kCmdCoopMain) { if (g_available && Open(false)) OpenLobby(); return true; }
+    if (FrontMode() && cmd == kCmdCoopMain) { if (g_available && Open(false)) { g_coopFromFirst = true; OpenGroup(kCoopGroup); } return true; }
     if (cmd == kCmdPlayLevel) gameplay::heroes::Asked(param >> 8);
     if (cmd == 9 && (core::kDefinitive || !gameplay::coop::Active())) { NextAgainChapter(); NextRossoChapter(); }
     if (core::kDefinitive && cmd == 0x45 && g_available) { if (Open(false)) OpenGroup(0); return true; }   // Characters
@@ -3356,6 +3370,7 @@ bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param
 // (built by 0x47FF60 from a static array: `push names; push count`), so "ModOptions" is appended to the
 // main menu's and the pause menu's arrays before the game builds those windows. Appending keeps every
 // index the game uses.
+std::vector<const char*> g_mainNames;   // the main menu's elements by their numbers (front.inc)
 void AddButtonToFocusOrder() {
     struct Site { uint32_t pushNames, pushCount, names; uint8_t count; const char* what; std::vector<const char*> own; };
     static std::vector<Site> sites = {
@@ -3367,6 +3382,7 @@ void AddButtonToFocusOrder() {
     static const char* lists[4][16];
     if(Combined())sites[0].own={"Blizzard"};
     if (!core::HasBlizzard(Cfg()) && sites[0].own.size() == 2) sites[0].own.pop_back();   // v64: no such button
+    if (FrontMode()) sites[0].own = { "Coop", "GoOn", "GoOnInfo" };
     for (size_t i = 0; i < sites.size(); ++i) {
         const Site& s = sites[i];
         uint8_t* pn = game::Rva<uint8_t>(s.pushNames);
@@ -3385,6 +3401,7 @@ void AddButtonToFocusOrder() {
         if (!VirtualProtect(pn, 8, PAGE_EXECUTE_READWRITE, &old)) continue;
         memcpy(pn + 1, &mine, 4);
         pc[1] = uint8_t(s.count + s.own.size());
+        if (i == 0) g_mainNames.assign(lists[0], lists[0] + s.count + s.own.size());
         VirtualProtect(pn, 8, old, &old);
         FlushInstructionCache(GetCurrentProcess(), pn, 8);
     }
@@ -3411,7 +3428,7 @@ void PadBack() {
     const auto picking = [] { uint8_t* w = ChapterWindow(); return w && LevelWindow(w) != nullptr; };
     const bool b = (g_pad.load() & XINPUT_GAMEPAD_B) != 0, fresh = b && !was;
     was = b;
-    if (g_open || g_holdPad.On() || game::InLevel() || !game::WindowVisible(game::kDeskMainMenu)) { pressed = -1; return; }
+    if (g_open || g_front || g_holdPad.On() || game::InLevel() || !game::WindowVisible(game::kDeskMainMenu)) { pressed = -1; return; }
     if (fresh && Submenu() != 6) {
         pressed = Now();
         submenu = Submenu();
@@ -3439,6 +3456,8 @@ void TrackInput() {
     if (g_pad.load()) g_usingPad = true;
     else if (mouse || key) g_usingPad = false;
 }
+
+#include "menu/front.inc"
 
 void RunRestart() {
     if (g_restartStage == 0) return;
@@ -4091,7 +4110,7 @@ void Install(bool native_window) {
 }
 
 bool Available() { return g_available; }
-bool IsOpen() { return g_open; }
+bool IsOpen() { return g_open || g_front; }
 bool PreviewSanta(SantaView& v){
     if(!g_open || !g_win || g_view!=View::Page || Cfg().fpsShell || g_cat!=0)return false;
     const bool list=Combined() && Pages()[size_t(g_page)].scrolls;   // v91: while the list shows its Preview rows, beside the window
@@ -4331,8 +4350,13 @@ bool TestPad(WORD& buttons) {
     buttons = WORD(b);
     return true;
 }
-bool SwallowKeys() { return g_open || g_holdKeys.On(); }
-bool SwallowPad() { return g_open || g_holdPad.On(); }
+bool SwallowKeys() { return g_open || g_front || g_holdKeys.On(); }
+bool SwallowPad() { return g_open || g_front || g_holdPad.On(); }
+bool OwnsInput() { return g_front != 0 || g_frontHold; }
+const front::View* FrontScreen() {
+    if (!core::kDefinitive && FrontPreview()) return &g_view3;
+    return g_front ? &g_view3 : nullptr;
+}
 
 bool ContinueGame() {
     if (!game::WindowVisible(game::kDeskPauseMenu)) return false;
@@ -4365,6 +4389,7 @@ int CastNow() { return core::kDefinitive ? PickNow() : 0; }
 bool StartLevel(int episode, int level) {
     if (!g_realCmd || !game::Desk() || episode < 1 || episode > 255 || level < 1 || level > 255) return false;
     if (g_open) Close(true);   // a partner in co-op, taken along from the menu
+    if (g_front) CloseFront(true);
     g_fromSets = false;
     gameplay::heroes::Asked(episode);
     __try { g_realCmd(game::Desk(), nullptr, 0, 0x0E, (episode << 8) | level); return true; }
@@ -4510,6 +4535,7 @@ void OnFrame() {
         focusBefore = g_open ? FocusedElem() : -1;
     }
     if (core::kDefinitive) PlayKeys();
+    if (FrontMode() && !FrontPreview()) { FrontFrame(); NoteLevel(); DressMain(); }
     CoopTick();
     RunTour();
 }

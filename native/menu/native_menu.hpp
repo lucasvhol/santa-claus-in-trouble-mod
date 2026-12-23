@@ -8,6 +8,9 @@
 #include <vector>
 
 namespace scit::menu {
+namespace front { struct View; }
+const front::View* FrontScreen();   // the way into a level (front.hpp), while it shows; the overlay draws it whole
+bool OwnsInput();                   // ... and the game gets no key and no button: they are all the screen's, until what closed it is let go
 
 // Startup: hooks CDesktop::OnCommand and adds the button to the menus' keyboard / pad focus order.
 // `native_window` = the ModOptions template is in the loose interface.cui (menu_files.cpp).

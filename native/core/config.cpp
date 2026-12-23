@@ -223,6 +223,18 @@ bool LaterKey(const std::string& key, const std::string& val, ModConfig& cfg, bo
 
 } // namespace
 
+// The four choices and Continue. Of its own: the list of keys below is as long as the compiler lets it be.
+static bool ReadChoice(ModConfig& c, const std::string& key, const std::string& val, bool& ok) {
+    if (key == "bells") c.bells = std::clamp(ParseInt(val, &ok), 0, 2);
+    else if (key == "choices_made") c.choices_made = ParseBool(val, &ok);
+    else if (key == "last_set") c.last_set = std::clamp(ParseInt(val, &ok), 0, 6);
+    else if (key == "last_chapter") c.last_chapter = std::clamp(ParseInt(val, &ok), -1, 5);
+    else if (key == "last_level") c.last_level = std::clamp(ParseInt(val, &ok), 0, 3);
+    else if (key == "pit_rescue") c.pit_rescue = ParseBool(val, &ok);
+    else return false;
+    return true;
+}
+
 ConfigLoadResult ParseConfigToml(const std::string& text) {
     ConfigLoadResult res;
     std::istringstream iss(text);
@@ -420,7 +432,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             else if (key == "move_anims") ParseBool(val, &ok);   // gone in v21: the moves always have their animations
             else if (key == "exp_sack_attack") { old.exp_sack_attack = ParseBool(val, &ok); old.seen = true; }
             else if (key == "game_mode") res.config.game_mode = std::clamp(ParseInt(val, &ok), 0, 5);
-            else if (key == "pit_rescue") res.config.pit_rescue = ParseBool(val, &ok);
+            else if (ReadChoice(res.config, key, val, ok)) {}
             else if (key == "santa_anims") { res.config.santa_anims = uval == "true" ? 1 : uval == "false" ? 0 : std::clamp(ParseInt(val, &ok), 0, 3); sawAnims = true; }
             else if (key == "feet_ground") { res.config.feet_ground = ParseBool(val, &ok); sawFeet = true; }
             else if (key == "suit_colour") res.config.suit_colour = std::clamp(ParseInt(val, &ok), 0, 4);
@@ -686,6 +698,13 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "exp_slide = " << (cfg.exp_slide ? "true" : "false") << "\n";
     out << "exp_wall_run = " << (cfg.exp_wall_run ? "true" : "false") << "\n";
     out << "game_mode = " << cfg.game_mode << "\n";
+    if (!kDefinitive) {
+        out << "bells = " << cfg.bells << "\n";
+        out << "choices_made = " << (cfg.choices_made ? "true" : "false") << "\n";
+        out << "last_set = " << cfg.last_set << "\n";
+        out << "last_chapter = " << cfg.last_chapter << "\n";
+        out << "last_level = " << cfg.last_level << "\n";
+    }
     out << "pit_rescue = " << (cfg.pit_rescue ? "true" : "false") << "\n";
     out << "santa_anims = " << cfg.santa_anims << "\n";
     out << "feet_ground = " << (cfg.feet_ground ? "true" : "false") << "\n";

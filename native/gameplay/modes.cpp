@@ -2,6 +2,7 @@
 #include "gameplay/modes.hpp"
 #include "gameplay/mode_math.hpp"
 #include "gameplay/adventure.hpp"
+#include "gameplay/bells.hpp"
 #include "gameplay/fun.hpp"
 #include "gameplay/team.hpp"
 #include "gameplay/team_math.hpp"
@@ -115,6 +116,67 @@ std::string GhostKey(int mode) {
         k += b;
     }
     return k;
+}
+
+// ---- medals: <game>\scit-medals.ini, "level_<ep>_<lvl> = <medals> <best time> <target>" ----
+std::wstring MedalsPath() {
+    std::wstring p = RecordsPath();
+    return p.substr(0, p.find_last_of(L'\\') + 1) + (core::kDefinitive ? L"santa-rosso-medals.ini" : L"scit-medals.ini");
+}
+std::map<std::string, Medals> g_medals;
+bool g_medalsRead = false;
+void ReadMedals() {
+    if (g_medalsRead) return;
+    g_medalsRead = true;
+    std::ifstream in(MedalsPath());
+    std::string line;
+    while (std::getline(in, line)) {
+        const size_t eq = line.find(" = ");
+        if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
+        Medals m;
+        std::istringstream vs(line.substr(eq + 3));
+        if (vs >> m.won >> m.best >> m.target) { m.won &= kAllMedals; g_medals[line.substr(0, eq)] = m; }
+    }
+    // The records there were before: a level with one was finished, and an S says all of what that mode was about.
+    for (const auto& [k, v] : LoadRecords()) {
+        const size_t at = k.find_last_of('_');
+        if (at == std::string::npos || k.rfind("random", 0) == 0) continue;
+        const int mode = std::atoi(k.c_str() + at + 1);
+        Medals& m = g_medals[k.substr(0, at)];
+        m.won |= kFinished;
+        if (v.first == 0) m.won |= mode == 0 ? kPresents : mode == 1 ? kCreatures : mode == 3 ? kInTime : kPresents | kCreatures;
+        if (v.second > 0 && (m.best <= 0 || v.second < m.best)) m.best = v.second;
+    }
+}
+void WriteMedals() {
+    std::ofstream out(MedalsPath(), std::ios::trunc);
+    out << "# SCIT HD Enhanced: medals (1 finished, 2 all presents, 4 all creatures, 8 in time), best time and target time (s) per level\n";
+    for (const auto& [k, m] : g_medals) out << k << " = " << m.won << " " << m.best << " " << m.target << "\n";
+}
+std::string MedalKey() {   // the level being played; empty: none that keeps medals
+    std::string k = RecordKey(0);
+    return k.rfind("random", 0) == 0 ? std::string() : k.substr(0, k.find_last_of('_'));
+}
+void KnowTarget(double target) {
+    const std::string k = MedalKey();
+    if (k.empty() || target <= 0) return;
+    ReadMedals();
+    Medals& m = g_medals[k];
+    if (std::fabs(m.target - target) < 0.5) return;
+    m.target = target;
+    WriteMedals();
+}
+void WinMedals(const View& v) {
+    const std::string k = MedalKey();
+    if (k.empty()) return;
+    ReadMedals();
+    Medals& m = g_medals[k];
+    m.won |= kFinished;
+    if (v.presents_found >= v.presents_total) m.won |= kPresents;
+    if (v.creatures_defeated >= v.creatures_total) m.won |= kCreatures;
+    if (v.target > 0 && v.time <= v.target) m.won |= kInTime;
+    if (m.best <= 0 || v.time < m.best) m.best = v.time;
+    WriteMedals();
 }
 
 int BestOf(int hard, int episode, int level, int mode) {
@@ -292,6 +354,7 @@ void Finish(int mode) {
     default: v.rank = mm::RankFromShare(ps); break;
     }
     v.result_time = v.time;
+    WinMedals(v);
     auto rec = LoadRecords();
     const std::string key = RecordKey(mode);
     const auto it = rec.find(key);
@@ -358,6 +421,7 @@ void Frame(const core::ModConfig& c, double dt) {
         g_levelPtr = nullptr;
         ghost::Clear();
         adventure::Leave();
+        bells::Leave();
         creature_ai::Leave();
         fun::Frame(c, false, 0);
         // The results stay up a while if the game leaves the level for its own results screen.
@@ -388,11 +452,13 @@ void Frame(const core::ModConfig& c, double dt) {
     if (!g_started && havePos) {
         g_started = true;
         StartLevel(c, feet);
+        KnowTarget(g_view.target);
         if (mode == 3) ghost::Begin(GhostKey(mode), c.ta_ghost);   // v10: Time Attack records the run
         else ghost::Clear();
     }
     Count(g_view.presents_total, g_view.presents_found, g_view.creatures_total, g_view.creatures_defeated);
     adventure::Frame(fresh, e, l);
+    bells::Frame(fresh);
     creature_ai::Frame(fresh, game::Paused() || menu::IsOpen(), dt);
     hazards::Frame(fresh, game::Paused() || menu::IsOpen(), dt);   // v73
     fun::Frame(c, true, g_view.presents_found);
@@ -413,6 +479,13 @@ void Frame(const core::ModConfig& c, double dt) {
     g_view.active = mode != 0 && !g_finished;
 }
 
+Medals MedalsOf(int hard, int episode, int level) {
+    ReadMedals();
+    char b[48];
+    std::snprintf(b, sizeof b, hard ? "hard_%d_%d" : "level_%d_%d", hard ? hard : episode, level);
+    const auto it = g_medals.find(b);
+    return it == g_medals.end() ? Medals{} : it->second;
+}
 int BestRank(int hard, int episode, int level, int mode) { return BestOf(hard, episode, level, mode); }
 void VoidRun() { g_voided = true; }
 

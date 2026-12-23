@@ -122,7 +122,7 @@ void Work() {
 
 } // namespace
 
-void Warm() { if (core::kDefinitive && !g_started.exchange(true)) std::thread(Work).detach(); }
+void Warm() { if (!g_started.exchange(true)) std::thread(Work).detach(); }
 
 IDirect3DTexture9* Get(IDirect3DDevice9* dev, int who, bool moving, const core::ModConfig& c) {
     if (who < 0 || who >= kWho) return nullptr;

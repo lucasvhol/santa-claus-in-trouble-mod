@@ -108,6 +108,7 @@ DWORD WINAPI Hooked_XInputGetState(DWORD dwUserIndex, XINPUT_STATE* pState) {
             // v17.2 Adventure: LT is lock-on and RT guard; the game would walk back / run forward with them.
             if (dwUserIndex == 0 && (gameplay::adventure::On() || shooter::HidesTriggers() || night::HidesTriggers())) pState->Gamepad.bLeftTrigger = pState->Gamepad.bRightTrigger = 0;
         }
+        if (dwUserIndex == 0 && menu::OwnsInput()) pState->Gamepad = {};   // the way into a level has it all
     }
     return res;
 }
@@ -159,6 +160,7 @@ HRESULT STDMETHODCALLTYPE Hooked_DIDev_GetDeviceData(void* self, DWORD cbObj, vo
         DWORD ofs = 0;
         std::memcpy(&ofs, e, 4);
         if ((ofs == kDikEscape || ofs == kDikPause) && menu::SwallowKeys()) continue;
+        if (menu::OwnsInput()) continue;
         if (ofs < 256 && gameplay::travel::KeyHidden(static_cast<uint8_t>(ofs))) continue;
         if (w != r) std::memmove(base + size_t(w) * cbObj, e, cbObj);
         ++w;
@@ -184,6 +186,7 @@ HRESULT STDMETHODCALLTYPE Hooked_DIDev_GetDeviceState(void* self, DWORD cbData, 
             gameplay::travel::FeedKeys(static_cast<uint8_t*>(lpvData));
             ControllerHooks::ProcessKeyboardState(static_cast<uint8_t*>(lpvData), cfg, overlayOpen);
             if (menu::SwallowKeys()) static_cast<uint8_t*>(lpvData)[kDikEscape] = static_cast<uint8_t*>(lpvData)[kDikPause] = 0;
+            if (menu::OwnsInput()) std::memset(lpvData, 0, cbData);
             for (int k = 1; k < 256; ++k)
                 if (gameplay::travel::KeyHidden(static_cast<uint8_t>(k))) static_cast<uint8_t*>(lpvData)[k] = 0;
         } else if (cbData == 16 || cbData == 20) {

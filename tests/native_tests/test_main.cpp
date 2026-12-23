@@ -74,6 +74,9 @@
 #include "core/aob_scanner.hpp"
 #include "core/config.hpp"
 #include "core/leaderboard_guard.hpp"
+#include "core/choices.hpp"
+#include "gameplay/bells.hpp"
+#include "menu/front.hpp"
 #include "core/version_detect.hpp"
 #include "hooks/hook_manager.hpp"
 #include "hooks/x86_disasm_min.hpp"
@@ -614,6 +617,25 @@ int TestMenuFiles() {
                 if(e.name=="Blizzard")CHECK(edition==5 && e.cmd==scit::menu::kCmdBlizzard);
             }
         }
+        {   // The platform mod alone, the new way: eight buttons in the plan's order, none over another, and the last level's name under Continue.
+            CHECK(scit::menu::BuildMenuFiles(ctx,cui,c3,u3,6).ok);
+            auto front=windows(u3);
+            auto& all=front["MainMenu"];
+            std::vector<El> rows;
+            for(const auto& e:all) if(e.name!="TitleLogo" && e.name!="GoOnInfo") rows.push_back(e);
+            std::sort(rows.begin(),rows.end(),[](const El& a,const El& b){return a.y<b.y;});
+            const std::vector<std::string> order={"GoOn","NewGame","Coop","Options","Leaderboards","Help","Credits","QuitGame"};
+            CHECK(rows.size()==order.size());
+            for(size_t k=0;k<rows.size();++k){
+                CHECK(rows[k].name==order[k] && rows[k].x==rows[0].x);
+                if(k) CHECK(rows[k].y>=rows[k-1].y+rows[k-1].h+(k==1?26:4));
+            }
+            CHECK(rows.back().y+rows.back().h<=604);
+            CHECK(rows[0].cmd==uint32_t(scit::menu::kCmdGoOn) && rows[1].cmd==0 && rows[2].cmd==uint32_t(scit::menu::kCmdCoopMain) && rows[3].cmd==uint32_t(scit::menu::kCmdModOptionsMain));
+            const std::string word("C\0o\0n\0t\0i\0n\0u\0e\0", 16);
+            CHECK(c3.find(word)!=std::string::npos);
+            CHECK(front["IngameMenu"].size()==windows(u3)["IngameMenu"].size() && !front["IngameMenu"].empty());
+        }
         CHECK(fps["MainMenu"].size()==6);
         for(const auto& e:fps["MainMenu"]){
             CHECK(e.name!="Leaderboards" && e.name!="ModOptions");
@@ -625,6 +647,112 @@ int TestMenuFiles() {
 }
 
 } // namespace
+
+// The four choices before a level, the pages that lead there, and the bells.
+int TestChoices() {
+    if (scit::core::kDefinitive) return 0;   // it has settings of its own and none of these
+    namespace ch = scit::core::choices;
+    namespace fr = scit::menu::front;
+    using scit::core::ModConfig;
+    const auto clean = [](const ModConfig& c) { return scit::core::EvaluateLeaderboardCompatibility(c).leaderboard_compatible; };
+    // Every set of options reads back as itself, from a fresh file and from one full of other settings, and through the file.
+    for (int from = 0; from < 2; ++from)
+        for (int a = 0; a < ch::At(0).options; ++a) for (int b = 0; b < ch::At(1).options; ++b)
+            for (int c = 0; c < ch::At(2).options; ++c) for (int d = 0; d < ch::At(3).options; ++d) {
+                ModConfig k;
+                if (from) { k.game_mode = 1; k.creature_fight = 2; k.santa_ledge = 1; k.exp_wall_run = true; k.free_move = true; k.jump_buffer_ms = 77; k.creature_attackers = 3; }
+                ch::SetAll(k, a, b, c, d);
+                CHECK(ch::Get(k, 0) == a && ch::Get(k, 1) == b && ch::Get(k, 2) == c && ch::Get(k, 3) == d);
+                CHECK(k.game_mode == 0);
+                scit::core::presets::NormalizeMasters(k);
+                CHECK(clean(k) == (a + b + c + d == 0));
+                const auto back = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(k)).config;
+                for (int i = 0; i < ch::kCount; ++i) CHECK(ch::Get(back, i) == ch::Get(k, i));
+            }
+    // A choice changes nothing of another.
+    for (int i = 0; i < ch::kCount; ++i) for (int o = 0; o < ch::At(i).options; ++o) {
+        ModConfig k;
+        ch::SetAll(k, 1, 2, 1, 2);
+        ch::Set(k, i, o);
+        for (int j = 0; j < ch::kCount; ++j) CHECK(ch::Get(k, j) == (j == i ? o : j == 1 || j == 3 ? 2 : 1));
+    }
+    {   // A detail of its own; the first start; and "All original" is what the leaderboards take.
+        ModConfig k;
+        ch::SetAll(k, 1, 1, 1, 1);
+        k.jump_buffer_ms = 33;
+        CHECK(ch::Get(k, ch::kControls) == ch::kOwn && ch::Get(k, ch::kMoves) == 1 && ch::Get(k, ch::kCreatures) == 1);
+        ModConfig first;
+        ch::SetDefaults(first);
+        scit::core::presets::NormalizeMasters(first);
+        for (int i = 0; i < ch::kCount; ++i) CHECK(ch::Get(first, i) == 1);
+        CHECK(first.choices_made && !ch::AllOriginal(first) && !clean(first));
+        for (ModConfig* c : { &k, &first }) {
+            ch::SetAllOriginal(*c);
+            CHECK(ch::AllOriginal(*c) && clean(*c));
+        }
+    }
+    {   // What was set before the choices were there.
+        ModConfig k;
+        k.game_mode = 0;
+        ch::Translate(k);
+        CHECK(k.choices_made && ch::Get(k, 1) == 0 && ch::Get(k, 2) == 0 && ch::Get(k, 3) == 0);
+        ModConfig j;
+        j.game_mode = 4; j.santa_dash = 1; j.free_move = true;
+        ch::Translate(j);
+        CHECK(ch::Get(j, 0) == 1 && ch::Get(j, 1) == 1 && ch::Get(j, 3) == 1 && j.game_mode == 0);
+    }
+    for (int i = 0; i < ch::kCount; ++i) for (int o = 0; o < ch::At(i).options; ++o) CHECK(ch::At(i).option[o].name[0] && ch::At(i).option[o].line[0] && ch::At(i).option[o].about[0]);
+
+    // The pages: the arrows reach everything there is and never lead to nothing; the pointer finds each item in its middle; nothing overlaps.
+    for (int screen = fr::kSets; screen <= fr::kGo; ++screen) for (int chapters : { 5, 6 }) for (int levels : { 3, 4 }) {
+        fr::View v;
+        v.screen = screen; v.chapters = chapters; v.levels = levels; v.chosen = 1;
+        for (int i = 0; i < fr::kChoiceRows; ++i) v.choice[i].name.assign(i ? 3 : 2, "x");
+        std::vector<std::pair<int, fr::Box>> items;
+        if (screen == fr::kSets) for (int i = 0; i < fr::kSetCount; ++i) items.push_back({ fr::kSet0 + i, fr::SetBox(i) });
+        else if (screen == fr::kLevels) {
+            for (int i = 0; i < chapters; ++i) items.push_back({ fr::kChapter0 + i, fr::ChapterBox(chapters, i) });
+            for (int i = 0; i < levels; ++i) items.push_back({ fr::kLevel0 + i, fr::LevelBox(i) });
+        } else {
+            for (int i = 0; i < fr::kChoiceRows; ++i) items.push_back({ fr::kChoice0 + i, fr::ChoiceBox(i) });
+            items.push_back({ fr::kLook, fr::kLookBox }); items.push_back({ fr::kBack, fr::kBackBox });
+            items.push_back({ fr::kOriginal, fr::kOriginalBox }); items.push_back({ fr::kStart, fr::kStartBox });
+        }
+        const auto known = [&](int id) { for (const auto& i : items) if (i.first == id) return true; return false; };
+        for (size_t i = 0; i < items.size(); ++i) {
+            const fr::Box& b = items[i].second;
+            int part = -1;
+            CHECK(fr::At(v, b.x + b.w * 0.5f, b.y + b.h * 0.5f, part) == items[i].first);
+            CHECK(b.x >= fr::kPanel.x + fr::kBorder && b.x + b.w <= fr::kPanel.x + fr::kPanel.w - fr::kBorder && b.y + b.h <= fr::kPanel.y + fr::kPanel.h - fr::kBorder);
+            for (size_t j = i + 1; j < items.size(); ++j) {
+                const fr::Box& o = items[j].second;
+                CHECK(b.x + b.w <= o.x || o.x + o.w <= b.x || b.y + b.h <= o.y || o.y + o.h <= b.y);
+            }
+        }
+        std::vector<int> seen{ items.front().first };
+        for (size_t i = 0; i < seen.size(); ++i) for (int d = 0; d < 4; ++d) {
+            const int to = fr::Step(v, seen[i], d == 0 ? -1 : d == 1 ? 1 : 0, d == 2 ? -1 : d == 3 ? 1 : 0);
+            CHECK(known(to));
+            if (std::find(seen.begin(), seen.end(), to) == seen.end()) seen.push_back(to);
+        }
+        CHECK(seen.size() == items.size());
+        CHECK(known(fr::Step(v, fr::kNobody, 0, 1)));
+    }
+    int part = -1;
+    fr::View go;
+    go.screen = fr::kGo;
+    for (auto& c : go.choice) c.name.assign(3, "x");
+    for (int o = 0; o < 3; ++o) {
+        const auto b = fr::Part(fr::ChoiceBox(2), 3, o);
+        CHECK(fr::At(go, b.x + b.w * 0.5f, b.y + b.h * 0.5f, part) == fr::kChoice0 + 2 && part == o);
+    }
+    for (int n = 0; n < 60; ++n) {   // the bells: up to three, each a present there is, no two in one
+        const auto v = scit::gameplay::bells::Pick(n);
+        CHECK(int(v.size()) == std::min(n, scit::gameplay::bells::kHidden));
+        for (size_t i = 0; i < v.size(); ++i) CHECK(v[i] >= 0 && v[i] < n && (i == 0 || v[i] > v[i - 1]));
+    }
+    return 0;
+}
 
 // Game menu skin (DDS decode, mips) and the new v4/v5 config keys.
 int TestSkinAndConfigV5() {
@@ -5831,6 +5959,7 @@ int main(int argc, char** argv) {
         GROUP(TestPeDetection),
         GROUP(TestControllerAndProjection),
         GROUP(TestMenuFiles),
+        GROUP(TestChoices),
         GROUP(TestSkinAndConfigV5),
         GROUP(TestGameFont),
         GROUP(TestKeyHold),

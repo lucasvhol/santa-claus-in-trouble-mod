@@ -223,6 +223,7 @@ LRESULT CALLBACK InputManager::WndProcHook(HWND hwnd, UINT msg, WPARAM wParam, L
     if ((msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_CHAR) && wParam == VK_ESCAPE && (menu::SwallowKeys() || gameplay::travel::KeyHidden(0x01))) {
         return 0;   // Esc belongs to the Mod Options window (or closed it and is still held)
     }
+    if ((msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_CHAR) && menu::OwnsInput() && wParam != self.hotkey_vk_) return 0;   // every key is the way into a level's
 
     if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYUP) && wParam == self.hotkey_vk_ && !menu::Available()) {
         // Swallow hotkey messages so Windows doesn't activate the system menu on F10;

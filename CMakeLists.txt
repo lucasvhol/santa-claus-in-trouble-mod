@@ -161,6 +161,8 @@ add_library(scit_core STATIC
     native/overlay/hud_art.cpp
     native/core/presets.cpp
     native/core/play_styles.cpp
+    native/core/choices.cpp
+    native/gameplay/bells.cpp
     native/anim/anim_data.cpp
     native/anim/anim_player.cpp
     native/anim/santa_skin.cpp

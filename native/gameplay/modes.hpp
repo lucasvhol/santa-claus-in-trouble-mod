@@ -33,6 +33,11 @@ struct View {
     int team_falls = -1;        // v18: the team's rank (no record): times both were down, else -1
 };
 
+// The four medals of a level: what was ever done there, whatever the settings were (scit-medals.ini; what the records before them say counts too).
+enum Medal { kFinished = 1, kPresents = 2, kCreatures = 4, kInTime = 8, kAllMedals = 15 };
+struct Medals { int won = 0; double best = 0.0, target = 0.0; };   // s; 0: not known yet
+Medals MedalsOf(int hard, int episode, int level);     // as BestRank's; read from the disk once and kept
+
 int RecordMode(const core::ModConfig& c);   // the mode the bests go by
 void Frame(const core::ModConfig& c, double dt);
 View Get();
