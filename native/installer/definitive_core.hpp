@@ -17,6 +17,7 @@ struct Look {
     bool settings = false;
 };
 Look Inspect(const fs::path& dir);
+std::vector<std::pair<int, std::wstring>> Music();   // the pieces in this installer: their places in setup::Music() (resource 110 on), and their files
 unsigned long long CopyBytes(const fs::path& game);   // what a copy of the game takes
 
 struct Job {
@@ -27,6 +28,8 @@ struct Job {
     size_t dllSize = 0;
     const void* import = nullptr;  // definitive-import.exe, for the game's own Add Your Old Games
     size_t importSize = 0;
+    struct Piece { std::wstring name; const void* data = nullptr; size_t size = 0; };
+    std::vector<Piece> music;      // the soundtracks composed for these levels: scit-music\carols\...
 };
 using Progress = std::function<void(double, const std::wstring&)>;   // 0..1 and what is being done
 enum class Result { Done, Cancelled, Failed };

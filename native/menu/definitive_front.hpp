@@ -141,7 +141,7 @@ inline Box ValueBox(const View& v, int i) {
     bool longWord = false;
     for (const auto& s : r.names) longWord = longWord || s.size() > 10;
     const float each = v.page == kHeroPage ? (n < 3.f ? 140.f : 124.f) : n > 4.f ? 132.f : longWord ? 160.f : 140.f;
-    const float w = r.kind == R::Switch ? 78.f : r.kind == R::Dots ? float(r.colours.size()) * 58.f + 8.f : r.kind == R::Pills ? n * each : r.kind == R::Press ? 140.f : v.page == kHeroPage ? 372.f : 420.f;
+    const float w = r.kind == R::Switch ? 78.f : r.kind == R::Dots ? float(r.colours.size()) * (r.colours.size() > 6 ? 40.f : 58.f) + 8.f : r.kind == R::Pills ? n * each : r.kind == R::Press ? 140.f : v.page == kHeroPage ? 372.f : 420.f;
     return { b.x + b.w - 12.f - w, b.y + 4.f, w, 44.f };
 }
 constexpr float kRailWords = 96.f;   // a slider's number stands behind it

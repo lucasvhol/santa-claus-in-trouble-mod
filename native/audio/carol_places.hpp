@@ -98,6 +98,14 @@ inline std::vector<std::wstring> CarolCatalog(int style) {
     return out;
 }
 
+// The Definitive edition has the levels of the old games only: Santa's, those of 2002 and Rosso's. The pieces it can play, by their file names.
+inline bool ForTheOldGames(const std::wstring& file) {
+    const size_t s = file.find(L' ');
+    if (s == std::wstring::npos) return false;
+    for (const wchar_t* p : { L"Home ", L"Door ", L"Night " }) if (file.compare(s + 1, std::wstring(p).size(), p) == 0) return false;
+    return true;
+}
+
 inline bool OwnPiece(const std::wstring& path) {   // one of these files: it plays in the hall, at their loudness
     const size_t slash = path.find_last_of(L"\\/");
     if (slash == std::wstring::npos || slash < 7 || path.compare(slash - 7, 7, L"\\carols") != 0) return false;

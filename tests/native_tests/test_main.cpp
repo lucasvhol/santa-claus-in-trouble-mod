@@ -4788,14 +4788,19 @@ static int DefinitiveInstaller(const std::filesystem::path& root) {
     std::wstring err;
     double last = 0;
     bool rising = true;
+    // The soundtracks for its levels: 45 pieces of each, none of the other mods' levels, and every one is in the source.
+    const auto songs = df::Music();
+    CHECK(songs.size() == 135);
+    for (const auto& [n, name] : songs) CHECK(n >= 0 && n < 279 && scit::setup::Music()[size_t(n)] == name && name.find(L" Home ") == name.npos && name.find(L" Door ") == name.npos && name.find(L"Night") == name.npos);
     const auto run = [&](const fs::path& to, const std::string& dll, const fs::path& old = {}) {
         df::Job j; j.game = game; j.copy = to; j.old = old; j.dll = dll.data(); j.dllSize = dll.size();
+        for (const auto& [n, name] : songs) j.music.push_back({ name, "a song", 6 });
         last = 0; err.clear();
         return df::Install(j, stop, [&](double f, const std::wstring&) { rising &= f >= last && f <= 1.0; last = f; }, err);
     };
     // In the game's folder, and out again without a trace; the settings only when asked.
     CHECK(run({}, one) == df::Result::Done && err.empty() && last == 1.0);
-    CHECK(df::Inspect(game).installed && !df::Inspect(game).copy && !df::Inspect(game).otherMod);
+    CHECK(df::Inspect(game).installed && !df::Inspect(game).copy && !df::Inspect(game).otherMod && fs::exists(game / songs.front().second) && fs::exists(game / songs.back().second));
     for (const wchar_t* made : { L"santa-rosso.log", L"santa-rosso.old1.log", L"scit-shaders.bin", L"savegame0000.bin.check" }) Put(game / made, "x");
     Put(game / L"santa-rosso-pictures" / L"1.dds", "x");
     Put(game / L"bin_win32" / L"levels" / L"601.lvl", "x");

@@ -407,10 +407,14 @@ endif()
 # The Definitive edition's installer: d3d9.dll and the importer in one program.
 if(SCIT_DEFINITIVE)
     set(SCIT_SETUP_IMPORT ${CMAKE_BINARY_DIR}/definitive-import.exe)
+    # The soundtracks' pieces for its levels, by the numbers they have in the other installer (carol_places.hpp ForTheOldGames).
+    file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/native/installer/setup.rc.in SCIT_OLD_GAMES_LIST REGEX "assets/carols/[A-Za-z]+ (Menu|Results|Santa|Rosso|[0-9])")
+    list(JOIN SCIT_OLD_GAMES_LIST "\n" SCIT_OLD_GAMES_CAROLS)
+    string(CONFIGURE "${SCIT_OLD_GAMES_CAROLS}" SCIT_OLD_GAMES_CAROLS @ONLY)
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/native/installer/definitive.rc.in ${CMAKE_BINARY_DIR}/gen/definitive.rc @ONLY)
     add_executable(scit_setup_definitive WIN32 native/installer/definitive_window.cpp ${CMAKE_BINARY_DIR}/gen/definitive.rc)
     set_source_files_properties(${CMAKE_BINARY_DIR}/gen/definitive.rc PROPERTIES OBJECT_DEPENDS
-        "${SCIT_SETUP_DLL};${SCIT_SETUP_IMPORT};${CMAKE_CURRENT_SOURCE_DIR}/native/installer/setup.manifest;${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+        "${SCIT_SETUP_DLL};${SCIT_SETUP_IMPORT};${CMAKE_CURRENT_SOURCE_DIR}/native/installer/setup.manifest;${CMAKE_CURRENT_SOURCE_DIR}/LICENSE;${SCIT_CAROLS}")
     add_dependencies(scit_setup_definitive scit_d3d9_proxy scit_import)
     target_compile_definitions(scit_setup_definitive PRIVATE UNICODE _UNICODE)
     target_link_libraries(scit_setup_definitive PRIVATE scit_setup_core comctl32 shell32 ole32)

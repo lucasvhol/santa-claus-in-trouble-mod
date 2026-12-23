@@ -21,7 +21,7 @@ namespace def = scit::setup::definitive;
 namespace {
 
 constexpr wchar_t kTitle[] = L"Double Trouble Deluxe Setup", kLink[] = L"Double Trouble Deluxe.lnk";
-enum Id { kDir = 100, kBrowse, kState, kCopy, kCopyDir, kCopyBrowse, kHere, kOld, kOldBrowse, kFound, kShortcut, kInstall, kUninstall, kClose, kBar, kNote };
+enum Id { kDir = 100, kBrowse, kState, kCopy, kCopyDir, kCopyBrowse, kHere, kOld, kOldBrowse, kFound, kShortcut, kInstall, kUninstall, kMusic, kClose, kBar, kNote };
 constexpr UINT kMsgProgress = WM_APP + 1, kMsgDone = WM_APP + 2;
 constexpr int kW = 580, kH = 500;
 
@@ -57,6 +57,11 @@ void Payload(def::Job& job) {
     };
     part(101, job.dll, job.dllSize);
     part(102, job.import, job.importSize);
+    for (const auto& [n, name] : def::Music()) {
+        def::Job::Piece p{ name };
+        part(110 + n, p.data, p.size);
+        if (p.data) job.music.push_back(std::move(p));
+    }
 }
 
 // A question or a message in Windows' own style. Returns the button.
@@ -100,6 +105,7 @@ void Refresh() {
     Text(kInstall, !g_at.installed ? L"&Install" : g_at.version == SCIT_ENHANCED_VERSION ? L"&Install again" : L"&Update");
     EnableWindow(Item(kInstall), ok);
     EnableWindow(Item(kUninstall), g_at.installed && !g_busy);
+    EnableWindow(Item(kMusic), g_at.installed && !g_busy);
     EnableWindow(Item(kHere), ok && !blocked);
     for (int id : { kCopy, kCopyBrowse, kOldBrowse, kBrowse }) EnableWindow(Item(id), !g_busy);
     EnableWindow(Item(kShortcut), !g_busy && Copying());
@@ -266,6 +272,24 @@ void DoUninstall() {
     else Ask(L"Not everything could be removed", error + L"\n\nClose other programs and try again.", TD_ERROR_ICON);
 }
 
+// The player's own songs: copied to scit-music\custom of the game with the mod.
+void DoMusic() {
+    Refresh();
+    if (!IsWindowEnabled(Item(kMusic)) || !Writable()) return;
+    const fs::path from = PickFolder(L"The folder with your music files");
+    if (from.empty()) return;
+    const setup::MusicFound m = setup::FindMusic(from);
+    if (m.files.empty()) { Ask(L"No music here", L"This folder has no mp3, ogg, wav, flac or mid files. Folders inside it aren't searched.", TD_INFORMATION_ICON); return; }
+    const auto files = [](int n) { return std::to_wstring(n) + (n == 1 ? L" file" : L" files"); };
+    if (Ask(L"Add this music?", L"Found " + files(int(m.files.size())) + L" (" + std::to_wstring((m.bytes >> 20) + 1) + L" MB). They are copied into the game's folder.", TD_INFORMATION_ICON, { { 100, L"Add" } }) != 100) return;
+    setup::MusicAdded r;
+    std::wstring error;
+    if (!setup::AddMusic(Target(), m, false, r, error)) { Ask(L"Not everything was copied", error + L"\n\n" + files(r.added) + L" added before that.", TD_ERROR_ICON); return; }
+    std::wstring t = files(r.added) + L" added.";
+    if (r.there) t += L" " + files(r.there) + (r.there == 1 ? L" with the same name was" : L" with the same names were") + L" there already and stayed as before.";
+    Ask(L"Your music is ready", t + L"\n\nIn the game: Settings > Sound > Soundtrack > My Music.", TD_INFORMATION_ICON);
+}
+
 void Cancel() {
     if (!g_busy) { DestroyWindow(g_wnd); return; }
     g_cancel = true;
@@ -301,6 +325,7 @@ void Fill() {
     SendMessageW(Item(kBar), PBM_SETRANGE32, 0, 1000);
     Make(L"STATIC", L"", SS_NOPREFIX, kNote, 20, 424, 540, 20);
     Make(L"BUTTON", L"&Uninstall...", WS_GROUP | WS_TABSTOP, kUninstall, 20, 452, 110, 30);
+    Make(L"BUTTON", L"Add my &music...", WS_TABSTOP, kMusic, 138, 452, 130, 30);
     Make(L"BUTTON", L"&Install", BS_DEFPUSHBUTTON | WS_TABSTOP, kInstall, 332, 452, 110, 30);
     Make(L"BUTTON", L"Close", WS_TABSTOP, kClose, 450, 452, 110, 30);
     const def::Look here = g_dir.empty() ? def::Look{} : def::Inspect(g_dir);
@@ -316,6 +341,7 @@ LRESULT CALLBACK Proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         case kCopy: case kHere: Refresh(); break;
         case kInstall: DoInstall(); break;
         case kUninstall: DoUninstall(); break;
+        case kMusic: DoMusic(); break;
         case kClose: case IDCANCEL: Cancel(); break;
         }
         return 0;

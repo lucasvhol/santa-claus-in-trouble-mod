@@ -1,5 +1,6 @@
 // See definitive_core.hpp.
 #include "installer/definitive_core.hpp"
+#include "audio/carol_places.hpp"
 #include "core/version_detect.hpp"
 #include "importer/importer.hpp"
 
@@ -152,6 +153,13 @@ Look Inspect(const fs::path& dir) {
     return l;
 }
 
+std::vector<std::pair<int, std::wstring>> Music() {
+    std::vector<std::pair<int, std::wstring>> out;
+    const auto all = setup::Music();
+    for (int i = 0; i < int(all.size()); ++i) if (audio::music::ForTheOldGames(all[size_t(i)].substr(all[size_t(i)].find_last_of(L'\\') + 1))) out.push_back({ i, all[size_t(i)] });
+    return out;
+}
+
 unsigned long long CopyBytes(const fs::path& game) {
     unsigned long long n = 0;
     for (const wchar_t* f : kGame) { std::error_code ec; const auto s = fs::file_size(game / f, ec); if (!ec) n += s; }
@@ -252,7 +260,7 @@ Result Install(const Job& job, const std::atomic<bool>& cancel, const Progress& 
             if (!old.rosso.empty() && !old.classic.empty()) {
                 std::set<std::wstring> gone;
                 for (const std::wstring& f : before)
-                    if (!fresh.contains(f) && (f.rfind(L"bin_win32\\", 0) == 0 || f.rfind(L"scit-music\\", 0) == 0 || f.rfind(L"scit-sounds\\", 0) == 0)) gone.insert(f);
+                    if (!fresh.contains(f) && f.rfind(L"scit-music\\carols\\", 0) != 0 && (f.rfind(L"bin_win32\\", 0) == 0 || f.rfind(L"scit-music\\", 0) == 0 || f.rfind(L"scit-sounds\\", 0) == 0)) gone.insert(f);
                 std::wstring ignored;
                 if (Remove(to, gone, ignored)) for (const std::wstring& f : gone) list.files.erase(f);
             }
@@ -268,6 +276,10 @@ Result Install(const Job& job, const std::atomic<bool>& cancel, const Progress& 
     if (job.import && job.importSize) {
         if (!Write(to / kImport, job.import, job.importSize, error)) return undo(Result::Failed);
         if (!before.contains(kImport)) wrote.insert(kImport);
+    }
+    for (const Job::Piece& p : job.music) {
+        if (!Safe(p.name) || !Write(to / p.name, p.data, p.size, error)) return undo(Result::Failed);
+        if (!before.contains(p.name)) wrote.insert(p.name);
     }
     const fs::path next = to / (std::wstring(kProxy) + kNew);
     if (!Write(next, job.dll, job.dllSize, error)) return undo(Result::Failed);

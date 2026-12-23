@@ -273,9 +273,9 @@ void OverlayRenderer::DrawBook(IDirect3DDevice9* device, const menu::book::View&
         } else if (k.kind == R::Pills) pills(at, k.names, k.now, on, 22.f);
         else if (k.kind == R::Dots) for (int o = 0; o < int(k.colours.size()); ++o) {
             const auto q = place(bo::Part(at, int(k.colours.size()), o));
-            const float x = q.x + q.w * 0.5f, r = 16.f * u;
+            const float x = q.x + q.w * 0.5f, r = (k.colours.size() > 6 ? 13.f : 16.f) * u, ring = r * 0.5f;
             const bool is = o == k.now, hot = on && v.part == o;
-            if (is) { Circle(x, cy, r + 8.f * u, kRed); Circle(x, cy, r + 4.5f * u, 0xfffff7df); }
+            if (is) { Circle(x, cy, r + ring, kRed); Circle(x, cy, r + ring - 3.5f * u, 0xfffff7df); }
             Circle(x, cy, r + 2.f * u, hot ? 0xffe0a53c : kRim);
             if (k.colours[size_t(o)]) { Circle(x, cy, r, 0xff000000 | k.colours[size_t(o)]); Circle(x - r * 0.26f, cy - r * 0.3f, r * 0.46f, 0x40ffffff); }
             else {   // the rainbow, a slice for each colour

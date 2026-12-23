@@ -972,6 +972,7 @@ void MakeLists(std::vector<Page>& p, core::ModConfig& c) {
 } // namespace
 bool StartLevel(int episode, int level);
 namespace {
+Row SuitRow(const wchar_t* label);
 #include "menu/definitive_pages.inc"
 // Santa's animations: three to choose from.
 const wchar_t* const kAnimNames[3] = { L"Original", L"Smooth", L"Rewrapped" };

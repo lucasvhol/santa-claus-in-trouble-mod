@@ -111,8 +111,16 @@ void SetAllDefault(core::ModConfig& c) {   // how the games play; the camera and
 bool HasRosso() { return gameplay::heroes::Here(gameplay::heroes::kRosso); }
 bool HasClassicLooks() { return gameplay::looks::Here(false) || HasRosso(); }   // Graphics: Classic
 int HeroShown() { return HasRosso() ? std::clamp(Cfg().hero, 0, 2) : 1; }       // Characters: 0 both, each in his own levels
-// The colours of his suit, as suit_colour counts them; 0 at the end of the list below: the rainbow.
-constexpr unsigned kSuitDots[5] = { 0xb3261e, 0x3d8b34, 0x2c62b8, 0xd9a521, 0 };
+// The colours of his suit in the menus' order; 0: the rainbow. A little lighter than the cloth: they are small.
+std::vector<unsigned> SuitDots() {
+    std::vector<unsigned> out;
+    for (const int i : anim::skin::kSuitOrder) {
+        const uint8_t* q = anim::skin::SuitColourOf(i).rgb;
+        const auto lit = [](int v) { return unsigned(std::min(255, v * 5 / 4)); };
+        out.push_back(i == anim::skin::kRainbow ? 0u : lit(q[0]) << 16 | lit(q[1]) << 8 | lit(q[2]));
+    }
+    return out;
+}
 
 std::vector<BookSection>& BookSections() {
     static std::vector<BookSection> all = [] {
@@ -172,9 +180,11 @@ std::vector<BookSection>& BookSections() {
         BookItem& suit = take(L"Characters", L"Suit Colour");
         suit.dots = true;
         when(suit, santa);
-        suit.row = Needs(HelpEach(std::move(suit.row), [&c] { return c.suit_colour; },
+        suit.row = Needs(HelpEach(std::move(suit.row), [pick = suit.row.pick] { return pick(); },
                                   { L"Red, as he has always worn it. Looks only: he plays exactly the same.", L"Green, for a change. Looks only: he plays exactly the same.",
                                     L"Blue, like the winter sky. Looks only: he plays exactly the same.", L"Gold, for the holidays. Looks only: he plays exactly the same.",
+                                    L"Purple, like a winter evening. Looks only: he plays exactly the same.", L"Pink, like sugar icing. Looks only: he plays exactly the same.",
+                                    L"White, like fresh snow. Looks only: he plays exactly the same.", L"Black, like the soot in a chimney. Looks only: he plays exactly the same.",
                                     L"Every colour, slowly one after the other. Looks only: he plays exactly the same." }), [&c] { return c.santa_look != 0; }, L"For the HD and Deluxe Santa.");
         when(take(L"Characters", L"Animations"), [] { return HeroShown() == 1; });
         when(take(L"Characters", L"Natural Footing"), santa);
@@ -347,7 +357,7 @@ void FillBook() {
         if (r.header) d.kind = R::Head;
         else if (it.info) d.kind = R::Info;
         else if (it.press || r.action || r.open) d.kind = R::Press;
-        else if (it.dots) { d.kind = R::Dots; d.colours.assign(std::begin(kSuitDots), std::end(kSuitDots)); }
+        else if (it.dots) { d.kind = R::Dots; d.colours = SuitDots(); }
         else if (r.sliderValue || r.readRail) {
             d.kind = R::Rail;
             float now = r.readRail ? r.readRail() : *r.sliderValue;

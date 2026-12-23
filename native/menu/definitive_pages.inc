@@ -110,8 +110,7 @@ std::vector<Page> DefinitivePages(const std::vector<Page>& from, core::ModConfig
     }
     {
         Page pg{ L"Characters", {} };   // three rows below the heroes' cards, where the looks are chosen (definitive_play.inc)
-        Row suit = Choice(L"Suit colour", { L"Red", L"Green", L"Blue", L"Gold", L"Rainbow" }, [&c] { return c.suit_colour; }, [&c](int i) { c.suit_colour = i; });
-        pg.rows.push_back(Needs(Help(std::move(suit), L"The colour of Santa's suit. Rainbow changes slowly."), [&c] { return c.santa_look != 0; }, L"For the HD and Deluxe Santa."));
+        pg.rows.push_back(Needs(SuitRow(L"Suit colour"), [&c] { return c.santa_look != 0; }, L"For the HD and Deluxe Santa."));
         const auto lively = [&c] { return c.santa_anims ? 1 : 0; };
         pg.rows.push_back(HelpEach(Choice(L"Animations", { L"Classic", L"Deluxe" }, lively, [&c](int i) { c.santa_anims = i ? 3 : 0; }), lively,
                                    { L"The animations the games came with.", L"A livelier run, jump and idle, with bigger strides and more swing. Looks only: he moves the same." }));
@@ -264,16 +263,19 @@ std::vector<Page> DefinitivePages(const std::vector<Page>& from, core::ModConfig
         if (mu::TrackCount(mu::kClassic)) songs.push_back(mu::kClassic);
         if (mu::TrackCount(mu::kRosso)) songs.push_back(mu::kRosso);
         if (songs.size() == 2) songs.pop_back();   // with the HD game alone its music is the default already
+        for (int i : { mu::kCarols, mu::kWinter, mu::kFireside }) if (mu::TrackCount(i)) songs.push_back(i);
         songs.push_back(mu::kCustom);
         const auto which = [&c, songs] { for (size_t i = 0; i < songs.size(); ++i) if (c.music_source == songs[i]) return int(i); return 0; };
         for (Row& r : pg.rows) {
             if (r.label == L"Soundtrack" && r.pick) {
                 std::vector<std::wstring> title;
-                for (int i : songs) title.push_back(i == mu::kGame ? L"Default" : i == mu::kHdGame ? L"Santa HD" : i == mu::kClassic ? L"Santa Classic" : i == mu::kRosso ? L"Rosso" : L"My Music");
+                for (int i : songs) title.push_back(i == mu::kGame ? L"Default" : i == mu::kHdGame ? L"Santa HD" : i == mu::kClassic ? L"Santa Classic" : i == mu::kRosso ? L"Rosso" : i == mu::kCarols ? L"Starlight" : i == mu::kWinter ? L"Nocturne" : i == mu::kFireside ? L"Fireside" : L"My Music");
                 r = HelpFn(Choice(L"Soundtrack", title, which, [&c, songs](int i) { mu::EndPreview(); c.music_source = songs[size_t(i)]; }), [which, songs]() -> std::wstring {
                     const int i = songs[size_t(which())];
-                    if (i == mu::kCustom && mu::TrackCount(i) == 0) return L"Nothing there yet: put your own songs in scit-music\\custom, in the game's folder.";
+                    if (i == mu::kCustom && mu::TrackCount(i) == 0) return L"Nothing there yet: put your own songs in scit-music\\custom, in the game's folder, or use Add My Music in the setup program.";
                     const std::wstring now = mu::TrackTitle();
+                    if (i == mu::kCarols || i == mu::kWinter || i == mu::kFireside)
+                        return std::wstring(i == mu::kCarols ? L"Wonder and hope" : i == mu::kWinter ? L"Longing and mystery" : L"Comfort and memories") + L": a piece composed for every level." + (now.empty() || now == L"Original OST" ? L"" : L" Now playing: " + now + L".");
                     return std::wstring(i == mu::kGame ? L"Each game with its own music." : i == mu::kHdGame ? L"The music of the HD game, everywhere." : i == mu::kClassic ? L"The tune of the first game (2002), everywhere."
                                         : i == mu::kRosso ? L"Rosso's song, everywhere." : L"The songs in your own music folder.") + (i != mu::kCustom || now.empty() || now == L"Original OST" ? L"" : L" Now playing: " + now + L".");
                 });
