@@ -19,6 +19,7 @@ bool LoadArms();
 const std::vector<uint8_t>& SantaPicture(uint32_t& w, uint32_t& h);
 // The device is about to be reset: everything made on it goes.
 void OnDeviceLost();
+void OnDeviceGone();
 // The weapon's muzzle on the screen (pixels), for the HUD's tracers. False when nothing is drawn.
 bool MuzzleOnScreen(float W, float H, float& x, float& y);
 

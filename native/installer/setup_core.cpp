@@ -1,5 +1,6 @@
 // See setup_core.hpp.
 #include "installer/setup_core.hpp"
+#include "importer/importer.hpp"
 #include "core/config.hpp"
 #include "core/presets.hpp"
 #include "core/version_detect.hpp"
@@ -104,11 +105,20 @@ bool Matches(const std::wstring& n, const wchar_t* prefix, std::initializer_list
 std::vector<fs::path> OwnFiles(const fs::path& dir, bool mine) {
     std::vector<fs::path> out;
     auto add = [&](const fs::path& p) { if (Exists(dir / p)) out.push_back(dir / p); };
-    for (const wchar_t* n : { L"scit-levels.exe", L"scit-random.exe", L"scit-enhanced.log", L"scit-enhanced.2.log", L"scit-shaders.bin", L"scit-enhanced-diag.txt", L"scit-shots" }) add(n);
+    for (const wchar_t* n : { L"scit-levels.exe", L"scit-rosso.exe", L"scit-random.exe", L"scit-enhanced.log", L"scit-enhanced.2.log", L"scit-shaders.bin", L"scit-enhanced-diag.txt", L"scit-shots" }) add(n);
     if (Exists(dir / kProxy) && IsOurProxy(dir / kProxy)) add(kProxy);
-    for (const wchar_t* n : { kProxy, L"scit-levels.exe" }) { add(std::wstring(n) + kNew); add(std::wstring(n) + kOld); }
+    for (const wchar_t* n : { kProxy, L"scit-levels.exe", L"scit-rosso.exe" }) { add(std::wstring(n) + kNew); add(std::wstring(n) + kOld); }
     for (const wchar_t* n : kCarols) { add(n); add(std::wstring(n) + kNew); add(std::wstring(n) + kOld); }   // by name: the player may have put something next to them
     const fs::path bin = L"bin_win32";
+    {   // what scit-rosso.exe made of the player's copy of Rosso Rabbit in Trouble: it wrote down every file
+        std::ifstream list(dir / bin / importer::kImportList);
+        for (std::string line; std::getline(list, line);) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            const bool inside = line.rfind("assets/", 0) == 0 || line.rfind("audio/", 0) == 0 || line.rfind("settings/", 0) == 0 || line.rfind("textures/", 0) == 0 || line.rfind("../scit-music/rosso/", 0) == 0;
+            if (inside && line.find("..", 2) == std::string::npos) add(bin / fs::path(line).make_preferred());
+        }
+        add(bin / importer::kImportList);
+    }
     for (const wchar_t* n : { L"hard", L"random_next", L"ui\\interface.cui", L"ui\\main.ctx", L"ui\\interface.cui.tmp", L"ui\\main.ctx.tmp",
                               L"levels\\random_chapter.txt", L"levels\\random_recent.txt" }) add(bin / n);
     std::error_code ec;
@@ -210,7 +220,7 @@ std::string FileProductVersion(const fs::path& file) {
 Look Inspect(const fs::path& dir) {
     Look l;
     l.game = Exists(dir / kExe);
-    for (int id = 0; id < random::kHardIds; ++id) if (random::HardExists(id)) { ++l.chapters; l.chaptersReady += ChapterReady(dir, id); }
+    for (int id = 0; id < random::kHardIds; ++id) if (random::HardExists(id) && !random::IsRosso(id)) { ++l.chapters; l.chaptersReady += ChapterReady(dir, id); }
     if (!l.game) return l;
     l.knownVersion = core::ComputeFileSha256((dir / kExe).wstring()) == g_exe;
     if (Exists(dir / kProxy)) l.proxy = IsOurProxy(dir / kProxy) ? Proxy::Ours : Proxy::Other;
@@ -327,7 +337,7 @@ bool Uninstall(const fs::path& dir, bool mine, std::wstring& error, Part part) {
     }
     if (Exists(dir / kAside) && !Exists(dir / kProxy) && !Move(dir / kAside, dir / kProxy) && ok) { ok = false; error = L"Couldn't put back the other mod's d3d9.dll (it is there as d3d9.dll.before-scit)."; }
     // Folders the mod made, if nothing else is in them (fs::remove leaves a folder that isn't empty).
-    for (const wchar_t* n : { L"bin_win32\\ui", L"bin_win32\\levels", L"bin_win32\\textures", L"bin_win32", L"scit-music\\classic", L"scit-music\\midi", L"scit-music\\custom", L"scit-music\\carols", L"scit-music" })
+    for (const wchar_t* n : { L"bin_win32\\ui", L"bin_win32\\levels", L"bin_win32\\textures\\ui", L"bin_win32\\textures", L"bin_win32\\assets", L"bin_win32\\audio\\sounds", L"bin_win32\\audio", L"bin_win32\\settings", L"bin_win32", L"scit-music\\rosso", L"scit-music\\classic", L"scit-music\\midi", L"scit-music\\custom", L"scit-music\\carols", L"scit-music" })
         RemoveDirectoryW((dir / n).c_str());
     return ok;
 }

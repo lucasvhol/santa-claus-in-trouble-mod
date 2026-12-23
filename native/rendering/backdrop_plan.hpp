@@ -23,7 +23,8 @@ using levelwalk::Rect;
 using V3 = level::Vec3;
 
 // v89 Trunk: a cut tree trunk the route stands on (Tree_Top, Tree, Tree_End in a stack), open at its lowest end.
-enum class Kind { House, Tree, Mushroom, Trunk };
+// v98 Flower: Rosso's tall flowers, their stems cut off below. Block: his stone walls that nothing stands under.
+enum class Kind { House, Tree, Mushroom, Trunk, Flower, Block };
 
 struct Prop {
     Kind kind = Kind::House;
@@ -52,6 +53,7 @@ struct Plan {
     std::vector<Rect> solid;      // v86: the level's own pieces, not its decoration (the valley keeps away from them)
     // v94: where the game draws a trunk's middle piece and a big or giant fir: their draws are copied (see Echoes).
     std::vector<V3> trunkMids, firs;
+    bool rosso = false;           // v98: one of Rosso's levels (importer/rosso.cpp): meadows, not snow
 };
 
 // v94: the game's trunk mesh is 1.905 m tall per unit of its scale (12 m at 6.3), its end piece 0.905; its fir mesh
@@ -61,6 +63,7 @@ constexpr float kTrunkUnit = 1.905f, kTrunkEnd = 0.905f, kFirLow = 0.28f, kFirHi
 // place on the route within kCrownNear.
 constexpr float kCrownScale = 3.5f, kCrownClear = 4.f, kCrownNear = 25.f;
 inline float TrunkScale(const std::string& name) {
+    if (name.find("Giant") != std::string::npos) return 0.f;   // v98: Rosso's thickest has a mesh of its own: never copied
     return name.find("Small") != std::string::npos ? 4.2f : name.find("Big") != std::string::npos ? 8.4f : 6.3f;
 }
 
@@ -74,7 +77,15 @@ constexpr float kGroundPiece = 6.f;      // v89: a piece whose bottom is this cl
 inline bool StartsWith(const std::string& s, const char* p) { return s.rfind(p, 0) == 0; }
 
 // Which props get a base. Hills, giant half trees, signs, torches and the like do not.
-inline bool KindOf(const std::string& name, Kind& k) {
+inline std::string PlainName(const std::string& name) { return StartsWith(name, "RR_") ? name.substr(3) : name; }   // Rosso's pieces (importer/rosso.cpp) under the names both games use
+inline bool KindOf(const std::string& given, Kind& k) {
+    const std::string name = PlainName(given);
+    if (StartsWith(given, "RR_")) {
+        if (name == "Mushroom_Tree") return false;   // it grows out of a trunk's side
+        if (StartsWith(name, "DECO_Blume")) { k = Kind::Flower; return true; }
+        if (StartsWith(name, "Wall_")) { k = Kind::Block; return true; }
+        if (StartsWith(name, "Fir_Tree")) { k = Kind::Tree; return true; }
+    }
     if (StartsWith(name, "House_") || name == "Kamin") { k = Kind::House; return true; }
     if (StartsWith(name, "DECO_Fir_Tree") || StartsWith(name, "Deco_DeadTree")) { k = Kind::Tree; return true; }
     if (StartsWith(name, "Mushroom_")) { k = Kind::Mushroom; return true; }
@@ -84,9 +95,10 @@ inline bool KindOf(const std::string& name, Kind& k) {
 // v95: and the short pieces (Tree_Short, _Small, _Big): stumps standing on the floor under a cut top (2-2, 3-1).
 // Left out, the top alone looked like a trunk hanging over the floor, and a base or the game's trunk went on down
 // through the stump: brown logs lying on the floor.
-inline bool TrunkPiece(const std::string& name) {
+inline bool TrunkPiece(const std::string& given) {
+    const std::string name = PlainName(given);
     return StartsWith(name, "Tree_Top") || StartsWith(name, "Tree_End") || StartsWith(name, "Tree_Short") || name == "Tree" || name == "Tree_Small" ||
-           name == "Tree_Big";
+           name == "Tree_Big" || (name == "Tree_Giant" && StartsWith(given, "RR_"));
 }
 
 // The mesh box of an element at a record, turned by its quarter turns (as levelwalk::BoxesAt turns collision boxes).
@@ -139,6 +151,7 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
         if (!p.route || floor > p.routeHigh) p.routeHigh = floor;
         p.route = true;
     };
+    for (const level::Record& r : lv.records) if (r.kind == 1 && StartsWith(el.Get(r.element).name, "RR_")) { p.rosso = true; break; }
     addPoint(levelwalk::Spawn(lv));
     for (const level::Record& r : lv.records) {
         if (r.kind != 1) continue;
@@ -161,9 +174,34 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
         }
         return false;
     };
+    std::vector<Rect> seen;   // the meshes' own bounds: a wall's collision can lie behind what one sees of it
+    if (p.rosso) for (const level::Record& r : lv.records) if (r.kind == 1 && el.Get(r.element).hasVisual && !Pickup(el.Get(r.element).kind)) seen.push_back(VisualAt(el.Get(r.element), r));
+    // v98: anything at all below a box, or a way that something moves on: no column may stand there.
+    const auto clearBelow = [&](const Rect& box) {
+        // (a thin wall's lower half can stand a little before or behind it)
+        const float mx = box.x1 - box.x0 > 0.8f ? -0.1f : 0.5f, mz = box.z1 - box.z0 > 0.8f ? -0.1f : 0.5f;
+        const Rect in{ box.x0 - mx, box.x1 + mx, box.z0 - mz, box.z1 + mz, 0.f, 0.f };
+        const auto under = [&](const Rect& b) { return b.x1 > in.x0 && b.x0 < in.x1 && b.z1 > in.z0 && b.z0 < in.z1 && b.y0 < box.y0 - 0.05f; };
+        for (const Rect& b : solid) if (under(b)) return false;
+        for (const Rect& b : seen) if (under(b)) return false;
+        const auto beside = [&](const V3& q, float room) { return q.x > in.x0 - room && q.x < in.x1 + room && q.z > in.z0 - room && q.z < in.z1 + room && q.y < box.y0 + 1.f; };
+        for (const V3& q : p.points) if (beside(q, 1.5f)) return false;
+        for (const level::Record& r : lv.records) {
+            if (r.kind != 1) continue;
+            const levelwalk::ElementInfo& e = el.Get(r.element);
+            if (!e.Moves() && !Pickup(e.kind)) continue;
+            for (int k = 0; k <= 8; ++k) {
+                const float t = float(k) / 8.f;
+                if (beside({ r.a.x + (r.b.x - r.a.x) * t, r.a.y + (r.b.y - r.a.y) * t, r.a.z + (r.b.z - r.a.z) * t }, 2.f)) return false;
+            }
+        }
+        for (const level::Path& w : lv.paths) for (const V3& q : w.points) if (beside(q, 2.f)) return false;
+        return true;
+    };
     const auto keep = [&](Prop& pr, int self) {
         if (pr.box.y1 - pr.box.y0 < 0.2f) return;
-        pr.floating = !heldUp(pr.box, self);
+        pr.floating = pr.kind == Kind::Block ? clearBelow(pr.box) : !heldUp(pr.box, self);
+        if (pr.kind == Kind::Block && !pr.floating) return;   // (hundreds of them, and none is of use)
         if (pr.floating) {
             ++p.floating;
             const float cx = 0.5f * (pr.box.x0 + pr.box.x1), cz = 0.5f * (pr.box.z0 + pr.box.z1);
@@ -177,7 +215,7 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
     // v94: the draws to copy (see Echoes).
     for (const level::Record& r : lv.records) {
         if (r.kind != 1) continue;
-        const std::string& n = el.Get(r.element).name;
+        const std::string n = PlainName(el.Get(r.element).name);
         if (n == "Tree" || n == "Tree_Small" || n == "Tree_Big") p.trunkMids.push_back(r.a);
         else if (n == "DECO_Fir_Tree_Giant" || n == "DECO_Fir_Tree_Big") p.firs.push_back(r.a);
     }
@@ -203,7 +241,7 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
                 inStack[j] = 1;
                 skip.push_back(int(j));
                 pr.stack.push_back(q.a);
-                pr.capped = pr.capped || StartsWith(qe.name, "Tree_Top");
+                pr.capped = pr.capped || StartsWith(PlainName(qe.name), "Tree_Top");
                 const Rect b = VisualAt(qe, q);
                 if (b.y0 < pr.box.y0) lowest = j;
                 pr.box = { std::min(pr.box.x0, b.x0), std::max(pr.box.x1, b.x1), std::min(pr.box.z0, b.z0), std::max(pr.box.z1, b.z1),
@@ -213,7 +251,7 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
             pr.pos = lv.records[lowest].a;   // its lowest piece's draw
             const std::string& lowName = el.Get(pr.element).name;
             pr.scale = TrunkScale(lowName);
-            pr.lowEnd = StartsWith(lowName, "Tree_End");
+            pr.lowEnd = StartsWith(PlainName(lowName), "Tree_End");
             // Only the lowest 4 m count as its feet (a stack can be 40 m tall).
             Rect feet = pr.box;
             feet.y1 = std::min(feet.y1, feet.y0 + 4.f);
@@ -243,7 +281,7 @@ inline Plan Make(const level::Level& lv, const levelwalk::Elements& el) {
         Kind kind;
         if (!KindOf(e.name, kind)) continue;
         // v89: houses that are pieces of the level (rooftop routes stand on them) hang in the air as well.
-        if (e.kind != levelwalk::kDeco && kind != Kind::House) continue;
+        if (e.kind != levelwalk::kDeco && kind != Kind::House && !StartsWith(e.name, "RR_")) continue;
         Prop pr;
         pr.kind = kind;
         pr.element = r.element;
@@ -316,24 +354,75 @@ inline void Spire(std::vector<Corner>& out, float cx, float cz, int sides, const
 inline const float kDuskSnow[3] = { 0.34f, 0.36f, 0.44f }, kDuskSnowEdge[3] = { 0.25f, 0.26f, 0.32f };
 inline const float kNightRock[3] = { 0.13f, 0.12f, 0.14f }, kNightRockLow[3] = { 0.075f, 0.07f, 0.085f };
 
+// v98: what the bases and the valley are made of, by the level's world (snow, or Rosso's meadows) and its light.
+struct Palette {
+    float cap[3], capEdge[3], rock[3], rockLow[3];       // a tree's mound, an island
+    float stone[3], stoneLow[3], stoneTop[3];            // under a house
+    float stem[3], stemLow[3], bark[3], barkLow[3];
+    float wall[3], wallLow[3];                           // under Rosso's walls
+    float ground[3];                                     // the valley (a winter night takes it from the mist instead)
+};
+inline const Palette kSnowNight = {
+    { 0.34f, 0.36f, 0.44f }, { 0.25f, 0.26f, 0.32f }, { 0.13f, 0.12f, 0.14f }, { 0.075f, 0.07f, 0.085f },
+    // Dark night-shadowed foundations so house extensions blend cleanly under black lower walls and into the mist.
+    { 0.028f, 0.026f, 0.034f }, { 0.014f, 0.013f, 0.022f }, { 0.030f, 0.028f, 0.036f },
+    { 0.62f, 0.58f, 0.52f }, { 0.40f, 0.37f, 0.35f }, { 0.20f, 0.15f, 0.12f }, { 0.10f, 0.075f, 0.065f },
+    { 0.13f, 0.12f, 0.12f }, { 0.08f, 0.07f, 0.08f }, { 0.36f, 0.38f, 0.44f } };
+inline const Palette kSnowDay = {
+    { 0.86f, 0.90f, 0.97f }, { 0.66f, 0.71f, 0.80f }, { 0.45f, 0.43f, 0.44f }, { 0.38f, 0.38f, 0.42f },
+    { 0.33f, 0.30f, 0.29f }, { 0.30f, 0.29f, 0.31f }, { 0.36f, 0.33f, 0.32f },
+    { 0.80f, 0.75f, 0.66f }, { 0.64f, 0.60f, 0.55f }, { 0.42f, 0.31f, 0.22f }, { 0.34f, 0.27f, 0.22f },
+    { 0.40f, 0.36f, 0.30f }, { 0.36f, 0.34f, 0.32f }, { 0.84f, 0.89f, 0.97f } };
+inline const Palette kMeadowDay = {
+    { 0.34f, 0.54f, 0.14f }, { 0.24f, 0.36f, 0.10f }, { 0.42f, 0.32f, 0.19f }, { 0.34f, 0.28f, 0.20f },
+    { 0.36f, 0.32f, 0.25f }, { 0.32f, 0.29f, 0.25f }, { 0.38f, 0.34f, 0.27f },
+    { 0.40f, 0.56f, 0.15f }, { 0.31f, 0.44f, 0.17f }, { 0.47f, 0.32f, 0.14f }, { 0.36f, 0.26f, 0.15f },
+    { 0.33f, 0.29f, 0.20f }, { 0.30f, 0.28f, 0.23f }, { 0.36f, 0.54f, 0.20f } };
+inline const Palette kMeadowNight = {
+    { 0.12f, 0.20f, 0.12f }, { 0.08f, 0.13f, 0.09f }, { 0.13f, 0.11f, 0.11f }, { 0.085f, 0.075f, 0.09f },
+    { 0.11f, 0.10f, 0.11f }, { 0.07f, 0.065f, 0.08f }, { 0.12f, 0.11f, 0.12f },
+    { 0.14f, 0.21f, 0.12f }, { 0.09f, 0.13f, 0.10f }, { 0.17f, 0.125f, 0.095f }, { 0.10f, 0.08f, 0.075f },
+    { 0.11f, 0.10f, 0.10f }, { 0.075f, 0.07f, 0.08f }, { 0.12f, 0.19f, 0.14f } };
+inline const Palette& Colours(bool rosso, bool day) { return rosso ? (day ? kMeadowDay : kMeadowNight) : day ? kSnowDay : kSnowNight; }
+
 // v89: a floating rock island under a prop high over a tall level's valley: a snowy top at `top` (`rx` x `rz` round
 // (cx, cz)), a short rocky collar, then rock that narrows to a point `depth` below (4 to 7 m, more for bigger props).
 // v94: dark, and rough: more rings, each one's corners further in or out, so it no longer reads as a grey cone.
-inline void Island(std::vector<Corner>& out, float cx, float cz, float top, float rx, float rz) {
+inline void Island(std::vector<Corner>& out, float cx, float cz, float top, float rx, float rz, const Palette& c = kSnowNight) {
     const float r = std::max(rx, rz), depth = std::clamp(2.4f + 1.f * r, 4.f, 7.f);
     const float sx = rx / r, sz = rz / r;
     const std::vector<float> h = { top + 0.12f * std::min(r, 3.f), top, top - 0.3f, top - 0.85f, top - 0.3f * depth, top - 0.48f * depth,
                                    top - 0.64f * depth, top - 0.8f * depth, top - 0.92f * depth, top - depth };
     const std::vector<float> rad = { 0.04f * r, r, 1.04f * r, 0.97f * r, 0.84f * r, 0.66f * r, 0.47f * r, 0.28f * r, 0.13f * r, 0.03f * r };
-    const std::vector<const float*> col = { kDuskSnow, kDuskSnow, kDuskSnowEdge, kNightRock, kNightRock, kNightRock, kNightRockLow, kNightRockLow,
-                                            kNightRockLow, kNightRockLow };
+    const std::vector<const float*> col = { c.cap, c.cap, c.capEdge, c.rock, c.rock, c.rock, c.rockLow, c.rockLow, c.rockLow, c.rockLow };
     Spire(out, cx, cz, 13, h, rad, col, 0.34f, sx, sz, 0.21f);
+}
+
+// v98: a flower's stem from its cut end down: a round stalk that swings a little aside and back as it goes, a little
+// thicker lower down.
+inline void Stalk(std::vector<Corner>& out, float x, float z, float top, float bottom, float r, const Palette& c) {
+    constexpr int kSides = 7;
+    const float length = top - bottom, lean = std::min(0.9f, 0.05f * length), turn = 6.2831853f * Hash(x, z, 11), wave = 5.f + 3.f * Hash(x, z, 12);
+    const int steps = std::clamp(int(length / 0.9f), 2, 40);
+    const auto ring = [&](int k, int j, bool bright) {
+        const float t = float(k) / float(steps), d = length * t, a = 6.2831853f * float(j % kSides) / float(kSides);
+        const float aside = lean * std::sin(6.2831853f * d / wave) * std::min(1.f, d / 2.f), rr = r * (1.f + 0.5f * t);
+        const float light = 0.62f + 0.5f * std::max(0.f, 0.55f * std::cos(a) - 0.83f * std::sin(a));
+        return Corner{ x + aside * std::cos(turn) + rr * std::cos(a), top - d, z + aside * std::sin(turn) + rr * std::sin(a), Shade(bright ? c.stem : c.stemLow, light) };
+    };
+    for (int k = 0; k < steps; ++k)
+        for (int j = 0; j < kSides; ++j) {
+            const bool a = k * 2 < steps, b = (k + 1) * 2 < steps;
+            const Corner p = ring(k, j, a), q = ring(k, j + 1, a), s = ring(k + 1, j, b), t = ring(k + 1, j + 1, b);
+            out.push_back(p); out.push_back(s); out.push_back(q);
+            out.push_back(q); out.push_back(s); out.push_back(t);
+        }
 }
 
 struct Valley;
 inline float GroundUnder(const Valley& v, float cx, float cz, float hx, float hz);
 // What a prop stands on, for the log and the tests.
-enum class Base { None, Foundation, Pillar, Stem, Island, Trunk };
+enum class Base { None, Foundation, Pillar, Stem, Island, Trunk, Column };
 // v89: which corners of Bases' output belong to which prop, so that a base is drawn only with its prop.
 // v94 `kind`: a trunk's own is left out where the game's trunk is copied down instead (Echoes).
 struct Range { uint32_t prop = 0, first = 0, count = 0; Base kind = Base::None; };
@@ -343,17 +432,13 @@ struct Range { uint32_t prop = 0, first = 0, count = 0; Base kind = Base::None; 
 // goes on down as a trunk; house foundations have a top (they never look like empty boxes); `ranges` (may be null)
 // gets one entry per prop with a base, `kinds` (may be null) what each prop got.
 inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<Corner>& out, const Valley* valley = nullptr,
-                  std::vector<Range>* ranges = nullptr, std::vector<Base>* kinds = nullptr) {
+                  std::vector<Range>* ranges = nullptr, std::vector<Base>* kinds = nullptr, const Palette& colours = kSnowNight) {
     out.clear();
     if (ranges) ranges->clear();
     if (kinds) kinds->assign(p.props.size(), Base::None);
-    // Dark night-shadowed foundations so house extensions blend cleanly under black lower walls and into the mist.
-    static const float stone[3] = { 0.028f, 0.026f, 0.034f }, stoneLow[3] = { 0.014f, 0.013f, 0.022f }, stoneTop[3] = { 0.030f, 0.028f, 0.036f };
-    const float* const snow = kDuskSnow;
-    const float* const rock = kNightRock;
-    const float* const rockLow = kNightRockLow;
-    static const float stem[3] = { 0.62f, 0.58f, 0.52f }, stemLow[3] = { 0.40f, 0.37f, 0.35f };
-    static const float bark[3] = { 0.20f, 0.15f, 0.12f }, barkLow[3] = { 0.10f, 0.075f, 0.065f };
+    const float *const stone = colours.stone, *const stoneLow = colours.stoneLow, *const stoneTop = colours.stoneTop;
+    const float *const snow = colours.cap, *const rock = colours.rock, *const rockLow = colours.rockLow;
+    const float *const stem = colours.stem, *const stemLow = colours.stemLow, *const bark = colours.bark, *const barkLow = colours.barkLow;
     for (size_t index = 0; index < p.props.size(); ++index) {
         const Prop& pr = p.props[index];
         if (!pr.floating || (pr.stray && hideStrays)) continue;
@@ -376,14 +461,34 @@ inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<
             if (ground > mistBottom) bottom = ground - 1.f;
         }
         Base got = Base::None;
+        if (pr.kind == Kind::Flower || pr.kind == Kind::Block) {   // v98
+            if (pr.kind == Kind::Flower) {
+                Stalk(out, pr.pos.x, pr.pos.z, feet + 0.05f, bottom, std::clamp(0.018f * (pr.box.y1 - pr.box.y0), 0.10f, 0.26f), colours);
+                got = Base::Stem;
+            } else {
+                const float x0 = pr.box.x0, x1 = pr.box.x1, z0 = pr.box.z0, z1 = pr.box.z1;
+                constexpr uint32_t kStones = 0x7FFFFFFFu;   // half its alpha: the pixel program lays stones on it (scenery.hlsl)
+                const float side[4][6] = { { x0, z0, x1, z0, 0, -1 }, { x1, z0, x1, z1, 1, 0 }, { x1, z1, x0, z1, 0, 1 }, { x0, z1, x0, z0, -1, 0 } };
+                for (const auto& f : side) {
+                    const float l = 0.45f + 0.6f * Light(f[4], f[5], false);
+                    const uint32_t a = Shade(colours.wall, l) & kStones, b = Shade(colours.wallLow, l) & kStones;
+                    out.push_back({ f[0], feet, f[1], a }); out.push_back({ f[2], feet, f[3], a }); out.push_back({ f[0], bottom, f[1], b });
+                    out.push_back({ f[2], feet, f[3], a }); out.push_back({ f[2], bottom, f[3], b }); out.push_back({ f[0], bottom, f[1], b });
+                }
+                got = Base::Column;
+            }
+            if (kinds) (*kinds)[index] = got;
+            if (ranges) ranges->push_back({ uint32_t(index), uint32_t(first), uint32_t(out.size() - first), got });
+            continue;
+        }
         // How high it hangs over the ground (the valley's, which never comes nearer than 2.5 m under the lowest floor):
         // a prop low on the level keeps its column down into the mist.
         if (!trunk && p.tall && feet - std::max(ground, p.routeLow - 2.5f) > kIsland) {
             // v89: high over a tall level: a floating island rather than a column 20 or 40 m tall.
             const float px = tree ? pr.pos.x : cx, pz = tree ? pr.pos.z : cz;
-            if (pr.kind == Kind::House) Island(out, cx, cz, feet + 0.4f, 1.08f * hx, 1.08f * hz);
-            else if (tree) Island(out, px, pz, feet + 0.25f, std::max(1.4f, 0.6f * std::min(hx, hz)), std::max(1.4f, 0.6f * std::min(hx, hz)));
-            else Island(out, px, pz, feet + 0.1f, std::max(0.8f, 0.5f * std::min(hx, hz)), std::max(0.8f, 0.5f * std::min(hx, hz)));
+            if (pr.kind == Kind::House) Island(out, cx, cz, feet + 0.4f, 1.08f * hx, 1.08f * hz, colours);
+            else if (tree) Island(out, px, pz, feet + 0.25f, std::max(1.4f, 0.6f * std::min(hx, hz)), std::max(1.4f, 0.6f * std::min(hx, hz)), colours);
+            else Island(out, px, pz, feet + 0.1f, std::max(0.8f, 0.5f * std::min(hx, hz)), std::max(0.8f, 0.5f * std::min(hx, hz)), colours);
             got = Base::Island;
         } else if (pr.kind == Kind::House) {
             const float x0 = cx - 0.78f * hx, x1 = cx + 0.78f * hx, z0 = cz - 0.78f * hz, z1 = cz + 0.78f * hz, y0 = feet + 0.4f;
@@ -414,7 +519,7 @@ inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<
                 col.push_back(t < 0.4f ? bark : barkLow);
             }
             Spire(out, cx, cz, 12, h, rad, col, 0.06f, 1.f, 1.f, 0.f);
-            got = Base::Trunk;
+            got = pr.scale > 0.f ? Base::Trunk : Base::Column;   // v98: one that no copy of the game's trunk takes over
         } else {
             const float top = feet + (tree ? 0.25f : 0.1f);
             const float px = tree ? pr.pos.x : cx, pz = tree ? pr.pos.z : cz;   // a tree's trunk stands at its place
@@ -504,6 +609,7 @@ inline void Echoes(const Plan& p, float mistBottom, const Valley* valley, bool c
 struct Field {
     float x0 = 0.f, z0 = 0.f, cell = 4.f;
     int nx = 0, nz = 0;                  // corners
+    bool smooth = false;                 // v98: a meadow: long soft waves (the snow has short ones)
     std::vector<float> level;            // metres to the nearest piece of the level (its footprint) that reads as ground (v89: see MakeField)
     std::vector<float> heightAll, nearAll, heightKept, nearKept;   // props' ground height there and the nearest prop's distance (all / far ones left out)
     bool Valid() const { return nx > 1 && nz > 1; }
@@ -511,7 +617,7 @@ struct Field {
 
 // The valley is shaped by the background props only: the level's own pieces (rooftop houses, trunks) are the route.
 // v89: on a tall level the props high over its lowest floor stand on islands: the valley is not drawn up to them.
-inline bool ShapesValley(const Plan& p, const Prop& pr) { return pr.floating && !pr.piece && !(p.tall && pr.box.y0 >= p.routeLow + kIsland); }
+inline bool ShapesValley(const Plan& p, const Prop& pr) { return pr.floating && !pr.piece && pr.kind != Kind::Flower && pr.kind != Kind::Block && !(p.tall && pr.box.y0 >= p.routeLow + kIsland); }
 
 // `everyPiece`: as before v89, every piece digs (for the level tool's before / after).
 inline Field MakeField(const Plan& p, float cell = 4.f, bool everyPiece = false) {
@@ -523,6 +629,7 @@ inline Field MakeField(const Plan& p, float cell = 4.f, bool everyPiece = false)
     const float cx = 0.5f * (x0 + x1), cz = 0.5f * (z0 + z1);
     const float hx = std::min(0.5f * (x1 - x0) + kMargin, 0.5f * kMost), hz = std::min(0.5f * (z1 - z0) + kMargin, 0.5f * kMost);
     f.cell = cell;
+    f.smooth = p.rosso;
     f.x0 = std::floor((cx - hx) / cell) * cell;
     f.z0 = std::floor((cz - hz) / cell) * cell;
     f.nx = int(2.f * hx / cell) + 2;
@@ -598,6 +705,9 @@ inline float Smooth(float a, float b, float x) {
 }
 
 // The ground for a mist from `mistBottom` (thick) up, under a route whose lowest floor is `routeLow`.
+inline float Waves(float x, float z) {   // -1 .. 1, soft, some 20 to 50 m long
+    return 0.5f * std::sin(x * 0.131f + 1.7f * std::sin(z * 0.047f)) + 0.32f * std::sin(z * 0.173f + 1.3f * std::sin(x * 0.061f) + 2.1f) + 0.18f * std::sin((x + z) * 0.29f + 0.7f);
+}
 inline Valley MakeValley(const Field& f, float routeLow, float mistBottom, bool hideStrays) {
     Valley v;
     if (!f.Valid()) return v;
@@ -612,8 +722,9 @@ inline Valley MakeValley(const Field& f, float routeLow, float mistBottom, bool 
         const size_t at = size_t(k) * f.nx + i;
         const float x = f.x0 + float(i) * f.cell, z = f.z0 + float(k) * f.cell;
         const float cover = Smooth(32.f, 12.f, nearest[at]);              // 1 among props, 0 far from them
-        const float roll = 0.9f * (Hash(std::floor(x / 16.f), std::floor(z / 16.f), 7) - 0.5f) + 0.35f * (Hash(x, z, 3) - 0.5f);
-        float g = std::min(height[at] + roll * cover, cap);
+        const float roll = f.smooth ? 0.8f * Waves(x, z) : 0.9f * (Hash(std::floor(x / 16.f), std::floor(z / 16.f), 7) - 0.5f) + 0.35f * (Hash(x, z, 3) - 0.5f);
+        // v98: away from the route a meadow may rise to its trees' feet.
+        float g = std::min(height[at] + roll * cover, f.smooth ? cap + 9.f * Smooth(7.f, 20.f, f.level[at]) : cap);
         g = v.deep + (g - v.deep) * cover;
         g = v.deep + (g - v.deep) * Smooth(3.f, 12.f, f.level[at]);       // falls away by the level's pieces
         v.h[at] = std::max(g, v.deep);

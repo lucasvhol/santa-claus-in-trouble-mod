@@ -7,6 +7,7 @@
 #include "core/plugin_main.hpp"
 #include "diagnostics/logger.hpp"
 #include "game/game_api.hpp"
+#include "gameplay/heroes.hpp"
 #include "shooter/shooter.hpp"
 #include "night/night.hpp"
 
@@ -21,6 +22,7 @@
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #ifdef SCIT_BACKDROP_SKY
@@ -46,13 +48,24 @@ template <class... A> void Log(const char* fmt, A... a) {
 constexpr uint32_t kRvaApply = 0x552B0, kRvaApplyCallA = 0x2193B, kRvaApplyCallB = 0x22898;
 constexpr uint32_t kWorldSettings = 0x5C, kWorldSnow = 0x58;
 constexpr uint32_t kFogOn = 0x44, kFogColour = 0x48, kFogHeight = 0x5C, kSkyColours = 0x7C;
+// v98: ambient light 0 and 1, the sun's light and its angles (radians), the sky's two colours, its sun's two.
+constexpr uint32_t kAmbient0 = 0x00, kAmbient1 = 0x0C, kSunLight = 0x30, kSunAngles = 0x3C, kSkySun = 0xA0;
 constexpr uint32_t kSnowMinY = 0x0C, kSnowMaxY = 0x18, kSnowLowest = 0x20;
 
 using ApplyFn = void(__thiscall*)(uint8_t* env, uint8_t* settings);
 ApplyFn g_apply = nullptr;
 uint8_t* g_env = nullptr;
 
-struct Wish { bool sky = false, solid = false, bases = false, layers = false, strays = false, valley = false, dark = false, night = false, crowns = false; int mist = 0; float light = 0.f; };
+struct Wish { bool sky = false, solid = false, bases = false, layers = false, strays = false, valley = false, dark = false, night = false, crowns = false, drift = false; int mist = 0; float light = 0.f; };
+// The Definitive edition: Rosso's levels are a spring day and Santa's a winter night, or the other way round (World,
+// Time of day), whatever the World look is set to.
+bool Day() {
+    const auto& c = core::PluginMain::Instance().GetConfig();
+    return gameplay::heroes::RossoLevel() ? c.rosso_sky : core::kDefinitive && c.santa_sky && game::LevelShown();
+}
+// 0 night, 1 a day over meadows, 2 a day over snow (backdrop.hlsl).
+int DayKind() { return !Day() ? 0 : gameplay::heroes::RossoLevel() ? 1 : 2; }
+
 // v90: the World look in every mode (world_enabled 2) or in Blizzard only (1), never on the menu's background level.
 Wish Wanted() {
     Wish w;
@@ -72,6 +85,10 @@ Wish Wanted() {
     w.valley = c.world_valley && w.mist > 0;   // v86: its edges go into the mist
     // v94: firs on the giant trunks' tops, in first person only: the platform and Long Night cameras look down from
     // high up, where a crown could stand between them and Santa.
+    // v98: no flat sheets by day or over meadows: against bright ground they were straight lines. The mist there drifts in
+    // the ground's own picture (scenery.hlsl).
+    w.drift = w.layers && (Day() || gameplay::heroes::RossoLevel());
+    if (w.drift) w.layers = false;
     w.crowns = w.bases && blizzard;
     return w;
 }
@@ -83,6 +100,7 @@ struct Loaded {
     std::string why;
     plan::Plan plan;
     plan::Field field;              // v86: for the valley floor
+    int saves = 0;                  // the checkpoints among them
     std::vector<plan::V3> checks;   // checkpoints and exits in the file: to see that it is the level being played
     std::vector<std::string> names; // v89: the props' element names, for SCIT_BACKDROP_LOG
 };
@@ -134,11 +152,11 @@ std::shared_ptr<Loaded> LoadPlan(int episode, int levelNo) {
     level::Level lv;
     if (!(Loose(dir, name, dat) || data->Read(name, dat)) || !level::Unpack(dat, raw, &lv, err)) { r->why = std::string(name) + " unreadable"; return r; }
     r->plan = plan::Make(lv, *elements);
-    r->field = plan::MakeField(r->plan);
+    r->field = plan::MakeField(r->plan, r->plan.rosso ? 2.f : 4.f);
     if (PropLog() || DrawLog()) for (const plan::Prop& p : r->plan.props) r->names.push_back(elements->Get(p.element).name);
     for (const level::Record& rec : lv.records) {
         const levelwalk::Kind k = rec.kind == 1 ? elements->Of(rec.element) : levelwalk::kOther;
-        if (k == levelwalk::kSave || k == levelwalk::kExit) r->checks.push_back(rec.a);
+        if (k == levelwalk::kSave || k == levelwalk::kExit) { r->checks.push_back(rec.a); r->saves += k == levelwalk::kSave; }
     }
     r->ok = true;
     return r;
@@ -163,6 +181,36 @@ void WriteFog(uint8_t* s, const mist::Fog& f) {
     game::WriteF(s + kFogHeight + 4, f.heightSpan);
 }
 
+// v98: a level's light, for the other time of day: Santa's by day has what the importer gave Rosso's (importer/rosso.cpp,
+// Sky), Rosso's by night what settings/environment_01.txt has.
+struct Tone { float v[23]; };   // ambient 0, ambient 1, sun, its angles, sky (2), sky's sun (2)
+constexpr uint32_t ToneAt(int i) { return i < 6 ? kAmbient0 + uint32_t(i) * 4 : i < 9 ? kSunLight + uint32_t(i - 6) * 4 : i < 11 ? kSunAngles + uint32_t(i - 9) * 4
+                                        : i < 17 ? kSkyColours + uint32_t(i - 11) * 4 : kSkySun + uint32_t(i - 17) * 4; }
+constexpr float kTurn = 0.017453293f;
+constexpr Tone kDayTone{ { .33f * .9f, .38f * .9f, .45f * .9f, .20f * .9f, .23f * .9f, .17f * .9f, 1.f * .64f, .90f * .64f, .68f * .64f, 110.f * kTurn, -46.f * kTurn,
+                           2.2f, 3.6f, 4.4f, 2.6f, 3.4f, 3.4f, 2.4f, 2.2f, 1.6f, .8f, .7f, .5f } };
+constexpr Tone kNightTone{ { .10f * 1.55f, .20f * 1.55f, .42f * 1.55f, .05f * 1.45f, .05f * 1.45f, .30f * 1.45f, .42f * .92f, .42f * .92f, .10f * .92f, 100.f * kTurn, -40.f * kTurn,
+                             .6f, .6f, 3.f, 0.f, 0.f, .1f, 2.6f, 2.5f, 4.2f, .6f, .5f, 2.3f } };
+Tone g_toneOriginal{}, g_toneWritten{};
+bool g_toneOurs = false;
+bool ReadTone(const uint8_t* s, Tone& t) { for (int i = 0; i < 23; ++i) if (!game::ReadF(s + ToneAt(i), t.v[i])) return false; return true; }
+bool SameTone(const Tone& a, const Tone& b) { for (int i = 0; i < 23; ++i) if (std::fabs(a.v[i] - b.v[i]) > 1e-4f) return false; return true; }
+// True: the light was changed.
+bool PrepareTone(uint8_t* s) {
+    if (!core::kDefinitive && !g_toneOurs && !gameplay::heroes::RossoLevel()) return false;
+    Tone now{};
+    if (!ReadTone(s, now)) return false;
+    if (!(g_toneOurs && SameTone(now, g_toneWritten))) { g_toneOriginal = now; g_toneOurs = false; }
+    const bool rosso = gameplay::heroes::RossoLevel(), day = Day(), swap = rosso != day && game::LevelShown();
+    const Tone& wish = !swap ? g_toneOriginal : day ? kDayTone : kNightTone;
+    g_toneOurs = swap;
+    g_toneWritten = wish;
+    if (SameTone(now, wish)) return false;
+    for (int i = 0; i < 23; ++i) game::WriteF(s + ToneAt(i), wish.v[i]);
+    Log("the level's light: %s", !swap ? "its own" : day ? "a day" : "a night");
+    return true;
+}
+
 mist::Fog g_fogOriginal{}, g_fogWritten{};
 mist::Fog g_fogNow{};   // v85: the fog as it is written now (the bases and the sheets go by its heights)
 bool g_fogMist = false;
@@ -182,9 +230,15 @@ bool Prepare(uint8_t* s) {
         g_fogOriginal = now;
         g_fogOurs = false;
     }
+    const bool tone = PrepareTone(s);
     float sky[6]{};
     for (int i = 0; i < 6; ++i) game::ReadF(s + kSkyColours + i * 4, sky[i]);
-    const mist::Fog wish = want ? mist::Make(g_fogOriginal, sky, want, g_routeKnown, g_routeLow, settings.dark) : g_fogOriginal;
+    mist::Fog level = g_fogOriginal;
+    const bool day = Day();
+    if (day) { level.colour[0] = 0.60f; level.colour[1] = 0.75f; level.colour[2] = 0.82f; }   // a spring haze
+    const bool rossoNight = !day && gameplay::heroes::RossoLevel();
+    if (rossoNight) level.colour[0] = level.colour[1] = level.colour[2] = 0.f;   // the mist takes the night sky's colour
+    const mist::Fog wish = want ? mist::Make(level, sky, want, g_routeKnown, g_routeLow, settings.dark && !day) : level;
     const bool change = !mist::Same(now, wish);
     if (change) {
         WriteFog(s, wish);
@@ -196,12 +250,12 @@ bool Prepare(uint8_t* s) {
             else Log("mist: the level's own fog is back");
         }
     }
-    g_fogOurs = want != 0;
+    g_fogOurs = want != 0 || day || rossoNight;
     g_fogWritten = wish;
     g_fogNow = wish;
     g_fogMist = want != 0;
     g_mistColour = want ? D3DCOLOR_ARGB(255, mist::Byte(wish.colour[0]), mist::Byte(wish.colour[1]), mist::Byte(wish.colour[2])) : 0;
-    return change;
+    return change || tone;
 }
 
 void __fastcall HookApply(uint8_t* env, void*, uint8_t* settings) {
@@ -227,6 +281,8 @@ void Snow(uint8_t* world, bool want) {
     // The same number of layers, moved up by one: the pool of snow pieces was made for that many.
     const bool fits = g_snowOriginal[1] - g_snowOriginal[0] >= 1 && g_snowOriginal[1] - g_snowOriginal[0] <= 4 && std::abs(g_snowOriginal[0]) < 8;
     if (want && fits) { wish[0] += 1; wish[1] += 1; wish[2] -= 1; }
+    const bool none = Day();   // v98: a clear day: no flakes below this layer, so none at all
+    if (none) wish[2] = 100000;
     if (memcmp(now, wish, sizeof now)) {
         game::WriteI32(p + kSnowMinY, wish[0]);
         game::WriteI32(p + kSnowMaxY, wish[1]);
@@ -236,7 +292,7 @@ void Snow(uint8_t* world, bool want) {
             Log("snow: layers %d..%d round the camera's (the game's: %d..%d), down to layer %d", wish[0], wish[1], g_snowOriginal[0], g_snowOriginal[1], wish[2]);
         }
     }
-    g_snowOurs = want && fits;
+    g_snowOurs = (want && fits) || none;
     memcpy(g_snowWritten, wish, sizeof wish);
 }
 
@@ -256,8 +312,9 @@ IDirect3DVertexShader9* g_skyVertex = nullptr;
 IDirect3DPixelShader9* g_skyPixel = nullptr;
 bool g_tried = false, g_made = false, g_skySaid = false, g_solidSaid = false;
 D3DCOLOR g_painted = 1;   // the mist colour in the corners (1: none yet)
+int g_paintedDay = 0;
 
-bool Paint(D3DCOLOR mistColour) {
+bool Paint(D3DCOLOR mistColour, int day = 0) {
     Corner* c = nullptr;
     if (FAILED(g_corners->Lock(0, 0, reinterpret_cast<void**>(&c), 0)) || !c) return false;
     for (int r = 0; r <= kRings; ++r) {
@@ -265,11 +322,12 @@ bool Paint(D3DCOLOR mistColour) {
         for (int a = 0; a <= kAround; ++a) {
             const float turn = 6.2831853f * float(a) / float(kAround);
             // As the game's ring: 0.5 where it faces -z, four times the picture all the way round.
-            *c++ = { std::cos(up) * std::sin(turn), std::sin(up), -std::cos(up) * std::cos(turn), 0.5f + 4.f * float(a) / float(kAround), 0.f, mistColour };
+            *c++ = { std::cos(up) * std::sin(turn), std::sin(up), -std::cos(up) * std::cos(turn), 0.5f + 4.f * float(a) / float(kAround), float(day), mistColour };
         }
     }
     g_corners->Unlock();
     g_painted = mistColour;
+    g_paintedDay = day;
     return true;
 }
 
@@ -528,7 +586,7 @@ bool MakeScene(IDirect3DDevice9* dev) {
 // The valley's ground and the bases' corners, again when the plan, the hiding, the settings or the mist changed.
 void MakeBases(IDirect3DDevice9* dev, const Wish& w) {
     const float bottom = g_fogNow.heightFrom;
-    const uint64_t key = g_planVersion * 16 + (w.strays ? 1 : 0) + (w.bases ? 2 : 0) + (w.valley ? 4 : 0) + (w.crowns ? 8 : 0);
+    const uint64_t key = g_planVersion * 16 + (w.strays ? 1 : 0) + (w.bases ? 2 : 0) + (w.valley ? 4 : 0) + (w.crowns ? 8 : 0) + (Day() ? 1ull << 62 : 0);
     const bool sameColour = std::fabs(g_fogNow.colour[0] - g_basesColour[0]) < 0.002f && std::fabs(g_fogNow.colour[1] - g_basesColour[1]) < 0.002f &&
                             std::fabs(g_fogNow.colour[2] - g_basesColour[2]) < 0.002f;
     if (key == g_basesMadeFor && std::fabs(bottom - g_basesBottom) < 0.05f && sameColour) return;
@@ -542,19 +600,20 @@ void MakeBases(IDirect3DDevice9* dev, const Wish& w) {
     if (!(w.bases || w.valley) || !g_plan) return;
     std::vector<plan::Corner> ground, bases;
     plan::Valley valley;
+    const plan::Palette& colours = plan::Colours(g_plan->plan.rosso, Day());
     if (w.valley && g_plan->field.Valid()) {
         valley = plan::MakeValley(g_plan->field, g_routeLow, bottom, w.strays);
         // Night snow: a cool grey lifted by the mist's own colour, so it sits in the same light as the level.
         const float snow[3] = { 0.36f + 0.9f * g_fogNow.colour[0], 0.38f + 0.9f * g_fogNow.colour[1], 0.44f + 0.9f * g_fogNow.colour[2] };
-        plan::Ground(valley, snow, ground);
+        plan::Ground(valley, g_plan->plan.rosso || Day() ? colours.ground : snow, ground);
     }
     std::vector<plan::Base> kinds;
-    if (w.bases) plan::Bases(g_plan->plan, bottom, w.strays, bases, valley.Valid() ? &valley : nullptr, &g_ranges, &kinds);
+    if (w.bases) plan::Bases(g_plan->plan, bottom, w.strays, bases, valley.Valid() ? &valley : nullptr, &g_ranges, &kinds, colours);
     if (w.bases) {
-        int count[6]{};
+        int count[7]{};
         for (plan::Base b : kinds) ++count[int(b)];
-        Log("bases%s: %d foundations, %d pillars, %d stems, %d rock islands, %d trunks", g_plan->plan.tall ? " (a tall level)" : "",
-            count[1], count[2], count[3], count[4], count[5]);
+        Log("bases%s: %d foundations, %d pillars, %d stems, %d rock islands, %d trunks, %d columns", g_plan->plan.tall ? " (a tall level)" : "",
+            count[1], count[2], count[3], count[4], count[5], count[6]);
         // v94: the game's trunk going on down, and firs on the giant trunks' tops.
         plan::Echoes(g_plan->plan, bottom, valley.Valid() ? &valley : nullptr, w.crowns, g_echoes);
         int crowns = 0;
@@ -655,6 +714,8 @@ void DrawScenery(IDirect3DDevice9* dev) {
     const float sheet[4] = { seconds, w.mist >= 2 ? 0.8f : 0.6f, 160.f, eye[1] };
     dev->SetPixelShaderConstantF(219, sheet, 1);
     dev->SetPixelShaderConstantF(220, eye, 1);
+    const float drift[4] = { w.drift ? 1.f : 0.f, g_plan && g_plan->plan.rosso ? 1.f : 0.f, 0.f, 0.f };   // v98: see ground()
+    dev->SetPixelShaderConstantF(221, drift, 1);
     dev->SetVertexShader(g_sceneVertex);
     dev->SetVertexDeclaration(g_sceneLayout);
     dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
@@ -764,11 +825,19 @@ bool SameLevel(const Loaded& l) {
         if (e.behaviour == game::kBehaviourSavepoint || e.behaviour == game::kBehaviourExit) live.push_back({ e.pos.x, e.pos.y, e.pos.z });
         return true;
     });
-    if (live.empty() || l.checks.empty()) return false;
+    // The game does not list its exits among the live pieces: a level without checkpoints (Easter) has nothing to compare.
+    if (live.empty() && !l.saves) return true;
+    if (live.empty() || l.checks.empty()) {
+        Log("level %d-%d: %zu exits and checkpoints here, %zu in the file", l.episode, l.level, live.size(), l.checks.size());
+        return false;
+    }
     for (const plan::V3& a : live) {
         bool found = false;
         for (const plan::V3& b : l.checks) found = found || (std::fabs(a.x - b.x) < 0.6f && std::fabs(a.y - b.y) < 0.6f && std::fabs(a.z - b.z) < 0.6f);
-        if (!found) return false;
+        if (!found) {
+            Log("level %d-%d: %.1f %.1f %.1f is not in the file (its first: %.1f %.1f %.1f)", l.episode, l.level, double(a.x), double(a.y), double(a.z), double(l.checks[0].x), double(l.checks[0].y), double(l.checks[0].z));
+            return false;
+        }
     }
     return true;
 }
@@ -951,8 +1020,14 @@ void OnRenderState(D3DRENDERSTATETYPE state, DWORD value) {
 }
 
 bool DrawSky(IDirect3DDevice9* dev) {
-    if (!g_isSky || !Wanted().sky || !game::InLevel() || !Make(dev)) return false;
-    if (g_painted != g_mistColour && !Paint(g_mistColour)) return false;
+    if (!g_isSky) return false;
+    const int day = DayKind();
+    if (!(day ? game::LevelShown() : game::InLevel())) return false;   // a day stays one behind the window after the level
+    if (!(day || Wanted().sky) || !Make(dev)) return false;
+    // A day has its haze below also without the mist: the fog's own colour.
+    const D3DCOLOR haze = !day || g_mistColour ? g_mistColour
+                        : D3DCOLOR_ARGB(255, mist::Byte(g_fogNow.colour[0]), mist::Byte(g_fogNow.colour[1]), mist::Byte(g_fogNow.colour[2]));
+    if ((g_painted != haze || g_paintedDay != day) && !Paint(haze, day)) return false;
     IDirect3DVertexShader9* vs = nullptr;
     IDirect3DPixelShader9* ps = nullptr;
     IDirect3DVertexDeclaration9* layout = nullptr;
@@ -1127,7 +1202,7 @@ void OnPresent() {
         Log("props whose draw was found: %d alone and %d in batches, of %zu (%d floating); bases follow those, the others keep theirs",
             g_seenSingles, g_seenBatched, g_plan->plan.props.size(), floating);
         if (PropLog() && !g_plan->names.empty()) {
-            static const char* const kBase[] = { "none", "foundation", "pillar", "stem", "island", "trunk" };
+            static const char* const kBase[] = { "none", "foundation", "pillar", "stem", "island", "trunk", "column" };
             const auto& props = g_plan->plan.props;
             for (size_t i = 0; i < props.size() && i < g_plan->names.size(); ++i) {
                 const plan::Prop& p = props[i];

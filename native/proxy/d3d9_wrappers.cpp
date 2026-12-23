@@ -1,9 +1,15 @@
 #include "rendering/world_camera.hpp"
+#include "gameplay/first_person.hpp"
 #include "rendering/partner_santa.hpp"
 #include "rendering/foot_fit.hpp"
 #include "rendering/suit.hpp"
 #include "rendering/backdrop.hpp"
 #include "menu/menu_tour.hpp"
+#include "rendering/hud_icons.hpp"
+#include "rendering/banners.hpp"
+#include "rendering/logos.hpp"
+#include "gameplay/collectibles.hpp"
+#include "gameplay/heroes.hpp"
 #include "proxy/d3d9_wrappers.hpp"
 #include "core/plugin_main.hpp"
 #include "diagnostics/logger.hpp"
@@ -20,6 +26,7 @@
 #include "overlay/overlay_renderer.hpp"
 #include "performance/frame_limiter.hpp"
 #include "performance/hitches.hpp"
+#include "performance/watchdog.hpp"
 #include "rendering/render_manager.hpp"
 #include "rendering/shader_ahead.hpp"
 #include "night/night.hpp"
@@ -166,6 +173,7 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9::CreateDevice(
         return hr;
     }
 
+    performance::watchdog::Leaving(false);
     HWND targetHwnd = localPP.hDeviceWindow ? localPP.hDeviceWindow : hFocusWindow;
     NoteScreen(targetHwnd, localPP.PresentationInterval);
     if (plugin.IsOverlayAllowed() && targetHwnd) {
@@ -186,19 +194,52 @@ WrappedD3D9Device::WrappedD3D9Device(IDirect3DDevice9* real, WrappedD3D9* parent
     if (parent_d3d9_) parent_d3d9_->AddRef();
 }
 
+// v98: the game takes its graphics down first and its window after that. In between a window as large as the screen, with nothing
+// behind it any more, lay over the desktop: the last picture could stay there. So the window goes first. Its messages go to
+// Windows alone meanwhile: the game would answer the lost focus with parts of itself that are being taken down.
+static void LeaveScreen(HWND w) {
+    if (!core::kDefinitive || !w || !IsWindow(w) || !IsWindowVisible(w)) return;
+    if (GetWindowThreadProcessId(w, nullptr) != GetCurrentThreadId()) { ShowWindowAsync(w, SW_HIDE); return; }
+    const ULONGLONG from = GetTickCount64();
+    const LONG_PTR own = SetWindowLongPtrA(w, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&DefWindowProcA));
+    if (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOPMOST) SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    ShowWindow(w, SW_HIDE);
+    if (own) SetWindowLongPtrA(w, GWLP_WNDPROC, own);
+    const bool gone = !IsWindowVisible(w);
+    Sleep(50);   // a few pictures of the desktop without it
+    diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "d3d9", "the window %s the screen (%d ms)", gone ? "left" : "did NOT leave", int(GetTickCount64() - from));
+}
+
 WrappedD3D9Device::~WrappedD3D9Device() {
+    // v98: everything the mod made is let go here. One picture left over kept the real device, and with it the screen, alive.
+    auto& log = diagnostics::Logger::Instance();
+    log.Log(diagnostics::LogLevel::Info, "d3d9", "the game lets go of the screen");
+    performance::watchdog::Leaving(true);
+    performance::watchdog::Mark("letting go of the mod's pictures");
+    ClipCursor(nullptr);
     overlay::OverlayRenderer::Instance().Shutdown();
     input::InputManager::Instance().DetachWindow();
+    LeaveScreen(focus_hwnd_);
+    rendering::hud_icons::Release();
+    rendering::banners::Release();
+    rendering::logos::Release();
+    rendering::suit::OnDeviceGone();
+    rendering::partner_santa::OnDeviceGone();
+    gameplay::first_person::OnDeviceGone();
+    shooter::view::OnDeviceGone();
     rendering::backdrop::OnDeviceGone();
     rendering::shader_ahead::Release();
+    performance::watchdog::Mark("letting go of the screen device");
     if (real_) {
-        real_->Release();
+        const ULONG left = real_->Release();
         real_ = nullptr;
+        log.Log(left ? diagnostics::LogLevel::Warn : diagnostics::LogLevel::Info, "d3d9", "the screen device is gone (%lu held on to it)", left);
     }
     if (parent_d3d9_) {
         parent_d3d9_->Release();
         parent_d3d9_ = nullptr;
     }
+    performance::watchdog::Mark("after the screen device");
 }
 
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::QueryInterface(REFIID riid, void** ppvObj) {
@@ -220,6 +261,7 @@ ULONG STDMETHODCALLTYPE WrappedD3D9Device::Release() {
 }
 
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::TestCooperativeLevel() {
+    performance::watchdog::Beat();
     if (fake_not_reset_) {
         fake_not_reset_ = false;
         const HRESULT real = real_->TestCooperativeLevel();
@@ -252,9 +294,13 @@ UINT STDMETHODCALLTYPE WrappedD3D9Device::GetNumberOfSwapChains() { return real_
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::Reset(D3DPRESENT_PARAMETERS* pPresentationParameters) {
     auto& plugin = core::PluginMain::Instance();
     auto& cfg = plugin.GetConfig();
+    performance::watchdog::Mark("changing the screen");
     overlay::OverlayRenderer::Instance().OnDeviceLost();
     shooter::view::OnDeviceLost();   // v54
     rendering::backdrop::OnReset();  // v85
+    rendering::hud_icons::Release();
+    rendering::banners::Release();
+    rendering::logos::Release();
 
     D3DPRESENT_PARAMETERS localPP{};
     if (pPresentationParameters) {
@@ -287,6 +333,10 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::Present(CONST RECT* pSourceRect, CO
         s_logged_present = true;
         diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "d3d9", "First Present() reached");
     }
+    static const bool s_watched = core::kDefinitive && (performance::watchdog::Start(focus_hwnd_, core::PluginMain::Instance().GetBaseDirectory()), true);
+    (void)s_watched;
+    performance::watchdog::Beat();
+    performance::watchdog::Mark("the mod's part of the picture");
     const double t0 = NowMs();   // v43: where the time of this picture goes (the stutter record)
     static double s_end = t0;
     auto& plugin = core::PluginMain::Instance();
@@ -300,6 +350,8 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::Present(CONST RECT* pSourceRect, CO
         if (real_->TestCooperativeLevel() == D3D_OK) {
             overlayR.Preload(real_);   // v17: the art before it is needed
             rendering::suit::OnFrame(real_, cfg);
+            if (core::kDefinitive) { gameplay::heroes::Frame(); gameplay::collectibles::Frame(); }
+            rendering::hud_icons::OnFrame();
         }
         if (real_->TestCooperativeLevel() == D3D_OK) shooter::view::Draw(real_);   // v54 Blizzard: the weapon, under the HUD
         if (overlayR.WantsToDraw(cfg, open) && real_->TestCooperativeLevel() == D3D_OK) {
@@ -310,8 +362,10 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::Present(CONST RECT* pSourceRect, CO
 
     rendering::backdrop::OnPresent();   // v85
     const double t1 = NowMs();
+    performance::watchdog::Mark("showing the picture");
     const HRESULT hr = real_->Present(pSourceRect, pDestRect, hDestWindowOverride, pDirtyRegion);
     const double t2 = NowMs();
+    performance::watchdog::Mark("the mod's part after the picture");
 
     if (plugin.IsOverlayAllowed()) {
         const auto& cfg = plugin.GetConfig();
@@ -357,6 +411,7 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::Present(CONST RECT* pSourceRect, CO
             return D3DERR_DEVICELOST;
         }
     }
+    performance::watchdog::Mark("the game's own part");
     return hr;
 }
 
@@ -436,7 +491,7 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::EndStateBlock(IDirect3DStateBlock9*
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::SetClipStatus(CONST D3DCLIPSTATUS9* pClipStatus) { return real_->SetClipStatus(pClipStatus); }
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::GetClipStatus(D3DCLIPSTATUS9* pClipStatus) { return real_->GetClipStatus(pClipStatus); }
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::GetTexture(DWORD Stage, IDirect3DBaseTexture9** ppTexture) { return real_->GetTexture(Stage, ppTexture); }
-HRESULT STDMETHODCALLTYPE WrappedD3D9Device::SetTexture(DWORD Stage, IDirect3DBaseTexture9* pTexture) { return real_->SetTexture(Stage, pTexture); }
+HRESULT STDMETHODCALLTYPE WrappedD3D9Device::SetTexture(DWORD Stage, IDirect3DBaseTexture9* pTexture) { pTexture = rendering::hud_icons::For(real_, pTexture); return real_->SetTexture(Stage, pTexture); }
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::GetTextureStageState(DWORD Stage, D3DTEXTURESTAGESTATETYPE Type, DWORD* pValue) { return real_->GetTextureStageState(Stage, Type, pValue); }
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::SetTextureStageState(DWORD Stage, D3DTEXTURESTAGESTATETYPE Type, DWORD Value) { return real_->SetTextureStageState(Stage, Type, Value); }
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::GetSamplerState(DWORD Sampler, D3DSAMPLERSTATETYPE Type, DWORD* pValue) { return real_->GetSamplerState(Sampler, Type, pValue); }
@@ -467,6 +522,13 @@ float STDMETHODCALLTYPE WrappedD3D9Device::GetNPatchMode() { return real_->GetNP
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::DrawPrimitive(D3DPRIMITIVETYPE PrimitiveType, UINT StartVertex, UINT PrimitiveCount) { rendering::backdrop::BeforeAnyDraw(real_); return real_->DrawPrimitive(PrimitiveType, StartVertex, PrimitiveCount); }
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE PrimitiveType, INT BaseVertexIndex, UINT MinVertexIndex, UINT NumVertices, UINT startIndex, UINT primCount) {
     if (shooter::view::HideDraw(real_, NumVertices, primCount)) return D3D_OK;   // v54 Blizzard: first person, no body of his own
+    if (gameplay::first_person::Hides(real_, NumVertices, primCount)) {   // the original game through his eyes: his hands in place of his body
+        rendering::suit::BeforeDraw(real_, NumVertices, primCount);
+        gameplay::first_person::Hands(real_, BaseVertexIndex, MinVertexIndex, NumVertices, primCount);
+        rendering::suit::AfterDraw(real_);
+        rendering::partner_santa::AfterDraw(real_, PrimitiveType, BaseVertexIndex, MinVertexIndex, NumVertices, startIndex, primCount);
+        return D3D_OK;
+    }
     rendering::backdrop::BeforeAnyDraw(real_);   // v85: bases and mist sheets, before the interface
     if (rendering::backdrop::DrawSky(real_)) return D3D_OK;   // the whole sky in place of the game's ring
     if (rendering::backdrop::SkipDraw()) return D3D_OK;      // v85: a far floating prop, hidden

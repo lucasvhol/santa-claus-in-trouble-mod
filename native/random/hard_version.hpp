@@ -14,12 +14,18 @@ constexpr int kPlanBuilder2 = 3;  // the same for Hard 2: its look is made by bl
 
 constexpr int kPlanBuilderHome = 5;  // and for Homeward (v50): 5: final chapter order, gray storm finale sky, expanded combat/houses/towers/gears, grand Santa courtyard
 
-constexpr int kNewHard = 10, kHard2 = 20, kHome = 30, kNight = 40, kMachinations = 50, kHardIds = 56;   // ids are below kHardIds
+constexpr int kNewHard = 10, kHard2 = 20, kHome = 30, kNight = 40, kMachinations = 50, kRosso = 70, kHardIds = 77;   // ids are below kHardIds
 constexpr int HardChapterOf(int id) { return id % 10; }
 constexpr bool IsNewHard(int id) { return id > kNewHard; }   // drawn as a plan: Towers, Journeys, Homeward
 constexpr bool IsHard2(int id) { return id > kHard2 && id <= kHard2 + 5; }
 constexpr bool IsHome(int id) { return id > kHome && id <= kHome + 5; }   // v50: 31-35, the way home
 constexpr bool IsNight(int id) { return id == kNight + 1; }   // v60: 41, the Long Night mode's own levels (never in the chapter lists)
+
+// The Definitive edition: 71-76, the levels of Rosso Rabbit in Trouble as definitive-import.exe writes them. Four a chapter;
+// 75 has the last two of the main game and 76 the three Easter ones, at the end of the slot so their last one ends the chapter.
+constexpr int kRossoVersion = 1;
+constexpr bool IsRosso(int id) { return id > kRosso && id <= kRosso + 6; }
+constexpr int FirstLevelOf(int id) { return id == kRosso + 5 ? 3 : id == kRosso + 6 ? 2 : 1; }
 
 constexpr bool IsMachinations(int id) { return id > kMachinations && id <= kMachinations + 5; }
 

@@ -6,6 +6,8 @@ An unofficial, open-source mod for **Santa Claus in Trouble (HD)** on Steam. Not
 - **New animations and moves** for Santa: 3D movement, dash, ledge grabs, a sack swing. Each one can be switched on its own.
 - **Four new sets of chapters**: Towers, Journeys, Homeward (Santa's way home, from sunset to Christmas morning) and Remix, five chapters each, next to the original levels. *Start Game*
   asks which ones you want to play.
+- **Rosso Rabbit's levels**, if you own the old game *Rosso Rabbit in Trouble*: run `scit-rosso.exe` once and they are among the levels, with creatures that fight back.
+- **First person**: *View* on the Play page shows the platform game through Santa's eyes, with its own rules.
 - **New ways to play**: Adventure (hearts, lock-on, creatures that fight back), Creature Hunt, Full Hunt, Time Attack against your own ghost,
   and the experimental Nightmare, for those who dodge and parry well.
 - **Online co-op for two** (beta) with a Steam friend.

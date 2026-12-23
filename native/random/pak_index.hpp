@@ -35,7 +35,7 @@ public:
     bool Read(const std::string& name, std::string& out) const;
 
 private:
-    PakIndex data_, assets_, textures_;
+    PakIndex data_, assets_, textures_, audio_;
 };
 
 } // namespace scit::random

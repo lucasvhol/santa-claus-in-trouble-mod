@@ -9,6 +9,8 @@
 // u32 nameLen, name, u8, u8, u16 x,y,w,h, u32 textId, table, cmd, a, user, -1, 4 x u32 alt texts,
 // u32 childCount, children. The u32 before the "<default>" window is the number of windows.
 #include "menu/menu_files.hpp"
+#include "menu/title_case.hpp"
+#include "core/config.hpp"
 #include "diagnostics/logger.hpp"
 
 #include <windows.h>
@@ -68,6 +70,21 @@ std::string RewriteBlock(const std::string& in, size_t begin, uint32_t per, uint
     return out;
 }
 
+// The Definitive edition: the English game writes "New Game" and "Music Volume", but "Continue playing" and "Back to main menu". All one way now.
+void OneWayOfWriting(std::string& block) {
+    static const std::u16string kThese[] = { u"Back to main menu", u"Continue playing", u"Purple gifts collected", u"Yellow gifts collected", u"Colored gifts collected", u"Time left", u"Total points",
+                                             u"Points for remaining lives", u"Your final score is", u"Best previous score", u"Save password", u"Create account", u"Upload score", u"Save to local scorelist",
+                                             u"Enter your name", u"Show local gamers", u"Show my score", u"Show friends", u"Show overall", u"Total players", u"Demo chapter", u"Goto webpage" };
+    for (size_t q = 0; q + 8 <= block.size();) {
+        const size_t n = U32(block, q + 4);
+        if (q + 8 + n * 2 > block.size()) return;
+        std::u16string text(n, u'\0');
+        if (n) memcpy(&text[0], block.data() + q + 8, n * 2);
+        for (const auto& t : kThese) if (text == t) { text = TitleCase(text); memcpy(&block[q + 8], text.data(), n * 2); break; }
+        q += 8 + n * 2;
+    }
+}
+
 bool PatchStrings(const std::string& in, std::string& out, uint32_t& newId, uint32_t& modeId, std::string& note,int edition) {
     bool fps=edition>=3;
     if (in.size() < 16 || U32(in, 0) != 0) { note = "main.ctx: unexpected header"; return false; }
@@ -116,8 +133,9 @@ bool PatchStrings(const std::string& in, std::string& out, uint32_t& newId, uint
     if (!newId || !modeId) { note = "main.ctx: no free string id"; return false; }
 
     std::string header = in.substr(0, 16), table, data;
-    PutU32(header, 4, per + (edition>=4?6:fps?4:2));
-    if(fps) PutU32(header,8,maxId+(edition>=4?4:2));
+    const uint32_t own = core::kDefinitive && edition==4 ? 1 : 0;   // "Co-op"
+    PutU32(header, 4, per + (edition>=4?6+own:fps?4:2));
+    if(fps) PutU32(header,8,maxId+(edition>=4?4+own:2));
     for (auto& l : langs) {
         // The game's fonts are packed glyph atlases: only use characters the language already shows.
         std::u16string label;
@@ -134,7 +152,9 @@ bool PatchStrings(const std::string& in, std::string& out, uint32_t& newId, uint
         if (!drawable(rnd)) rnd = u"Hard";
         if (!drawable(rnd)) rnd.clear();
         table += Le32(uint32_t(l.code.size())) + l.code + Le32(uint32_t(data.size()));
-        data += RewriteBlock(in, l.begin, per, kRandomNameId, rnd);
+        std::string block = RewriteBlock(in, l.begin, per, kRandomNameId, rnd);
+        if (core::kDefinitive && l.code == "eng") OneWayOfWriting(block);
+        data += block;
         if(fps) label=u"Settings";
         data += Le32(newId) + Le32(uint32_t(label.size()));
         data.append(reinterpret_cast<const char*>(label.data()), label.size() * 2);
@@ -146,8 +166,8 @@ bool PatchStrings(const std::string& in, std::string& out, uint32_t& newId, uint
         data.append(reinterpret_cast<const char*>(mode.data()), mode.size() * 2);
         if(fps){
             unsigned id=maxId;
-            for(const std::u16string text:{u"Restart level",u"Controls",edition==5?u"Play Platform":u"Play",edition==5?u"Platform setup":u"Game Modes"}){
-                if(edition==3 && id==maxId+2)break;
+            for(const std::u16string text:{core::kDefinitive?u"Restart Level":u"Restart level",u"Controls",edition==5?u"Play Platform":u"Play",core::kDefinitive?u"Characters":edition==5?u"Platform setup":u"Game Modes",u"Co-op"}){
+                if((edition==3 && id==maxId+2) || id==maxId+4+own)break;
                 data+=Le32(++id)+Le32(uint32_t(text.size()));
                 data.append(reinterpret_cast<const char*>(text.data()),text.size()*2);
             }
@@ -275,7 +295,8 @@ std::string ModOptionsWindow(uint32_t tmpl, uint32_t textId) {
     add(FrameElement("FrameSets", 184, 168, 656, uint16_t(8 + 47 * kSetRows)));
     add(FrameElement("FrameStages", 184, 226, 656, 258));
     add(FrameElement("FrameChapters", 184, 168, 656, 8 + 47 * 5));
-    add(FrameElement("FrameCampaign", 184, 168, 656, 8 + 47 * 6));
+    add(FrameElement("FrameCampaign", 184, 168, 656, 8 + 47 * 7));
+    add(FrameElement("FrameSix", 184, 168, 656, 8 + 47 * 6));
     for (int i=0;i<4;++i)
         add(Element(2,0x10,9,3,3,"Stage"+std::to_string(i),192,uint16_t(234+66*i),640,44,textId,uint32_t(kCmdHub+i),1,uint32_t(i)));
     // v41: the buttons' box, 16 below the settings' box.
@@ -302,6 +323,20 @@ std::string ModOptionsWindow(uint32_t tmpl, uint32_t textId) {
             const int i = kButtonFirst[s] + k;
             add(Element(2, 0x10, 9, 3, 3, "Btn" + std::to_string(i), 192, uint16_t(176 + 44 * (kButtonAfter[s] + k)), 640, 44, textId, uint32_t(kCmdButton + i), 1, uint32_t(i)));
         }
+    if (core::kDefinitive) {
+        const auto box = [&](const char* name, int i, const UnitBox& b, int cmd) {
+            add(Element(2, 0x10, 9, 3, 3, name + std::to_string(i), uint16_t(b.x), uint16_t(b.y), uint16_t(b.w), uint16_t(b.h), textId, uint32_t(cmd + i), 1, uint32_t(i)));
+        };
+        for (int i = 0; i < kCards; ++i) box("Card", i, CardBox(i), kCmdCard);
+        for (int i = 0; i < kChapterRows; ++i) box("Chap", i, ChapterBox(i), kCmdChapterRow);
+        for (int i = 0; i < kLevelCards; ++i) box("Lvl", i, LevelBox(i), kCmdLevel);
+        for (int i = 0; i < kCast; ++i) box("Cast", i, CastBox(i), kCmdCast);
+        for (int i = 0; i < kPicks; ++i) box("Pick", i, PickBox(i), kCmdPick + i);
+        for (int i = 0; i < kPlayRows; ++i) box("Opt", i, OptBox(i), kCmdRow + 2 * kPlayRow + i);
+        add(Element(2, 0x10, 9, 3, 3, "Go", uint16_t(kGoBox.x), uint16_t(kGoBox.y), uint16_t(kGoBox.w), uint16_t(kGoBox.h), textId, uint32_t(kCmdGo), 1, 0));
+        add(FrameElement("FrameCast", 84, uint16_t(136 + 44 * kCastRow), 856, uint16_t(16 + 44 * kCastRows)));
+        add(FrameElement("FramePlay", 84, uint16_t(136 + 44 * kPlayRow), 856, uint16_t(16 + 44 * kPlayRows)));
+    }
     // The Help screen's text, centred between the tallest frame (ends at 504) and OK.
     add(Element(2, 0x01, 10, 1, 3, "Help", 104, kHelpY, kHelpW, 52, textId, 0, 0xFFFFFFFF, 0));
     // Button hints in the row labels' font, small, left of OK.
@@ -478,11 +513,13 @@ MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui
             return true;
         };
         if(edition>=4){
-            auto id=U32(ctx,8);
-            constexpr int offset=0;
-            if(!patch("MainMenu","NewGame",164,id-1,0) ||
-               !(edition==5?patch("MainMenu","ModOptions",-1,0,0):patch("MainMenu","ModOptions",220,id,0x45)) ||
-               !patch("MainMenu","Options",276+offset,r.string_id,kCmdModOptionsMain) ||
+            // The Definitive edition keeps the game's own words on it: New Game.
+            const bool both=core::kDefinitive && edition==4;
+            const auto id=U32(ctx,8)-(both?1:0);
+            const int down=both?56:0;   // one more button: Co-op, under New Game
+            if(!patch("MainMenu","NewGame",164,both?0:id-1,0) ||
+               !(edition==5?patch("MainMenu","ModOptions",-1,0,0):patch("MainMenu","ModOptions",220+down,id,0x45)) ||
+               !patch("MainMenu","Options",276+down,r.string_id,kCmdModOptionsMain) ||
                !patch("IngameMenu","Options",445,r.string_id,kCmdModOptionsPause) ||
                !patch("IngameMenu","Help",383,id-3,0x43) ||
                !patch("IngameMenu","ModOptions",507,id-2,0x44))return r;
@@ -493,13 +530,21 @@ MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui
             }
             Button board;
             if(!FindButton(cui,FindWindow(cui,"MainMenu"),"Leaderboards",board))return r;
-            PutU16(cui,board.after+4,uint16_t(332+offset));
+            PutU16(cui,board.after+4,uint16_t(332+down));
             Button helpMain;
             if(!FindButton(cui,FindWindow(cui,"MainMenu"),"Help",helpMain))return r;
-            PutU16(cui,helpMain.after+4,uint16_t(388+offset));
+            PutU16(cui,helpMain.after+4,uint16_t(388+down));
             Button credit;
             if(!FindButton(cui,FindWindow(cui,"MainMenu"),"Credits",credit))return r;
-            PutU16(cui,credit.after+4,uint16_t(444+offset));
+            PutU16(cui,credit.after+4,uint16_t(444+down));
+            if(both){
+                const auto main=FindWindow(cui,"MainMenu");
+                Button leave;
+                if(!FindButton(cui,main,"QuitGame",leave))return r;
+                PutU16(cui,leave.after+4,556);
+                cui.insert(credit.end,CloneButton(cui,credit,"Coop",220,id+1,kCmdCoopMain));
+                PutU32(cui,main,U32(cui,main)+1);
+            }
         }else if(!patch("MainMenu","Leaderboards",-1,0,0) || !patch("MainMenu","Blizzard",-1,0,0) ||
            !patch("MainMenu","ModOptions",-1,0,0) ||
            !patch("MainMenu","NewGame",196,r.mode_string_id,kCmdBlizzard) ||

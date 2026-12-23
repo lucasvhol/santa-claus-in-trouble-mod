@@ -75,7 +75,7 @@ float g_speedNow = 1.f;
 double g_speedWait = 0.0;
 
 // Not the trolls and snowmen of the Elevator kind: they may stand on a platform that moves with them.
-bool Speeds(uint32_t behaviour, uint32_t id) { return behaviour == 9 || behaviour == 13 || behaviour == 18 || id == 8 || id == 10; }
+bool Speeds(uint32_t behaviour, uint32_t id) { id = brain::KindOf(id); return behaviour == 9 || behaviour == 13 || behaviour == 18 || id == 8 || id == 10; }
 
 bool Managed(const uint8_t* elem);
 void ApplySpeed(float k, bool force) {
@@ -120,7 +120,8 @@ void ApplySpeed(float k, bool force) {
 // ---- the walkers near Santa ------------------------------------------------------------------------------
 struct Slot {
     uint8_t* elem; uint8_t* type;
-    uint32_t id;
+    uint32_t id;                  // brain::KindOf
+    const char* voice = "Goblin_Idle";
     float reach;                  // touching distance on the ground
     brain::Body b;
     V last;
@@ -220,18 +221,18 @@ void Write(Slot& s, const brain::Out& o) {
     switch (o.cue) {
     case brain::Cue::Notice:
         game::SpawnPresentSparkle(head, 1);
-        if (shooter::Active()) game::PlaySound("Goblin_Idle", &head, 0.7f);   // v62: a fight has a start
+        if (shooter::Active()) game::PlaySound(s.voice, &head, 0.7f);   // v62: a fight has a start
         Log("%u noticed Santa", s.id);
         break;
     case brain::Cue::Warn:
         game::SpawnPresentSparkle(head, 2);
-        game::PlaySound("Goblin_Idle", &head, 0.9f);
+        game::PlaySound(s.voice, &head, 0.9f);
         Log("%u warns at %.1f m (touch %.1f)", s.id, double(brain::HDist(s.b.pos, g_santa)), double(s.reach));
         break;
     case brain::Cue::Charge:   // v24: a deeper call than a strike's
         game::SpawnPresentSparkle(head, 2);
         audio::music::ArmPitch(0.75f);
-        game::PlaySound("Goblin_Idle", &head, 1.0f);
+        game::PlaySound(s.voice, &head, 1.0f);
         audio::music::DisarmPitch();
         Log("%u %s from %.1f m", s.id, s.b.rushing ? "rushes" : "charges", double(brain::HDist(s.b.pos, g_santa)));
         break;
@@ -247,7 +248,7 @@ void Write(Slot& s, const brain::Out& o) {
         ++g_perch.leaps;
         game::SpawnPresentSparkle(head, 1);
         audio::music::ArmPitch(1.25f);
-        game::PlaySound("Goblin_Idle", &head, 1.0f);
+        game::PlaySound(s.voice, &head, 1.0f);
         audio::music::DisarmPitch();
         Log("%u leaps %.1f m, %+.1f m high", s.id, double(brain::HDist(s.b.pos, s.b.leapTo)), double(s.b.leapTo.y - s.b.pos.y));
         break;
@@ -255,7 +256,7 @@ void Write(Slot& s, const brain::Out& o) {
         game::SpawnPresentSparkle(head, 2);
         game::SpawnPresentSparkle({ head.x, head.y + 0.4f, head.z }, 0);
         audio::music::ArmPitch(1.5f);
-        game::PlaySound("Goblin_Idle", &head, 1.0f);
+        game::PlaySound(s.voice, &head, 1.0f);
         audio::music::DisarmPitch();
         break;
     case brain::Cue::Wall:
@@ -320,7 +321,7 @@ void Scan() {
     game::ForEachElement([&](const game::Element& e) {
         if (g_slots.size() >= kMax) return false;
         if ((e.flags & 3) || (e.behaviour != 9 && e.behaviour != 13)) return true;
-        const uint32_t id = IdOf(e.type);
+        const uint32_t own = IdOf(e.type), id = brain::KindOf(own);
         const V p{ e.pos.x, e.pos.y, e.pos.z };
         const bool roused = g_rouseAsk && brain::HDist(p, g_rouseAt) <= g_rouseAround && std::fabs(p.y - g_rouseAt.y) < 8.f;
         if (!brain::Walker(id) || !Animated(e.type) || (!roused && brain::HDist(p, g_santa) > std::max(24.f, g_rules.sight + 6.f)) || Find(e.elem)) return true;
@@ -329,6 +330,7 @@ void Scan() {
         s.elem = e.elem;
         s.type = e.type;
         s.id = id;
+        s.voice = brain::VoiceOf(own);
         float rad = 1.f;
         game::ReadF(e.type + game::kTypeSphereRadius, rad);
         s.reach = std::clamp(rad + body, 0.6f, 4.5f);
@@ -596,7 +598,7 @@ bool SetDown(uint8_t* elem, const float* to, float seconds, float floorOff) {
     game::Element e{};
     void* next = nullptr;
     if (!elem || !to || !g_rules.on || g_sets.size() >= 4 || !game::ReadElement(elem, e, next)) return false;
-    if ((e.behaviour != 9 && e.behaviour != 13) || !brain::Walker(IdOf(e.type)) || !Animated(e.type)) return false;
+    if ((e.behaviour != 9 && e.behaviour != 13) || !brain::Walker(brain::KindOf(IdOf(e.type))) || !Animated(e.type)) return false;
     g_sets.push_back({ elem, V{ to[0], to[1], to[2] }, seconds, 0.f, std::clamp(floorOff, -0.6f, 0.6f) });
     return true;
 }

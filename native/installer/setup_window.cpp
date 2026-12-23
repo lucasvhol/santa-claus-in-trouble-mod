@@ -55,7 +55,7 @@ setup::File Payload(int id, const wchar_t* name) {
     return { name, r ? LockResource(LoadResource(nullptr, r)) : nullptr, r ? SizeofResource(nullptr, r) : 0 };
 }
 std::vector<setup::File> Payloads() {
-    std::vector<setup::File> out{ Payload(101, L"d3d9.dll"), Payload(102, L"scit-levels.exe") };
+    std::vector<setup::File> out{ Payload(101, L"d3d9.dll"), Payload(102, L"scit-levels.exe"), Payload(104, L"scit-rosso.exe") };
     for (int i = 0; i < int(std::size(setup::kCarols)); ++i) out.push_back(Payload(110 + i, setup::kCarols[i]));
     return out;
 }

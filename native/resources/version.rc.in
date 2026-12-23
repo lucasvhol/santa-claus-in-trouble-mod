@@ -12,12 +12,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "SCIT HD Enhanced contributors"
+      VALUE "CompanyName", "@SCIT_RC_PRODUCT@ contributors"
       VALUE "FileDescription", "@SCIT_RC_DESC@"
       VALUE "FileVersion", "@SCIT_VERSION@"
       VALUE "LegalCopyright", "MIT License. Unofficial; not affiliated with Joymania Development."
       VALUE "OriginalFilename", "@SCIT_RC_NAME@"
-      VALUE "ProductName", "SCIT HD Enhanced"
+      VALUE "ProductName", "@SCIT_RC_PRODUCT@"
       VALUE "ProductVersion", "@SCIT_VERSION@"
     END
   END

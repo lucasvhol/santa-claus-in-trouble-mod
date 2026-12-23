@@ -143,7 +143,7 @@ DWORD WINAPI D3DPERF_GetStatus() {
 
 } // extern "C"
 
-BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID) {
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID reserved) {
     if (ul_reason_for_call == DLL_PROCESS_ATTACH) {
         g_self_module = hModule;
         DisableThreadLibraryCalls(hModule);
@@ -151,6 +151,13 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID) {
         scit::audio::AudioMixer::Instance().InstallEarly();
         scit::audio::music::InstallEarly();
     } else if (ul_reason_for_call == DLL_PROCESS_DETACH) {
+        if (reserved) {
+            // v98: the whole process ends. Its other threads are gone already, so nothing here may wait for one of them:
+            // not the graphics driver, not the window, not a lock. The game has saved; Windows takes back the rest.
+            scit::diagnostics::Logger::Instance().LastWords("the game has ended");
+            TerminateProcess(GetCurrentProcess(), 0);
+            return TRUE;
+        }
         scit::core::PluginMain::Instance().Shutdown();
         if (g_real_d3d9) {
             FreeLibrary(g_real_d3d9);

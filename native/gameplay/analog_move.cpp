@@ -56,6 +56,7 @@ float g_mx = 0.f, g_my = 0.f;
 bool g_forward = false;
 double g_last = 0.0, g_lastCamInput = -10.0;
 game::Vec3 g_lastPos{};
+float g_run = 0.f;               // m/s along the ground, from where he is
 std::atomic<long> g_mouse{ 0 };
 bool g_r3Was = false;
 float g_sx = 0.f, g_sz = 0.f;   // v17.2: the stick in the world
@@ -107,6 +108,7 @@ void Frame() {
     const float jx = p.x - g_lastPos.x, jz = p.z - g_lastPos.z;
     const bool jumped = jx * jx + jz * jz > 1.5f * 1.5f;   // level start, respawn, travel
     g_lastPos = p;
+    g_run += ((jumped ? 0.f : std::sqrt(jx * jx + jz * jz) / dt) - g_run) * (1.f - std::exp(-8.f * dt));
     if (!g_haveCam || jumped || g_reset) { g_camYaw = yaw; g_haveCam = true; g_reset = false; }
     if (!g_logged) {
         g_logged = true;
@@ -196,11 +198,9 @@ void Frame() {
     // ---- camera swings back behind a running Santa after a moment without camera input ----
     if (now - g_lastCamInput > 0.4 && m > 0.3f) {
         const float diff = Wrap(yaw - g_camYaw);
-        game::Vec3 v{};
-        float sp = game::GetVelocity(v) ? std::sqrt(v.x * v.x + v.z * v.z) / game::MoveSpeed() : 1.f;
-        sp = std::fmin(1.f, sp);
+        const float sp = std::fmin(1.f, g_run / game::MoveSpeed());   // (the body's own velocity in the game stays 0 while he runs)
         if (std::fabs(diff) < 120.f) {
-            const float step = kCamFollow * sp * dt * (std::fabs(diff) < 30.f ? std::fabs(diff) / 30.f : 1.f);
+            const float step = kCamFollow * c.camera_follow * sp * dt * (std::fabs(diff) < 30.f ? std::fabs(diff) / 30.f : 1.f);
             g_camYaw += diff > step ? step : diff < -step ? -step : diff;
         }
     }

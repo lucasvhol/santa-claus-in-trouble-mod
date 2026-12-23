@@ -138,6 +138,8 @@ void Release() {
 
 } // namespace
 
+void OnDeviceGone() { Release(); }
+
 void OnFrame(IDirect3DDevice9* dev, const core::ModConfig& cfg) {
     g_want = std::clamp(cfg.suit_colour, 0, kColours - 1)+(cfg.plusSuit && !cfg.fpsShell?5:0);
     if (g_state == 2) {

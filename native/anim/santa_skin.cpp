@@ -373,6 +373,7 @@ bool ParseSkinnedCrf(const std::string& d, std::vector<SkinPart>& parts, std::st
         if (uint8_t(d[q]) != 3) { why = "part " + std::to_string(k) + " is not skinned"; return false; }
         q += 9;
         const size_t nv = sp.vertices;
+        sp.vertexAt = q;
         if (q + nv * 48 + 16 > d.size()) { why = "cut short"; return false; }
         sp.pos.resize(nv);
         sp.nrm.resize(nv);
@@ -393,6 +394,7 @@ bool ParseSkinnedCrf(const std::string& d, std::vector<SkinPart>& parts, std::st
         Get(d, q + 4, h1);
         if (h0 != 12 || h1 != 8) { why = "no skin stream"; return false; }
         q += 8;
+        sp.skinAt = q;
         sp.weight.resize(nv);
         sp.bone.resize(nv);
         for (size_t i = 0; i < nv; ++i) {

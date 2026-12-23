@@ -389,6 +389,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
             if ((e.flags & 3u) || !(game::IsCreatureBehaviour(e.behaviour) || e.behaviour == 12)) return true;
             if (!game::ReadU32(e.type + game::kTypeFlags, tf) || !(tf & (1u << 28))) return true;
             game::ReadU32(e.type + game::kTypeId, id);
+            id = brain::KindOf(id);   // Rosso's creatures as the game's own
             const Role role = shooter::enemy::RoleOf(id, e.behaviour == 12);
             const Vec3 at{ e.pos.x, e.pos.y + 0.6f, e.pos.z };
             Act* a = nullptr;

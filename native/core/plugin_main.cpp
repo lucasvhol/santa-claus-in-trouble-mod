@@ -8,6 +8,7 @@
 #include "game/game_api.hpp"
 #include "gameplay/camera_control.hpp"
 #include "gameplay/gameplay_qol.hpp"
+#include "gameplay/heroes.hpp"
 #include "gameplay/moves.hpp"
 #include "gameplay/ride.hpp"
 #include "gameplay/strafe.hpp"
@@ -52,11 +53,13 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
     // which is here; without either (a copy put here by hand) both are. Blizzard keeps its settings in a file of its
     // own: alone, all of them; beside the platform mod, its own rows only.
     const auto there = [&](const wchar_t* name) { return GetFileAttributesW((base_dir_ + L"\\" + name).c_str()) != INVALID_FILE_ATTRIBUTES; };
-    const bool platformHere = there(L"scit-enhanced-manifest.txt"), blizzardHere = there(L"scit-blizzard-manifest.txt");
+    [[maybe_unused]] const bool platformHere = there(L"scit-enhanced-manifest.txt"), blizzardHere = there(L"scit-blizzard-manifest.txt");
 #ifdef SCIT_BLIZZARD_BUILD
     // v69: built as Blizzard's own project: whatever lies in the folder, this is the first-person mod alone. The
     // platform mod's moves, modes, presets and co-op are not reachable from it.
     const int edition = 2;
+#elif defined(SCIT_DEFINITIVE_BUILD)
+    const int edition = 1;   // the first-person mode is not in it, whatever lies in the folder
 #else
     const int edition = platformHere == blizzardHere ? 0 : platformHere ? 1 : 2;
 #endif
@@ -64,9 +67,9 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
 #ifdef SCIT_BLIZZARD_BUILD
     blizzard_file_ = true;
 #else
-    blizzard_file_ = blizzardHere;
+    blizzard_file_ = blizzardHere && !kDefinitive;
 #endif
-    config_path_ = edition == 2 ? blizzard_path_ : base_dir_ + L"\\scit-enhanced.toml";
+    config_path_ = kDefinitive ? base_dir_ + (CheckRun() ? L"\\santa-rosso.check.toml" : L"\\santa-rosso.toml") : edition == 2 ? blizzard_path_ : base_dir_ + L"\\scit-enhanced.toml";
     auto cfgRes = LoadConfigFile(config_path_);
     config_ = cfgRes.config;
     if (edition == 0 && blizzardHere && there(L"scit-blizzard.toml")) CopyBlizzard(config_, LoadConfigFile(blizzard_path_).config);
@@ -74,7 +77,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
 
     instance::Detect();   // v15: a second copy beside the first (local co-op) gets its own log and saves
     const auto shared=base_dir_+L"\\scit-shared.toml";
-    {
+    if (!kDefinitive) {
         if(there(L"scit-shared.toml")) CopySharedFile(config_,LoadConfigFile(shared));   // v90: World look and controls too
         else if(instance::Index()==0){
             for(const auto& path:{config_path_,blizzard_path_})
@@ -99,11 +102,21 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
     diagnostics::Logger::Instance().Init(base_dir_ + (instance::Index() ? L"\\scit-enhanced.2.log" :
 #ifdef SCIT_BLIZZARD_BUILD
                                          L"\\scit-blizzard.log"
+#elif defined(SCIT_DEFINITIVE_BUILD)
+                                         L"\\santa-rosso.log"
 #else
                                          L"\\scit-enhanced.log"
 #endif
                                          ), logLevel,
                                          config_.max_log_bytes);
+    if (kDefinitive) {
+        if (!cfgRes.loaded_from_file) {   // the first start: the enhanced looks, all of them one row away from the original ones
+            config_.world_enabled = 2;
+            config_.santa_anims = 3;
+            config_.feet_ground = true;
+        }
+        presets::Definitive(config_);
+    }
     if (BlizzardOnly(config_)) {   // v64: the platform game is the original one here, with the fixes and nothing else
         const auto before=config_;
         const auto music = config_.music_source;
@@ -194,6 +207,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         anim::Install();
         gameplay::travel::Install();
         gameplay::random_chapter::Install();
+        gameplay::heroes::Install();
     } else {
         pass_through_ = true;
         log.Log(diagnostics::LogLevel::Warn, "version", "Unknown executable build; engine hooks disabled (safe pass-through).");
@@ -314,6 +328,7 @@ bool PluginMain::SaveConfig() const {
         CopyBlizzard(b, saved);
         SaveConfigFileAtomic(blizzard_path_, b);
     }
+    if (kDefinitive) return SaveConfigFileAtomic(config_path_, saved);
     const auto shared=base_dir_+L"\\scit-shared.toml";
     if(!SaveConfigFileAtomic(shared,saved)) return false;
     return SaveConfigFileAtomic(config_path_, saved);

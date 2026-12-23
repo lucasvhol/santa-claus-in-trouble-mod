@@ -70,7 +70,7 @@ std::wstring RecordsPath() {
     wchar_t exe[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring d = exe;
-    return d.substr(0, d.find_last_of(L"\\/")) + L"\\scit-records.ini";
+    return d.substr(0, d.find_last_of(L"\\/")) + (core::kDefinitive ? core::CheckRun() ? L"\\santa-rosso-records.check.ini" : L"\\santa-rosso-records.ini" : L"\\scit-records.ini");
 }
 std::map<std::string, std::pair<int, double>> LoadRecords() {
     std::map<std::string, std::pair<int, double>> m;

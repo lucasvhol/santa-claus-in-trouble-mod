@@ -1,0 +1,5 @@
+// The Definitive edition's installer: the mod inside it, and its manifest (no administrator rights by default).
+#include <winuser.h>
+1 RT_MANIFEST "@CMAKE_CURRENT_SOURCE_DIR@/native/installer/setup.manifest"
+101 RCDATA "@SCIT_SETUP_DLL@"
+103 RCDATA "@CMAKE_CURRENT_SOURCE_DIR@/LICENSE"

@@ -28,6 +28,8 @@ constexpr uint32_t lArm = 0xAF3C6113, rArm = 0xCB3EF8F0;
 constexpr uint32_t lForearm = 0x8F0F4F55, rForearm = 0xE63E6C4C;
 constexpr uint32_t lClavicle = 0x3C176694, rClavicle = 0x5815FF77;
 constexpr uint32_t ponytail = 0x7EC55A83, ponytail2 = 0x251117FA;
+// The rabbit: his two ears hang on the head by the names of a pony tail. 1 is his right one, 2 his left one.
+constexpr uint32_t ear1 = ponytail, ear2 = 0xE7CC0B39;
 struct Reader {
     const std::string& data;
     size_t pos = 0;
@@ -149,6 +151,21 @@ bool ReadSkeleton(const std::string& bytes,std::vector<Bone>& out,std::string& e
     }catch(const std::exception& e){error=e.what();return false;}
 }
 const Track* Find(const Clip& c,uint32_t bone,uint32_t kind) {for(const Track& t:c.tracks)if(t.bone==bone && t.kind==kind)return &t;return nullptr;}
+Clip Still(const Clip& c,float phase) {
+    Clip out;
+    out.duration=c.duration;out.loop=c.loop;out.events=std::string(4,'\0');
+    for(const Track& t:c.tracks) {
+        out.tracks.push_back({uint32_t(out.times.size()),1,t.kind,t.bone});
+        out.times.push_back(0.f);
+        out.values.push_back({t.kind==1?Unit(Sample(c,t,phase)):Sample(c,t,phase),{0,0,0,0}});
+    }
+    return out;
+}
+bool HasEars(const std::vector<Bone>& bones) {
+    int on=0;
+    for(const Bone& b:bones) if((b.hash==ear1||b.hash==ear2) && b.parent>=0 && bones[size_t(b.parent)].hash==head) ++on;
+    return on==2;
+}
 Vec4 Sample(const Clip& c,const Track& t,float u) {
     if(t.count==1)return c.values[t.first].pose;
     u=std::clamp(u,0.f,1.f);uint32_t a=t.first,b=t.first+t.count-1;
@@ -1485,6 +1502,7 @@ template<class F,class G=Planted> Clip Standing(const Clip& idle,const std::vect
                             {BoneAt(bones,rThigh),BoneAt(bones,rCalf),BoneAt(bones,rFoot),BoneAt(bones,rToe)}};
     for(const auto& l:leg) for(size_t i:l) if(i>=bones.size()) throw std::runtime_error("leg bones not found");
     if(iRoot>=bones.size()||iChest>=bones.size()||iHead>=bones.size()) throw std::runtime_error("body bones not found");
+    const bool ears=HasEars(bones);
     Rig rest{bones,{},{},{},{}};
     for(const Bone& b:bones) {
         const Track *pt=Find(idle,b.hash,0),*rt=Find(idle,b.hash,1);
@@ -1507,9 +1525,13 @@ template<class F,class G=Planted> Clip Standing(const Clip& idle,const std::vect
         int depth=0;
         for(size_t i=0;i<bones.size();++i) {
             if(bones[i].hash==lArm||bones[i].hash==rArm) k.lr[i]=Inverse(Mul(Inverse(k.lr[i]),Axis(1,bones[i].hash==lArm?-b.arms:0.4f*b.arms)));
-            if(bones[i].name.find("Ponytail")!=std::string::npos) { k.lr[i]=Inverse(Mul(Inverse(k.lr[i]),Axis(2,b.hat/float(1+depth)))); ++depth; }
+            if(bones[i].name.find("Ponytail")!=std::string::npos && !ears) { k.lr[i]=Inverse(Mul(Inverse(k.lr[i]),Axis(2,b.hat/float(1+depth)))); ++depth; }
         }
         k.Solve();
+        if(ears) for(size_t i=0;i<bones.size();++i) if(bones[i].name.find("Ponytail")!=std::string::npos) {   // both alike, forward and back
+            depth=bones[size_t(bones[i].parent)].hash==head?0:depth+1;
+            k.SetWorld(i,Mul(About(fwdAxis,0.7f*b.hat/float(1+depth)),k.r[i]));
+        }
         for(int s=0;s<2;++s) {
             if constexpr(!requires { G::still; }) {
                 const Foot f=boots(float(cyclic?j%(samples-1):j)/float(samples-1),s);
@@ -1741,10 +1763,16 @@ Clip MakeJump(const Clip& walk,const Clip& idle,const std::vector<Bone>& bones,b
         return Unit(Inverse(k.lr[i]));
     });
     uint32_t hat=0;
-    for(const Bone& b:bones) if(b.name=="Bip01Ponytail1") hat=b.hash;
+    const bool ears=HasEars(bones);
+    for(const Bone& b:bones) if(!ears && b.name=="Bip01Ponytail1") hat=b.hash;
     AimBones(c,idle,bones,samples,false,[&](float u,std::vector<Aim>& a){
         const float off=1.f-Smooth(0.f,0.2f,u), rise=Smooth(0.04f,0.22f,u)*(1.f-Smooth(0.38f,0.56f,u));
         const float top=Smooth(0.36f,0.52f,u)*(1.f-Smooth(0.56f,0.75f,u)), fall=Smooth(0.55f,0.85f,u);
+        // A rabbit's ears lie back in the rise, float at the top and stand up in the fall: both of them, his left one is number 2.
+        if(ears) for(int side=0;side<2;++side) {
+            const float x=side?1.f:-1.f;
+            a.push_back({side?ear2:ear1,Blend({{off+rise,Dir(.30f*x,.42f,.86f)},{top,Dir(.34f*x,.74f,.58f)},{fall,Dir(.22f*x,.97f,.12f)}}),plus?.85f:.65f});
+        }
         if(plus){
             const float brace=Smooth(.68f,.96f,u);
             a.push_back({lArm,Blend({{off,Dir(.22f,-.65f,-.75f)},{rise,Dir(.4f,.89f,-.2f)},{top,Dir(.94f,.22f,-.24f)},{fall,Dir(.92f,.25f,.22f)},{brace,Dir(.65f,.61f,-.45f)}}),1.f});
@@ -1757,6 +1785,74 @@ Clip MakeJump(const Clip& walk,const Clip& idle,const std::vector<Bone>& bones,b
         a.push_back({lForearm,Blend({{off,Dir(0.1f,0.1f,-1.f)},{rise,Dir(0.1f,0.95f,-0.3f)},{top,Dir(0.7f,0.6f,-0.35f)},{fall,Dir(0.6f,0.8f,-0.1f)}}),0.9f});
         if(hat) a.push_back({hat,Blend({{off+rise,Dir(0.1f,-0.65f,0.75f)},{top,Dir(0.1f,-0.1f,1.f)},{fall,Dir(0.1f,0.6f,0.8f)}}),0.7f});
     });
+    c.loop=0;
+    return c;
+}
+
+// The double jump of a hero with a restless idle (Rosso): one forward turn about his chest, tucked, out of the jump's own
+// rising pose and back into its falling one. Every key is a blend of whole poses, so nothing of the idle shows in it.
+Clip MakeSomersault(const Clip& walk,const Clip& idle,const std::vector<Bone>& bones,bool plus) {
+    const Clip jump=MakeJump(walk,idle,bones,plus);
+    const size_t iRoot=BoneAt(bones,root),iChest=BoneAt(bones,spine1),iHead=BoneAt(bones,head);
+    const size_t leg[2][4]={{BoneAt(bones,lThigh),BoneAt(bones,lCalf),BoneAt(bones,lFoot),BoneAt(bones,lToe)},
+                            {BoneAt(bones,rThigh),BoneAt(bones,rCalf),BoneAt(bones,rFoot),BoneAt(bones,rToe)}};
+    const size_t arm[2][3]={{BoneAt(bones,lArm),BoneAt(bones,lForearm),BoneAt(bones,lForearm)+1},{BoneAt(bones,rArm),BoneAt(bones,rForearm),BoneAt(bones,rForearm)+1}};
+    const auto poseOf=[&](const Clip& c,float u) {
+        Rig k{bones,{},{},{},{}};
+        for(const Bone& b:bones) {
+            const Track *pt=Find(c,b.hash,0),*rt=Find(c,b.hash,1);
+            k.lp.push_back(pt?Sample(c,*pt,u):Vec4{0,0,0,1});
+            k.lr.push_back(rt?Inverse(Unit(Sample(c,*rt,u))):Vec4{0,0,0,1});
+        }
+        k.Solve();
+        return k;
+    };
+    const Vec4 up{0,1,0,0}, tip=Cross(up,Way(0.f)), heelAxis=Cross(Way(0.f),up);
+    const Rig rest=poseOf(idle,0.f);
+    // The tuck: knees to the belly, soles down, chin in, the free hand on the shins; the basket arm stays close.
+    Rig tuck=rest;
+    tuck.SetWorld(iChest,Mul(About(tip,26.f),rest.r[iChest]));
+    tuck.SetWorld(iHead,Mul(About(tip,44.f),rest.r[iHead]));
+    for(int s=0;s<2;++s) {
+        const float open=s?10.f:-10.f, heel=s?24.f:18.f;
+        Vec4 ankle=Add(tuck.p[leg[s][0]],Way(0.f),s?0.125f:0.145f); ankle[1]-=s?0.095f:0.075f;
+        PlantLeg(tuck,rest,leg[s],ankle,Norm3(Add(Way(open),up,0.9f)),1.f);
+        const Vec4 turn=Mul(About(heelAxis,-heel),YawTo(open-Heading(Sub(rest.p[leg[s][3]],rest.p[leg[s][2]]))));
+        tuck.SetWorld(leg[s][2],Mul(turn,rest.r[leg[s][2]]));
+        tuck.SetWorld(leg[s][3],Mul(turn,rest.r[leg[s][3]]));
+        const auto aim=[&](size_t bone,size_t child,const Vec4& to) { tuck.SetWorld(bone,Mul(FromTo(Sub(tuck.p[child],tuck.p[bone]),to),tuck.r[bone])); };
+        aim(arm[s][0],arm[s][1],s?Dir(-.55f,-.62f,-.42f):Dir(.45f,-.66f,-.60f));
+        aim(arm[s][1],arm[s][2],s?Dir(-.05f,-.35f,-.93f):Dir(-.35f,-.45f,-.82f));
+    }
+    if(HasEars(bones)) for(size_t i=0;i<bones.size();++i) if(bones[i].hash==ear1||bones[i].hash==ear2)   // laid back by the turn, level with each other
+        tuck.SetWorld(i,Mul(FromTo(Sub(tuck.p[i+1],tuck.p[i]),Dir(bones[i].hash==ear2?.26f:-.26f,.34f,.90f)),tuck.r[i]));
+    const uint32_t samples=61;
+    std::vector<Rig> keys;
+    for(uint32_t j=0;j<samples;++j) {
+        const float u=float(j)/float(samples-1);
+        Rig k=poseOf(jump,0.12f+0.38f*u);   // it lasts as long as he rises: the top is phase 0.5
+        const Vec4 centre=k.p[iChest];
+        const float in=Smooth(0.f,0.30f,u)*(1.f-Smooth(0.62f,0.98f,u));
+        for(size_t i=0;i<bones.size();++i) k.lr[i]=Nlerp(k.lr[i],tuck.lr[i],in,true);
+        for(size_t i=0;i<bones.size();++i) if(i!=iRoot) for(int c=0;c<3;++c) k.lp[i][c]+=(tuck.lp[i][c]-k.lp[i][c])*in;
+        // The turn gathers speed as he tucks and gives it back as he opens: one curve without a corner in it.
+        const float v=std::clamp((u-0.02f)/0.94f,0.f,1.f), turn=v*v*v*(v*(6.f*v-15.f)+10.f);
+        k.lr[iRoot]=Mul(About(tip,360.f*(0.75f*turn+0.25f*Smooth(0.02f,0.96f,u))),k.lr[iRoot]);
+        k.Solve();
+        const Vec4 off=Sub(centre,k.p[iChest]);
+        for(int c=0;c<3;++c) k.lp[iRoot][c]+=off[c];
+        k.lp[iRoot][1]+=0.12f*std::sin(pi*Smooth(0.f,1.f,u));
+        k.Solve();
+        keys.push_back(std::move(k));
+    }
+    Clip c=Bake(idle,samples,0.6f,false,[&](const Track& t,float u,Vec4 p){
+        const size_t i=BoneAt(bones,t.bone);
+        if(i>=bones.size()) return p;
+        const Rig& k=keys[std::min(samples-1,uint32_t(u*float(samples-1)+0.5f))];
+        if(t.kind==0) { for(int q=0;q<3;++q) p[q]=k.lp[i][q]; return p; }
+        return Unit(Inverse(k.lr[i]));
+    });
+    CloseFullTurn(c,root);
     c.loop=0;
     return c;
 }
@@ -1978,6 +2074,38 @@ SwingKey At(const std::vector<SwingKey>& keys,float u) {
     out.u=u;
     return out;
 }
+// What he carries on his right arm: Santa's sack (four joints from his hand), or Rosso's basket (one piece, hung over the forearm).
+struct Load {
+    std::vector<size_t> sack;
+    size_t basket=0, finger=0, fingers[2]={0,0};
+};
+Load LoadOf(const std::vector<Bone>& bones) {
+    Load l;
+    const auto find=[&](const char* n) { size_t i=0; while(i<bones.size() && bones[i].name!=n) ++i; return i; };
+    for(const char* n:{"Box25","Box26","Box27","Box28"}) if(const size_t i=find(n);i<bones.size()) l.sack.push_back(i);
+    if(l.sack.size()==4) return l;
+    l.sack.clear();
+    l.basket=find("Object01"); l.finger=find("Bip01RFinger2"); l.fingers[0]=find("Bip01RFinger3"); l.fingers[1]=find("Bip01RFinger1");
+    if(std::max({l.basket,l.finger,l.fingers[0],l.fingers[1]})>=bones.size() || bones[l.basket].parent<0) throw std::runtime_error("he carries nothing to swing");
+    return l;
+}
+// The basket's own directions (in its joint's space, from the model): the handle's top, down from there, along the handle.
+constexpr Vec4 kBasketTop{0.0010f,0.0032f,-0.0395f,0}, kBasketDown{-0.0000f,-0.0033f,1.0000f,0}, kBasketAlong{-0.0066f,1.0000f,0.0033f,0};
+// The basket goes into his hand, the handle sliding there from the forearm by `grip`, its bottom flying toward `out` (`side`: to the right of that).
+// turn(0 the hand / 1 the basket, from, to, how far): between two poses.
+template<class F> void SwingBasket(Rig& k,const Rig& rest,const Load& l,size_t hand,const Vec4& out,const Vec4& side,float grip,F turn) {
+    const size_t me=l.basket,par=size_t(k.bones[me].parent);
+    const Vec4 fingers=Sub(rest.p[l.finger],rest.p[hand]), spread=Sub(rest.p[l.fingers[1]],rest.p[l.fingers[0]]), keepHand=k.lr[hand];
+    k.SetWorld(hand,Mul(FrameTurn(fingers,spread,out,Vec4{-side[0],-side[1],-side[2],0}),rest.r[hand]));   // the back of the hand up
+    k.lr[hand]=turn(0,keepHand,k.lr[hand],grip);
+    k.Solve();
+    const Vec4 carried=k.r[me], top=Add(k.p[me],Turn(kBasketTop,carried)), palm=Add(k.p[hand],Sub(k.p[l.finger],k.p[hand]),0.75f);
+    const Vec4 turned=turn(1,carried,Mul(FrameTurn(Turn(kBasketDown,rest.r[me]),Turn(kBasketAlong,rest.r[me]),out,side),rest.r[me]),grip);
+    const Vec4 at=Sub(Add(top,Sub(palm,top),grip),Turn(kBasketTop,turned));
+    k.lp[me]=Turn(Sub(at,k.p[par]),Inverse(k.r[par])); k.lp[me][3]=1.f;
+    k.Solve(me);
+    k.SetWorld(me,turned);
+}
 }
 
 bool IsSwing(int id) { return id==kMvSwipe1 || id==kMvSwipe2 || id==kMvFinish || id==kMvSpinAtk; }
@@ -1988,7 +2116,8 @@ Clip MakeSwing(int id,const Clip& walk,const Clip& idle,const std::vector<Bone>&
     const size_t leg[2][4]={{named("Bip01LThigh"),named("Bip01LCalf"),named("Bip01LFoot"),named("Bip01LToe0")},
                             {named("Bip01RThigh"),named("Bip01RCalf"),named("Bip01RFoot"),named("Bip01RToe0")}};
     const size_t arm[2][3]={{named("Bip01LUpperArm"),named("Bip01LForearm"),named("Bip01LHand")},{named("Bip01RUpperArm"),named("Bip01RForearm"),named("Bip01RHand")}};
-    const size_t sack[4]={named("Box25"),named("Box26"),named("Box27"),named("Box28")};
+    const Load load=LoadOf(bones);
+    const std::vector<size_t>& sack=load.sack;
     const bool turning=id==kMvFinish || id==kMvSpinAtk, air=id==kMvSpinAtk;
     std::vector<SwingKey> keys;
     //       u    w   hips chest pitch down forth  hand reach high   sack rise whip str grip  left reach high   stepL lift stepR heel  hat
@@ -2058,6 +2187,7 @@ Clip MakeSwing(int id,const Clip& walk,const Clip& idle,const std::vector<Bone>&
         k.SetWorld(iHead,Nlerp(Mul(lean,rest.r[iHead]),Mul(Mul(YawTo(0.22f*b.chest),About(tip,0.3f*b.pitch)),run.r[iHead]),w,true));   // eyes on the target
         int depth=0;
         for(size_t i=0;i<bones.size();++i) if(bones[i].name.find("Ponytail")!=std::string::npos) {
+            if(bones[i].hash==ear2) depth=0;   // the other ear begins again
             const float lag=.024f*depth*Smooth(0.f,.18f,u)*(1.f-Smooth(.68f,1.f,u));
             const float hat=At(keys,phase-lag).hat;
             k.lr[i]=Inverse(Mul(Inverse(k.lr[i]),Axis(1,hat/float(1+depth))));
@@ -2085,11 +2215,15 @@ Clip MakeSwing(int id,const Clip& walk,const Clip& idle,const std::vector<Bone>&
         const float g=b.grip;
         PlaceArm(k,rest,arm[1],around(b.hand,b.reach,b.high),Norm3(Add(Way(b.chest+100.f),up,-0.9f)),g);
         // The hand turns with the sack, the sack stretches out from it, its tip a little behind.
-        const Vec4 restOut=Norm3(Sub(rest.p[sack[2]],rest.p[sack[0]])),restSide=Way(270.f),keep=k.lr[arm[1][2]];
-        k.SetWorld(arm[1][2],Mul(FrameTurn(restOut,restSide,out(b.sack,b.rise),Way(b.sack+90.f)),rest.r[arm[1][2]]));
-        k.lr[arm[1][2]]=Nlerp(keep,k.lr[arm[1][2]],g,true);
-        k.Solve();
-        for(int i=0;i<4;++i) {
+        const Vec4 restSide=Way(270.f),keep=k.lr[arm[1][2]];
+        if(sack.empty()) SwingBasket(k,rest,load,arm[1][2],out(b.sack+0.5f*b.whip,b.rise),Way(b.sack+0.5f*b.whip+90.f),g,[](int,const Vec4& a,const Vec4& to,float t) { return Nlerp(a,to,t,true); });
+        else {
+            const Vec4 restOut=Norm3(Sub(rest.p[sack[2]],rest.p[sack[0]]));
+            k.SetWorld(arm[1][2],Mul(FrameTurn(restOut,restSide,out(b.sack,b.rise),Way(b.sack+90.f)),rest.r[arm[1][2]]));
+            k.lr[arm[1][2]]=Nlerp(keep,k.lr[arm[1][2]],g,true);
+            k.Solve();
+        }
+        for(int i=0;i<int(sack.size());++i) {
             const size_t me=sack[i],par=size_t(bones[me].parent);
             const float way=b.sack+b.whip*float(i)/3.f;
             const Vec4 restDir=Norm3(i<3?Sub(rest.p[sack[i+1]],rest.p[me]):Sub(rest.p[me],rest.p[sack[2]])), dir=out(way,b.rise);
@@ -2127,7 +2261,8 @@ Clip MakeDive(int id,const Clip& walk,const Clip& idle,const std::vector<Bone>& 
     const size_t leg[2][4]={{named("Bip01LThigh"),named("Bip01LCalf"),named("Bip01LFoot"),named("Bip01LToe0")},
                             {named("Bip01RThigh"),named("Bip01RCalf"),named("Bip01RFoot"),named("Bip01RToe0")}};
     const size_t arm[2][3]={{named("Bip01LUpperArm"),named("Bip01LForearm"),named("Bip01LHand")},{named("Bip01RUpperArm"),named("Bip01RForearm"),named("Bip01RHand")}};
-    const size_t sack[4]={named("Box25"),named("Box26"),named("Box27"),named("Box28")};
+    const Load load=LoadOf(bones);
+    const std::vector<size_t>& sack=load.sack;
     const Clip jump=MakeJump(walk,idle,bones);
     auto rig=[&](const Clip& c,float u) {
         Rig k{bones,{},{},{},{}};
@@ -2217,7 +2352,7 @@ Clip MakeDive(int id,const Clip& walk,const Clip& idle,const std::vector<Bone>& 
         swing(1,sh1,r1,Norm3(Add(Way(90.f),up,0.4f)),bag);
         // The sack flies straight behind, its tip trailing the hand; on the way out it swings up past him onto the shoulder.
         const Vec4 trail=side>0.5f&&R>0.f?Norm3(Add(dir(1.f,0.f,-0.05f),Way(180.f),0.7f)):dir(1.f,0.22f*(fwd+back),0.06f);
-        const Vec4 restOut=Norm3(Sub(rest.p[sack[2]],rest.p[sack[0]])),restSide=Way(270.f),keep=k.lr[arm[1][2]];
+        const Vec4 restSide=Way(270.f),keep=k.lr[arm[1][2]];
         auto fly=[&](float lag) {   // lag 0 at the hand, 1 at the tip
             const float drop=0.18f*(1.f-Smooth(0.05f+0.10f*lag,0.28f+0.12f*lag,u)), rise=0.75f*past*(1.f-0.35f*lag);
             const float sway=0.05f*lag*std::sin(2.f*pi*1.5f*u);
@@ -2225,10 +2360,14 @@ Clip MakeDive(int id,const Clip& walk,const Clip& idle,const std::vector<Bone>& 
         };
         auto flat=[&](const Vec4& v) { return Norm3(Cross(up,v)); };
         const float stretch=1.f+0.16f*hold(u,0.08f,0.26f,0.5f,0.75f);
-        k.SetWorld(arm[1][2],Mul(FrameTurn(restOut,restSide,fly(0.f),flat(fly(0.f))),rest.r[arm[1][2]]));
-        k.lr[arm[1][2]]=even(4,keep,k.lr[arm[1][2]],bag);
-        k.Solve();
-        for(int i=0;i<4;++i) {
+        if(sack.empty()) SwingBasket(k,rest,load,arm[1][2],fly(0.4f),flat(fly(0.4f)),bag,[&](int i,const Vec4& a,const Vec4& to,float t) { return even(4+size_t(i),a,to,t); });
+        else {
+            const Vec4 restOut=Norm3(Sub(rest.p[sack[2]],rest.p[sack[0]]));
+            k.SetWorld(arm[1][2],Mul(FrameTurn(restOut,restSide,fly(0.f),flat(fly(0.f))),rest.r[arm[1][2]]));
+            k.lr[arm[1][2]]=even(4,keep,k.lr[arm[1][2]],bag);
+            k.Solve();
+        }
+        for(int i=0;i<int(sack.size());++i) {
             const size_t me=sack[i],par=size_t(bones[me].parent);
             const Vec4 to=fly(float(i)/3.f), restDir=Norm3(i<3?Sub(rest.p[sack[i+1]],rest.p[me]):Sub(rest.p[me],rest.p[sack[2]]));
             if(i) {
@@ -2241,6 +2380,7 @@ Clip MakeDive(int id,const Clip& walk,const Clip& idle,const std::vector<Bone>& 
         // The hat streams behind, then flops up past his head.
         int depth=0;
         for(size_t i=0;i+1<bones.size();++i) if(bones[i].name.find("Ponytail")!=std::string::npos) {
+            if(bones[i].hash==ear2) depth=0;
             size_t child=bones.size();
             for(size_t q=0;q<bones.size();++q) if(bones[q].parent==int(i)) { child=q; break; }
             const Vec4 now=child<bones.size()?Sub(k.p[child],k.p[i]):Turn(Sub(rest.p[i],rest.p[size_t(bones[i].parent)]),Mul(k.r[i],Inverse(rest.r[i])));

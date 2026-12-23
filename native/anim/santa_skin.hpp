@@ -70,6 +70,7 @@ size_t PolishBoots(std::vector<uint8_t>& rgba, uint32_t w, uint32_t h, const std
 // ---- the mesh (checks) ----
 struct SkinPart {
     uint32_t vertices = 0, triangles = 0;
+    size_t vertexAt = 0, skinAt = 0;           // where the file has its 32-byte vertices and its 8-byte weights and bones
     std::vector<std::array<float, 3>> pos;
     std::vector<std::array<uint8_t, 4>> weight, bone;
     std::vector<std::array<float, 3>> nrm;

@@ -9,6 +9,7 @@
 #include "gameplay/gameplay_qol.hpp"
 #include "gameplay/moves.hpp"
 #include "gameplay/analog_move.hpp"
+#include "gameplay/camera_control.hpp"
 #include "gameplay/travel.hpp"
 #include "gameplay/adventure.hpp"
 #include "menu/native_menu.hpp"
@@ -74,18 +75,18 @@ DWORD WINAPI Hooked_XInputGetState(DWORD dwUserIndex, XINPUT_STATE* pState) {
         if (dwUserIndex != 0 || !pState || !menu::TestPad(test)) return ERROR_DEVICE_NOT_CONNECTED;
         static DWORD packet = 0;
         static WORD was = 0;
-        if (test != was) { was = test; ++packet; }
+        if (test != was || menu::TestAhead()) { was = test; ++packet; }
         *pState = {};
         pState->dwPacketNumber = packet;
-        pState->Gamepad.wButtons = test;
+        pState->Gamepad.wButtons = test; if (menu::TestAhead()) pState->Gamepad.sThumbLY = 32767;
         res = ERROR_SUCCESS;
     } else {
         res = ReadPad(orig, real, pState);
         if (dwUserIndex == 0 && pState && menu::TestPad(test)) {   // v17: the menu tour's controller check
             const DWORD packet = pState->dwPacketNumber;
             *pState = {};
-            pState->dwPacketNumber = packet + 1 + test;
-            pState->Gamepad.wButtons = test;
+            pState->dwPacketNumber = packet + 1 + test + (menu::TestAhead() ? GetTickCount() : 0);
+            pState->Gamepad.wButtons = test; if (menu::TestAhead()) pState->Gamepad.sThumbLY = 32767;
             res = ERROR_SUCCESS;
         }
     }
@@ -94,7 +95,7 @@ DWORD WINAPI Hooked_XInputGetState(DWORD dwUserIndex, XINPUT_STATE* pState) {
         auto& im = InputManager::Instance();
         im.FeedGamepad(dwUserIndex, pState->Gamepad.wButtons);
         if (dwUserIndex == 0) menu::FeedPad(pState->Gamepad.wButtons);
-        if (dwUserIndex == 0) menu::FeedStick(pState->Gamepad.sThumbLY);
+        if (dwUserIndex == 0) menu::FeedStick(pState->Gamepad.sThumbLY, pState->Gamepad.sThumbLX);
         if (dwUserIndex == 0) gameplay::travel::FeedPad(pState->Gamepad.wButtons);
         if (dwUserIndex == 0) gameplay::moves::OnPad(pState->Gamepad);
         const bool blocked = im.ShouldBlockGamepad();
@@ -188,7 +189,7 @@ HRESULT STDMETHODCALLTYPE Hooked_DIDev_GetDeviceState(void* self, DWORD cbData, 
         } else if (cbData == 16 || cbData == 20) {
             // DIMOUSESTATE / DIMOUSESTATE2 begin with LONG lX, lY, lZ
             auto* axes = static_cast<LONG*>(lpvData);
-            if (!overlayOpen) gameplay::analog::AddMouse(axes[0]);
+            if (!overlayOpen) { gameplay::analog::AddMouse(axes[0]); gameplay::LookMouse(axes[1]); }
             if (overlayOpen) {
                 std::memset(lpvData, 0, cbData);
             } else if (cfg.controls_enabled && !shooter::Active() && std::fabs(cfg.mouse_sensitivity - 1.0f) > 0.01f) {

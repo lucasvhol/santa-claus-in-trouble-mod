@@ -107,6 +107,8 @@ pub struct PartnerPresence {
     pub down: bool,
     pub dying: bool,
     pub used: u8,
+    /// The last byte of the pose they sent (the Definitive edition: who they play as), 255: none.
+    pub tag: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -298,10 +300,8 @@ impl Core {
     pub fn set_level(&mut self, at: Where, start: [f32; 3], elems: &[(u32, ElemKind, [f32; 3], bool)]) {
         let l = Level::new(at, start, elems);
         self.log(format!(
-            "level {}-{}{}: {} shared elements tracked",
-            at.episode,
-            at.level,
-            if at.hard != 0 { " (Hard)" } else { "" },
+            "{}: {} shared elements tracked",
+            at.label(),
             l.items.len()
         ));
         self.team.new_level(start, Some(&l));
@@ -407,7 +407,7 @@ impl Core {
                 down: self.team.down(),
                 dying: inp.in_level && inp.dying,
                 used: self.team.used,
-                pose: if inp.in_level { inp.pose.clone() } else { Vec::new() },
+                pose: inp.pose.clone(),
             };
             self.send(body);
         }
@@ -588,7 +588,7 @@ impl Core {
                         self.send(Body::LifeCount { count: self.lives_seen as i16 });
                     }
                 }
-                self.partner_last = Some(PartnerPresence { at, in_level: their_in, pos, yaw, airborne, down, dying, used });
+                self.partner_last = Some(PartnerPresence { at, in_level: their_in, pos, yaw, airborne, down, dying, used, tag: pose.last().copied().unwrap_or(255) });
                 if their_in {
                     self.trail.add_sample(Sample { t: now, pos, yaw, pose });
                 }
@@ -722,7 +722,7 @@ impl Core {
         if self.inp.in_level {
             if self.inp.at != lead && now - self.last_elsewhere > 20.0 {
                 self.last_elsewhere = now;
-                self.notify(format!("{} is in level {}-{} - quit to the menu to join", self.name, lead.episode, lead.level), 6.0);
+                self.notify(format!("{} is in {} - quit to the menu to join", self.name, lead.label()), 6.0);
             }
             return;
         }
@@ -737,7 +737,7 @@ impl Core {
         if !(1..=SPECIAL_EPISODE).contains(&lead.episode) || !(1..=9).contains(&lead.level) {
             return;
         }
-        self.log(format!("following {} into level {}-{}", self.name, lead.episode, lead.level));
+        self.log(format!("following {} into {}", self.name, lead.label()));
         self.out.push_back(Cmd::StartLevel { at: lead });
     }
 

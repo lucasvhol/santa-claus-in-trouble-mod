@@ -86,10 +86,12 @@ bool GameData::Open(const std::wstring& dir, std::string& err) {
     if (!data_.Open(dir + L"\\data_win32.pak")) { err = "data_win32.pak missing"; return false; }
     if (!assets_.Open(dir + L"\\data_assets_win32.pak")) { err = "data_assets_win32.pak missing"; return false; }
     if (!textures_.Open(dir + L"\\data_textures_win32.pak")) { err = "data_textures_win32.pak missing"; return false; }
+    audio_.Open(dir + L"\\data_audio_win32.pak");   // only the importer reads from it
     return true;
 }
 
 bool GameData::Read(const std::string& name, std::string& out) const {
+    if (name.rfind("audio/", 0) == 0) return audio_.Read(name, out);
     if (name.rfind("assets/", 0) == 0) return assets_.Read(name, out);
     if (name.rfind("textures/", 0) == 0) return textures_.Read(name, out);
     return data_.Read(name, out);

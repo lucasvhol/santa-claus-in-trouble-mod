@@ -256,6 +256,11 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
 
         if (section == "General") {
             if(key=="plus_suit") res.config.plusSuit=ParseBool(val,&ok);
+            else if (key == "hero") res.config.hero = std::clamp(ParseInt(val, &ok), 0, 2);
+            else if (key == "santa_look") res.config.santa_look = std::clamp(ParseInt(val, &ok), 0, 2);
+            else if (key == "rosso_look") res.config.rosso_look = std::clamp(ParseInt(val, &ok), 0, 1);
+            else if (key == "rosso_sky") res.config.rosso_sky = ParseBool(val, &ok);
+            else if (key == "santa_sky") res.config.santa_sky = ParseBool(val, &ok);
             else if(key=="combined_menu") res.config.combinedMenu=ParseBool(val,&ok);
             else if(key=="unified_audio") res.config.unifiedAudio=ParseBool(val,&ok);
             else if(key=="hud_size") res.config.hudSize=std::clamp(ParseFloat(val,&ok),.7f,1.4f);
@@ -297,6 +302,9 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             else if (key == "camera_recenter_key") res.config.camera_recenter_key = uval;
             else if (key == "camera_smoothing") res.config.camera_smoothing = std::clamp(ParseFloat(val, &ok), 0.0f, 1.0f);
             else if (key == "camera_distance") res.config.camera_distance = std::clamp(ParseFloat(val, &ok), 0.5f, 2.0f);
+            else if (key == "first_person") res.config.first_person = ParseBool(val, &ok);
+            else if (key == "camera_look") res.config.camera_look = ParseBool(val, &ok);
+            else if (key == "camera_follow") res.config.camera_follow = std::clamp(ParseFloat(val, &ok), 0.0f, 3.0f);
             else if (key == "camera_height") res.config.camera_height = std::clamp(ParseFloat(val, &ok), 0.5f, 2.0f);
             else res.warnings.push_back("Unknown key [Camera]." + key);
         } else if (section == "Controls") {
@@ -419,7 +427,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             else if (key == "present_combo") res.config.present_combo = ParseBool(val, &ok);
             else if (key == "ta_target_factor") res.config.ta_target_factor = std::clamp(ParseFloat(val, &ok), 0.5f, 2.0f);
             else if (key == "random_replay") res.config.random_replay = ParseBool(val, &ok);
-            else if (key == "chapter_levels") res.config.chapter_levels = std::clamp(ParseInt(val, &ok), 0, 5);
+            else if (key == "chapter_levels") res.config.chapter_levels = std::clamp(ParseInt(val, &ok), 0, kDefinitive ? 8 : 6);
             else if (key == "chapter_tone") res.config.chapter_tone = ParseBool(val, &ok);
             else if (key == "hard_new") res.config.hard_new = ParseBool(val, &ok);
             else if (key == "ta_ghost") res.config.ta_ghost = ParseBool(val, &ok);
@@ -449,7 +457,9 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             else if (key == "interface_volume") res.config.interface_volume = ParseFloat(val, &ok);
             else if (key == "ambient_volume") res.config.ambient_volume = ParseFloat(val, &ok);
             else if (key == "voices_volume") res.config.voices_volume = ParseFloat(val, &ok);
-            else if (key == "music_source") res.config.music_source = std::clamp(ParseInt(val, &ok), 0, 8);
+            else if (key == "sound_source") res.config.sound_source = std::clamp(ParseInt(val, &ok), 0, 3);
+            else if (key == "collectibles") res.config.collectibles = std::clamp(ParseInt(val, &ok), 0, 3);
+            else if (key == "music_source") res.config.music_source = std::clamp(ParseInt(val, &ok), 0, kDefinitive ? 10 : 8);
             else if (key == "music_shuffle") res.config.music_shuffle = ParseBool(val, &ok);
             else if (key == "music_mute") res.config.music_mute = ParseBool(val, &ok);
             else if (key == "music_midi_boost") res.config.music_midi_boost = std::clamp(ParseFloat(val, &ok), 0.5f, 2.0f);
@@ -537,6 +547,8 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "# SCIT HD Enhanced Configuration\n\n";
     out << "[General]\n";
     out << "plus_suit = " << (cfg.plusSuit?"true":"false") << "\n";
+    if (kDefinitive) out << "hero = " << cfg.hero << "\nsanta_look = " << cfg.santa_look << "\nrosso_look = " << cfg.rosso_look
+                         << "\nrosso_sky = " << (cfg.rosso_sky ? "true" : "false") << "\nsanta_sky = " << (cfg.santa_sky ? "true" : "false") << "\n";
     out << "combined_menu = " << (cfg.combinedMenu?"true":"false") << "\nunified_audio = " << (cfg.unifiedAudio?"true":"false") << "\n";
     out << "hud_size = " << cfg.hudSize << "\nhud_alpha = " << cfg.hudAlpha << "\nbar_time = " << cfg.barTime
         << "\nweapon_sway = " << cfg.swayAmount << "\ndamage_arrows = " << (cfg.damageArrows?"true":"false")
@@ -572,7 +584,10 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "camera_recenter_key = \"" << cfg.camera_recenter_key << "\"\n";
     out << "camera_smoothing = " << cfg.camera_smoothing << "\n";
     out << "camera_distance = " << cfg.camera_distance << "\n";
-    out << "camera_height = " << cfg.camera_height << "\n\n";
+    out << "camera_height = " << cfg.camera_height << "\n";
+    out << "first_person = " << (cfg.first_person ? "true" : "false") << "\n";
+    out << "camera_look = " << (cfg.camera_look ? "true" : "false") << "\n";
+    out << "camera_follow = " << cfg.camera_follow << "\n\n";
 
     out << "[Controls]\n";
     out << "enabled = " << (cfg.controls_enabled ? "true" : "false") << "\n";
@@ -708,6 +723,7 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "interface_volume = " << cfg.interface_volume << "\n";
     out << "ambient_volume = " << cfg.ambient_volume << "\n";
     out << "voices_volume = " << cfg.voices_volume << "\n";
+    if (kDefinitive) out << "sound_source = " << cfg.sound_source << "\ncollectibles = " << cfg.collectibles << "\n";
     out << "music_source = " << cfg.music_source << "\n";
     out << "music_shuffle = " << (cfg.music_shuffle ? "true" : "false") << "\n";
     out << "music_mute = " << (cfg.music_mute ? "true" : "false") << "\n";

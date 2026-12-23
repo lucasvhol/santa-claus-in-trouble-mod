@@ -1,8 +1,11 @@
 #include "rendering/backdrop_math.hpp"
 #include "rendering/backdrop_plan.hpp"
+#include "performance/watchdog.hpp"
+#include "gameplay/collectibles.hpp"
 #include "gameplay/hazard_models.hpp"
 #include "gameplay/hazards.hpp"
 #include "gameplay/snow_fx.hpp"
+#include "anim/first_hands.hpp"
 #include "core/weapon_view.hpp"
 #include "gameplay/random_chapter.hpp"
 #include "gameplay/safe_start.hpp"
@@ -13,6 +16,7 @@
 #include "shooter/shooter_math.hpp"
 #include "shooter/view_mesh.hpp"
 #include "menu/menu_files.hpp"
+#include "rendering/banners.hpp"
 #include "core/play_styles.hpp"
 #include "menu/focus_grid.hpp"
 #include "input/key_hold.hpp"
@@ -21,6 +25,8 @@
 #include "gameplay/lock_math.hpp"
 #include "gameplay/team_math.hpp"
 #include "gameplay/modes.hpp"
+#include <atomic>
+#include <thread>
 #include <functional>
 #include <filesystem>
 #include <fstream>
@@ -54,6 +60,9 @@
 #include "core/version_text.hpp"
 #include "core/score_guard.hpp"
 #include "installer/setup_core.hpp"
+#include "installer/definitive_core.hpp"
+#include "menu/level_stories.hpp"
+#include "menu/title_case.hpp"
 #include "net/local_link.hpp"
 #include "anim/santa_skin.hpp"
 #include "game/game_api.hpp"
@@ -163,11 +172,33 @@ int TestConfigAndLeaderboard() {
         c2.camera_distance = 1.2f;
         c2.camera_height = 0.8f;
         c2.camera_smoothing = 0.33f;
+        c2.first_person = true;
         const auto back = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c2));
         CHECK(std::fabs(back.config.santa_speed - 1.3f) < 1e-4f);
         CHECK(std::fabs(back.config.camera_distance - 1.2f) < 1e-4f);
         CHECK(std::fabs(back.config.camera_height - 0.8f) < 1e-4f);
         CHECK(std::fabs(back.config.camera_smoothing - 0.33f) < 1e-4f);
+        CHECK(back.config.first_person && !scit::core::ModConfig{}.first_person);
+        for (int i = 0; i < scit::core::presets::Count(); ++i) { auto c3 = c2; scit::core::presets::Apply(c3, i); CHECK(!c3.first_person); }   // a preset sets everything
+        {   // the first-person hands: a clip with nothing in it leaves the arm at its place; the right hand is the left one in a mirror
+            namespace fh = scit::anim::hands;
+            fh::Rig r;
+            const char* names[] = { "Bip01Spine1", "Bip01LUpperArm", "Bip01LForearm", "Bip01LHand", "Bip01RUpperArm" };
+            const int parents[] = { -1, 0, 1, 2, 0 };
+            for (int i = 0; i < 5; ++i) { r.bones.push_back({ uint32_t(i + 1), parents[i], names[i] }); r.inverse.push_back({ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }); }
+            CHECK(fh::Prepare(r) && r.upper == 1 && !r.arm[0] && r.arm[1] && r.arm[3] && !r.arm[4]);
+            const fh::Place at;
+            const auto left = fh::Pose(r, {}, at, false), right = fh::Pose(r, {}, at, true);
+            CHECK(left.size() == 5 && std::fabs(left[3].r[0][3] - at.x) < 1e-4f && std::fabs(left[3].r[1][3] - at.y) < 1e-4f && std::fabs(left[3].r[2][3] - at.z) < 1e-4f);
+            for (size_t b = 0; b < 5; ++b)
+                for (int i = 0; i < 3; ++i) for (int j = 0; j < 4; ++j) CHECK(std::fabs(right[b].r[i][j] - (i ? 1.f : -1.f) * left[b].r[i][j]) < 1e-4f);
+            CHECK(std::fabs(left[0].r[0][0] - left[1].r[0][0]) < 1e-6f);   // what is no arm goes with the upper arm
+            scit::anim::skin::SkinPart p;
+            p.bone = { { 1, 0, 0, 0 }, { 2, 0, 0, 0 }, { 3, 0, 0, 0 }, { 0, 1, 0, 0 } };
+            p.weight = { { 255, 0, 0, 0 }, { 255, 0, 0, 0 }, { 255, 0, 0, 0 }, { 200, 55, 0, 0 } };
+            p.index = { 0, 1, 2, 1, 2, 3 };
+            CHECK(fh::Triangles(r, p) == (std::vector<uint16_t>{ 0, 1, 2 }));
+        }
         {   // v80: the cane's tricks: it leaves his fist and is back in it exactly, after whole turns; never below his fist
             namespace vm = scit::shooter::vm;
             for (int trick = 1; trick <= 4; ++trick) {
@@ -518,7 +549,8 @@ int TestMenuFiles() {
         return ok;
     };
     const auto many = [](std::vector<std::string> to, const std::string& n, int from, int count) { for (int i = 0; i < count; ++i) to.push_back(n + std::to_string(from + i)); return to; };
-    CHECK(view("Blizzard campaigns", { "FrameCampaign" }, many({}, "Set", 0, 6), { "TitleSets", "Help", "Note", "Back" }));
+    CHECK(view("Blizzard campaigns", { "FrameCampaign" }, many({}, "Set", 0, 7), { "TitleSets", "Help", "Note", "Back" }));
+    CHECK(view("Rosso's chapters", { "FrameSix" }, many({}, "Set", 0, 6), { "TitleSets", "Help", "Note", "Back" }));
     CHECK(view("Blizzard chapters", { "FrameChapters" }, many({}, "Set", 0, 5), { "TitleSets", "Help", "Note", "Back" }));
     CHECK(view("levels", { "FrameSets" }, many({}, "Set", 0, scit::menu::kSetRows), { "TitleSets", "Help", "Note", "Back" }));
     for (int n = 1; n <= 8; ++n) {
@@ -573,10 +605,12 @@ int TestMenuFiles() {
         for(int edition:{4,5}){
             CHECK(scit::menu::BuildMenuFiles(ctx,cui,c3,u3,edition).ok);
             auto platform=windows(u3);
-            CHECK(platform["MainMenu"].size()==8);
+            const bool coop=scit::core::kDefinitive && edition==4;   // it has a Co-op button of its own
+            CHECK(platform["MainMenu"].size()==(coop?9u:8u));
             for(auto& e:platform["MainMenu"]){
                 if(e.name=="Options")CHECK(e.cmd==scit::menu::kCmdModOptionsMain);
                 if(e.name=="ModOptions")CHECK(edition==4 && e.cmd==0x45);
+                if(e.name=="Coop")CHECK(coop && e.cmd==uint32_t(scit::menu::kCmdCoopMain));
                 if(e.name=="Blizzard")CHECK(edition==5 && e.cmd==scit::menu::kCmdBlizzard);
             }
         }
@@ -677,7 +711,7 @@ int TestSkinAndConfigV5() {
         const DWORD ps[] = { 0xFFFF0300, 0x0002FFFE, 0x0000FFFF, 1, 0x02000001, 0x800F0800, 0x90E40000, 0x0000FFFF, 7 };
         CHECK(sa::CodeLength(ps, 9) == 8 && sa::CodeLength(ps, 7) == 0 && sa::CodeLength(ps + 1, 8) == 0);
     }
-    CHECK(scit::core::ParseConfigToml("[Audio]\nmusic_source = 42\n").config.music_source == 8);
+    CHECK(scit::core::ParseConfigToml("[Audio]\nmusic_source = 42\n").config.music_source == (scit::core::kDefinitive ? 10 : 8));
     CHECK(scit::core::ParseConfigToml("[Audio]\nmusic_midi_boost = 9.0\n").config.music_midi_boost == 2.0f);
     return 0;
 }
@@ -787,7 +821,7 @@ int TestMenuV17() {
         wchar_t me[MAX_PATH]{};
         GetModuleFileNameW(nullptr, me, MAX_PATH);
         std::wstring at = me;
-        at = at.substr(0, at.find_last_of(L"\\/")) + L"\\scit-records.ini";
+        at = at.substr(0, at.find_last_of(L"\\/")) + (scit::core::kDefinitive ? L"\\santa-rosso-records.ini" : L"\\scit-records.ini");
         std::ofstream(at) << "hard_21_2_0 = 1 61.5\nhard_1_2_0 = 4 99\nlevel_2_2_4 = 0 50\n";
         namespace gm = scit::gameplay::modes;
         CHECK(gm::BestRank(21, 0, 2, 0) == 1 && gm::BestRank(1, 0, 2, 0) == 4 && gm::BestRank(0, 2, 2, 4) == 0);
@@ -799,6 +833,8 @@ int TestMenuV17() {
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring dir = exe;
     for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));
+    wchar_t given[MAX_PATH]{};   // SCIT_GAME_DIR: a game copy that is not three folders up
+    if (GetEnvironmentVariableW(L"SCIT_GAME_DIR", given, MAX_PATH)) dir = given;
     std::string jff;
     namespace gf = scit::overlay::gamefont;
     gf::Font font;
@@ -1471,6 +1507,21 @@ int TestMoveClips() {
         CHECK(go < 0.008f && spin < 0.008f && low > -0.01f);
     }
     for (int i = 0; i < santa_anim::kStCount; ++i) if (check(santa_anim::MakeStand(idle, bones, i), "stand")) return 1;
+    for (bool plus : { false, true }) if (check(santa_anim::MakeSomersault(walk, idle, bones, plus), "somersault")) return 1;
+    {   // the Definitive edition's flip: an idle that never stands still must not show in it (Rosso shook)
+        santa_anim::Clip restless = idle;
+        for (const auto& t : restless.tracks) if (t.kind == 1) for (uint32_t k = 1; k < t.count; ++k) restless.values[t.first + k].pose = { 0.38f, 0.f, 0.f, 0.925f };
+        const auto calm = santa_anim::MakeSomersault(walk, idle, bones), other = santa_anim::MakeSomersault(walk, restless, bones);
+        CHECK(calm.values.size() == other.values.size());
+        float most = 0.f, step = 0.f;
+        for (int k = 0; k <= 60; ++k) {
+            const auto a = santa_anim::JointPositions(calm, bones, std::min(0.999f, k / 60.f)), b = santa_anim::JointPositions(other, bones, std::min(0.999f, k / 60.f));
+            const auto n = santa_anim::JointPositions(calm, bones, std::min(0.999f, (k + 1) / 60.f));
+            for (size_t i = 0; i < a.size(); ++i) for (int c = 0; c < 3; ++c) { most = std::max(most, std::fabs(a[i][c] - b[i][c])); step = std::max(step, std::fabs(a[i][c] - n[i][c])); }
+        }
+        std::printf("  anim: the flip differs %.4f with a restless idle, a joint moves %.3f a step at most\n", double(most), double(step));
+        CHECK(most < 0.002f && step < 0.2f);
+    }
     if (check(santa_anim::MakeJump(walk, idle, bones), "jump") || check(santa_anim::MakeMove(santa_anim::kMvJump3, idle, bones), "flip")) return 1;
     // v19.1: the ledge clips. Hanging, the hands stay on the edge; along it, each holds on while the body goes by.
     {
@@ -1763,6 +1814,7 @@ int TestStylesV7() {
                 h.santa_anims = h.santa_anims == 2 ? 1 : 2;
                 CHECK((st::Now(h) == to) == (to > 1));
                 if (c.game_mode != 5) for (int d : { 1, 2, 3 }) { h = c; ps::SetDifficulty(h, d); CHECK((st::Now(h) == to) == (to > 1)); }
+                h = c; h.first_person = true; CHECK((st::Now(h) == to) == (to > 1));
                 h = c; h.santa_speed = 1.5f; CHECK(st::Now(h) == -1);
                 h = c; h.game_mode = 1; CHECK(st::Now(h) == -1);
             }
@@ -2005,6 +2057,18 @@ int TestCreatures() {
     }
     CHECK(br::Hits(1, true, 0) == 2 && br::Hits(2, true, 0) == 3 && br::Hits(14, true, 0) == 4 && br::Hits(367, true, 0) == 6);
     CHECK(br::Hits(367, false, 0) == 1 && br::Hits(367, false, 2) == 3 && br::Hits(5, true, 1) == 3);
+    {   // Rosso's creatures: each has a kind of the game's, with its job, and only what goes on foot leaves its path
+        namespace en = scit::shooter::enemy;
+        for (uint32_t id : { 501u, 502u, 503u, 506u, 507u, 508u, 509u, 510u, 511u, 512u, 513u, 514u, 515u, 516u, 762u, 763u, 764u, 765u, 766u, 862u }) CHECK(br::KindOf(id) != id && br::KindOf(id) < 401);
+        for (uint32_t id = 0; id < 401; ++id) CHECK(br::KindOf(id) == id);
+        for (uint32_t id : { 717u, 723u, 743u, 1068u, 500u }) CHECK(br::KindOf(id) == id && !br::Walker(id));   // his traps are no creatures
+        for (uint32_t id : { 506u, 507u, 508u, 509u, 510u, 514u, 516u, 762u, 764u, 766u }) CHECK(br::Walker(br::KindOf(id)));
+        for (uint32_t id : { 501u, 511u, 512u, 513u, 515u, 763u, 862u }) CHECK(!br::Walker(br::KindOf(id)));
+        CHECK(en::RoleOf(br::KindOf(508), false) == en::Role::Leaper && en::RoleOf(br::KindOf(506), false) == en::Role::Rusher && en::RoleOf(br::KindOf(514), false) == en::Role::Roller &&
+              en::RoleOf(br::KindOf(764), false) == en::Role::Brute && en::RoleOf(br::KindOf(513), false) == en::Role::Flyer && en::RoleOf(br::KindOf(502), true) == en::Role::Thrower);
+        CHECK(br::Hits(br::KindOf(765), true, 0) == 6 && br::Hits(br::KindOf(508), true, 0) == 2 && br::ComboOf(br::KindOf(764)) == 3);
+        CHECK(std::string(br::VoiceOf(506)) == "RR_Egg" && std::string(br::VoiceOf(510)) == "RR_Carrot" && std::string(br::VoiceOf(2)) == "Goblin_Idle");
+    }
     CHECK(br::Walker(2) && br::Walker(400) && !br::Walker(9) && !br::Walker(12) && !br::Walker(5) && !br::Walker(397));
     CHECK(br::ChaseSpeed(1.2f) == 2.5f && std::fabs(br::ChaseSpeed(1.9f) - 2.66f) < 0.01f && br::ChaseSpeed(9.f) == 9.f && br::LungeSpeed(12.f) == 8.f);
     CHECK(std::fabs(br::Yaw({ 0.f, 0.f, 1.f }) - 180.f) < 0.01f && std::fabs(br::Yaw({ 1.f, 0.f, 0.f }) - 90.f) < 0.01f);
@@ -2838,7 +2902,210 @@ int TestCreatures() {
         }
         CHECK(sfx::GroupOf(sfx::Id::ShotRifle) == sfx::Group::Weapons && sfx::GroupOf(sfx::Id::Kill) == sfx::Group::Hits && sfx::GroupOf(sfx::Id::Ammo) == sfx::Group::Pickups);
     }
-    {   // v40: the menu: every setting once, at most 8 rows a page (v91: once in each section of a list that scrolls)
+    if (scit::core::kDefinitive) {   // the Definitive edition's menu: Play and seven lists: looks, speed, camera, screen, sound, and the moves (off at first)
+        std::vector<std::wstring> named;
+        size_t pages = 0;
+        for (const auto& m : scit::menu::Outline()) {
+            ++pages;
+            std::printf("  %ls: %d rows\n", m.page.c_str(), int(m.rows.size()));
+            CHECK(m.scrolls || (m.page == L"Co-op" ? m.shown : int(m.rows.size())) <= 8);   // Co-op: friends, or the session, never both
+            if (m.scrolls) CHECK(m.buttons == 0 && !m.headers.empty() && m.headers.front());
+            else if (m.page == L"Play") CHECK(m.buttons == 0 && int(m.rows.size()) == scit::menu::kPlayRows);   // below the five heroes
+            else if (m.page == L"Characters") CHECK(m.buttons == 0 && int(m.rows.size()) == scit::menu::kCastRows);   // below the heroes' cards
+            else if (m.page == L"Co-op") CHECK(m.buttons == 0 && m.shown >= 1 && m.shown <= scit::menu::kPlayRows);   // the lobby: below the two players
+            else if (m.group == L"Co-op") CHECK(m.buttons == 0);
+            else {   // one of the places the menu has for its buttons
+                bool fits = false;
+                for (int b = 0; b < scit::menu::kButtonSets; ++b) fits |= int(m.rows.size()) - m.buttons == scit::menu::kButtonAfter[b] && m.buttons <= scit::menu::kButtonMost[b];
+                CHECK(m.buttons > 0 && fits);
+            }
+            for (size_t i = 0; i < m.rows.size(); ++i) {
+                if (m.headers[i] || m.rows[i].empty()) continue;   // (a friend's row has his name)
+                if (m.rows[i] != scit::menu::TitleCase(m.rows[i])) std::fprintf(stderr, "Written another way: %ls\n", m.rows[i].c_str());
+                CHECK(m.rows[i] == scit::menu::TitleCase(m.rows[i]));
+                const std::wstring key = (m.page == L"Co-op" ? std::wstring(L"Lobby") : m.group) + L"/" + m.rows[i];   // the lobby repeats what is chosen before a game
+                std::printf("    %ls\n", key.c_str());
+                CHECK(std::find(named.begin(), named.end(), key) == named.end());
+                named.push_back(key);
+            }
+        }
+        CHECK(pages == 11);
+        for (const wchar_t* k : { L"Play/Speed", L"Play/Camera", L"Play/Scenery", L"Play/Collectibles", L"General/Play As", L"General/Graphics", L"Characters/Suit Colour", L"Characters/Animations", L"Characters/Natural Footing",
+                                  L"World/Scenery", L"World/Full Sky", L"World/Valley Mist", L"World/Snowy Valley", L"World/Santa's Levels", L"World/Rosso's Levels", L"Camera & Controls/Field of View", L"Display/Screen Mode",
+                                  L"Camera & Controls/Camera", L"Camera & Controls/Smooth Follow", L"Camera & Controls/Look Up and Down", L"Camera & Controls/Swing Back",
+                                  L"Sound/Music", L"Sound/Soundtrack", L"Moves/Movement", L"Moves/Dash (RB/Shift)", L"Moves/Dash Style", L"Moves/Attack (X/F)",
+                                  L"Moves/Bounce on Creatures", L"Moves/Finder (LB/Tab)", L"Lobby/Play As", L"Lobby/Co-op Style", L"Lobby/Friends Can Join", L"Lobby/Stop Playing Together", L"Co-op/Co-op Style", L"Co-op/Levels" }) {
+            if (std::find(named.begin(), named.end(), k) == named.end()) std::fprintf(stderr, "Missing menu entry: %ls\n", k);
+            CHECK(std::find(named.begin(), named.end(), k) != named.end());
+        }
+        for (const auto& [from, to] : std::initializer_list<std::pair<const wchar_t*, const wchar_t*>>{
+                 { L"back to main menu", L"Back to Main Menu" }, { L"144 fps", L"144 fps" }, { L"1280 x 720", L"1280 x 720" }, { L"Dash (RB/Shift)", L"Dash (RB/Shift)" }, { L"co-op style", L"Co-op Style" },
+                 { L"Esc: back", L"Esc: Back" }, { L"the way up", L"The Way Up" }, { L"Play as", L"Play As" }, { L"3 per level", L"3 per Level" }, { L"", L"" }, { L"Rosso's levels", L"Rosso's Levels" } })
+            CHECK(scit::menu::TitleCase(std::wstring(from)) == to);
+        // Whatever an older settings file asks for: the games' own rules, with the looks and the speed kept.
+        scit::core::ModConfig c;
+        scit::core::presets::Apply(c, scit::core::presets::Count() - 1);
+        c.santa_speed = 1.25f; c.hero = 2; c.rosso_look = 0; c.chapter_levels = 6; c.world_enabled = 2;
+        scit::core::presets::Definitive(c);
+        CHECK(c.game_mode == 0);
+        {   // the moves: off in a new settings file, kept when chosen, each one keeps the score off the boards; ledges and extra moves never
+            const auto valid = [](const scit::core::ModConfig& x) { return scit::core::EvaluateLeaderboardCompatibility(x).leaderboard_compatible; };
+            scit::core::ModConfig fresh;
+            scit::core::presets::Definitive(fresh);
+            CHECK(!fresh.AnyMove() && !fresh.free_move && !fresh.key_strafe && !fresh.stomp_kills && !fresh.gift_finder && fresh.music_source == 0 && valid(fresh));
+            CHECK(c.santa_ledge == 0 && !c.AnyExtraMove());
+            for (int i = 0; i < 6; ++i) {
+                auto x = fresh;
+                (i == 0 ? x.free_move : i == 1 ? x.key_strafe : i == 2 ? x.stomp_kills : i == 3 ? x.gift_finder : x.ranks) = true;
+                if (i == 3) x.gift_finder_mode = 1;
+                if (i == 4) { x.santa_dash = 2; x.santa_dash_style = 1; }
+                if (i == 5) x.santa_sack = 2;
+                x = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(x)).config;
+                scit::core::presets::Definitive(x);
+                CHECK(x.free_move == (i == 0) && x.key_strafe == (i == 1) && x.stomp_kills == (i == 2) && x.gift_finder == (i == 3) && x.gift_finder_mode == (i == 3 ? 1 : 0));
+                CHECK(x.santa_dash == (i == 4 ? 2 : 0) && x.santa_dash_style == (i == 4 ? 1 : 0) && x.santa_sack == (i == 5 ? 2 : 0));
+                CHECK(x.gameplay_enabled && !valid(x) && x.creature_fight == fresh.creature_fight && x.creature_tough == 0 && x.game_mode == 0);
+            }
+            {   // the camera: kept as set, through the file too; looking up and down takes nothing from the score
+                auto x = fresh;
+                CHECK(!fresh.camera_look && fresh.camera_follow == 0.f && fresh.camera_smoothing == 0.f);
+                x.camera_look = true; x.camera_follow = 0.5f; x.camera_smoothing = 0.33f; x.camera_distance = 1.3f; x.camera_height = 1.2f;
+                x = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(x)).config;
+                scit::core::presets::Definitive(x);
+                CHECK(x.camera_look && x.camera_follow == 0.5f && std::fabs(x.camera_smoothing - 0.33f) < 0.01f && std::fabs(x.camera_distance - 1.3f) < 0.01f && x.camera_enabled && valid(x));
+            }
+            {   // co-op: what was chosen stays, and alone it takes nothing from the score
+                auto x = fresh;
+                x.coop_open = !fresh.coop_open; x.coop_style = 1; x.coop_bubble = 2; x.coop_twins = false; x.coop_rank = false;
+                const auto was = x;
+                x = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(x)).config;
+                scit::core::presets::Definitive(x);
+                CHECK(x.coop_open == was.coop_open && x.coop_style == 1 && x.coop_bubble == 2 && !x.coop_twins && !x.coop_rank && x.coop_bounce == fresh.coop_bounce && valid(x));
+            }
+            for (int m = -1; m <= 5; ++m) {   // whose sound effects, and what lies about: kept, and never out of range
+                auto x = fresh;
+                x.sound_source = m; x.collectibles = 4 - m;
+                x = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(x)).config;
+                scit::core::presets::Definitive(x);
+                CHECK(x.sound_source == std::clamp(m, 0, 3) && x.collectibles == std::clamp(4 - m, 0, 3));
+            }
+            {   // three kinds of each family, every number belongs to one of them
+                namespace co = scit::gameplay::collectibles;
+                for (int f = 0; f < co::kFamilies; ++f) for (int v = 0; v < 3; ++v) CHECK(co::FamilyOf(co::IdOf(f, v)) == f);
+                CHECK(co::FamilyOf(342) == -1 && co::FamilyOf(734) == -1 && co::FamilyOf(0) == -1);
+            }
+            for (int m = 0; m <= 12; ++m) {   // the soundtracks: the ones this edition has stay, the big mod's others are each game's own
+                auto x = fresh;
+                x.music_source = m;
+                x = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(x)).config;
+                scit::core::presets::Definitive(x);
+                CHECK(x.music_source == (m == 1 || m == 5 || m == 9 ? m : m >= 10 ? 10 : 0));
+            }
+        }
+        using WM = scit::core::WindowMode;
+        CHECK(c.window_mode == WM::Borderless);   // nothing chosen: borderless
+        for (WM m : { WM::Borderless, WM::Windowed, WM::Exclusive }) {   // a choice stays, also through the file
+            auto x = c;
+            x.window_mode = m;
+            x = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(x)).config;
+            scit::core::presets::Definitive(x);
+            CHECK(x.window_mode == m);
+        }
+        CHECK(c.creature_where == 0 && c.creature_attacks == 0);
+        CHECK(c.santa_speed == 1.25f);
+        CHECK(c.hero == 2);
+        CHECK(c.rosso_look == 0);
+        CHECK(c.chapter_levels == 6);
+        CHECK(c.world_enabled == 2);
+        for (int day = 0; day < 4; ++day) {   // each game's time of day through the file and the edition's own rules
+            auto x = c;
+            x.santa_sky = (day & 1) != 0; x.rosso_sky = (day & 2) != 0;
+            x = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(x)).config;
+            scit::core::presets::Definitive(x);
+            CHECK(x.santa_sky == ((day & 1) != 0) && x.rosso_sky == ((day & 2) != 0));
+        }
+        for (int i = 0; i < scit::menu::kCast; ++i) {   // Characters: the cards in the window, apart, above the settings' frame
+            const auto b = scit::menu::CastBox(i);
+            CHECK(b.x >= 84.f && b.x + b.w <= 940.f && b.y >= 132.f && b.y + b.h <= 136.f + 44.f * float(scit::menu::kCastRow) - 5.f);
+            if (i) CHECK(b.x >= scit::menu::CastBox(i - 1).x + scit::menu::CastBox(i - 1).w + 7.f);
+        }
+        CHECK(scit::menu::kCastRow + scit::menu::kCastRows <= scit::menu::kNativeRows);
+        const auto back = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config;
+        CHECK(back.hero == 2 && back.rosso_look == 0 && back.chapter_levels == 6 && back.rosso_sky == c.rosso_sky && back.santa_look == c.santa_look);
+        {   // every chapter and level of Rosso's has a name of its own, and the screens' places do not touch
+            std::vector<std::wstring> all;
+            for (int id = 71; id <= 76; ++id) {
+                all.push_back(scit::gameplay::random_chapter::HardChapterName(id));
+                for (int l = scit::random::FirstLevelOf(id); l <= 4; ++l) all.push_back(scit::gameplay::random_chapter::HardStageName(id, l));
+            }
+            CHECK(all.size() == 6 + 21);
+            for (size_t i = 0; i < all.size(); ++i) {
+                CHECK(!all[i].empty() && all[i].rfind(L"Level ", 0) != 0 && all[i].find(L"Rosso Rabbit") == std::wstring::npos);
+                CHECK(std::find(all.begin(), all.begin() + std::ptrdiff_t(i), all[i]) == all.begin() + std::ptrdiff_t(i));
+            }
+            std::vector<scit::menu::UnitBox> two;
+            for (int i = 0; i < scit::menu::kChapterRows; ++i) two.push_back(scit::menu::ChapterBox(i));
+            for (int i = 0; i < scit::menu::kLevelCards; ++i) two.push_back(scit::menu::LevelBox(i));
+            const auto apart = [](const scit::menu::UnitBox& a, const scit::menu::UnitBox& b) { return a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y; };
+            for (size_t i = 0; i < two.size(); ++i) {
+                CHECK(two[i].x >= 84.f && two[i].x + two[i].w <= 940.f && two[i].y >= 132.f && two[i].y + two[i].h <= 512.f);
+                for (size_t j = 0; j < i; ++j) CHECK(apart(two[i], two[j]));
+            }
+            for (int i = 0; i < scit::menu::kCards; ++i) {
+                const auto b = scit::menu::CardBox(i);
+                CHECK(b.x >= 84.f && b.x + b.w <= 940.f && b.y >= 132.f && b.y + b.h <= 512.f);
+                if (i) CHECK(apart(b, scit::menu::CardBox(i - 1)));
+            }
+        }
+        {   // Play: the heroes, the settings below them, and Start clear of Back (400-624)
+            namespace m = scit::menu;
+            std::vector<m::UnitBox> all{ m::kStoryBox };
+            for (int i = 0; i < m::kPicks; ++i) all.push_back(m::PickBox(i));
+            for (int i = 0; i < m::kPlayRows; ++i) all.push_back(m::OptBox(i));
+            CHECK(m::kPlayRow + m::kPlayRows <= m::kNativeRows && m::kCmdPick + 2 * m::kPicks <= m::kCmdGo && m::kOptValue > m::OptBox(0).x + 200.f);
+            for (size_t i = 0; i < all.size(); ++i) {
+                CHECK(all[i].x >= 84.f && all[i].x + all[i].w <= 940.f && all[i].y >= 132.f && all[i].y + all[i].h <= 512.f);
+                for (size_t j = 0; j < i; ++j) CHECK(all[i].x + all[i].w + 7.f <= all[j].x || all[j].x + all[j].w + 7.f <= all[i].x || all[i].y + all[i].h + 7.f <= all[j].y || all[j].y + all[j].h + 7.f <= all[i].y);
+            }
+        }
+        {   // every level of every game has a name and a story, each its own; the same place has the same name in both of Santa's games
+            namespace st = scit::menu::stories;
+            std::vector<std::wstring> names, told;
+            const auto add = [&](const std::wstring& name, const std::wstring& story) {
+                CHECK(!name.empty() && name.rfind(L"Level", 0) != 0 && story.size() > 40 && story.size() < 130 && (story.back() == L'.' || story.back() == L'!'));
+                CHECK(std::find(names.begin(), names.end(), name) == names.end() && std::find(told.begin(), told.end(), story) == told.end());
+                names.push_back(name); told.push_back(story);
+            };
+            for (const auto& t : st::kHd) add(t.name, t.story);
+            add(st::kOld[0].name, st::kOld[0].story);
+            add(st::kOld[5].name, st::kOld[5].story);
+            for (int i = 0; i < 4; ++i) CHECK(st::kOld[1 + i].name == std::wstring(st::kHd[i].name) && st::kOld[6 + i].name == std::wstring(st::kHd[12 + i].name));
+            for (int id = 71; id <= 76; ++id) for (int l = 1; l <= 4; ++l) {
+                if (l < scit::random::FirstLevelOf(id)) CHECK(!st::kRosso[id - 71][l - 1][0]);
+                else add(scit::gameplay::random_chapter::HardStageName(id, l), st::kRosso[id - 71][l - 1]);
+            }
+            CHECK(names.size() == 20 + 2 + 21);
+        }
+        {
+            namespace m = scit::menu;
+            CHECK(m::kGoBox.x > 624.f && m::kGoBox.x + m::kGoBox.w <= 940.f);
+        }
+        {   // the banners: every country by day and by night, round corners, the words' side darker, and no two levels of a chapter alike
+            namespace b = scit::rendering::banners;
+            std::vector<uint32_t> one, two, bare;
+            for (int s = 0; s < b::kScenes; ++s) for (int day = 0; day < 2; ++day) {
+                b::Paint(s, 1, day != 0, 400, 57, 12.f, one);
+                b::Paint(s, 2, day != 0, 400, 57, 12.f, two);
+                b::Paint(s, -1, day != 0, 400, 57, 0.f, bare);
+                CHECK(one.size() == 400 * 57 && one != two);
+                CHECK(one[0] >> 24 == 0 && one[200] >> 24 == 255 && bare[0] >> 24 == 255);
+                double a = 0, c = 0;
+                for (size_t y = 0; y < 57; ++y) for (size_t x = 20; x < 80; ++x) { a += double(one[y * 400 + x] >> 8 & 255); c += double(bare[y * 400 + x] >> 8 & 255); }
+                CHECK(a < c * 0.75);
+            }
+        }
+        CHECK(scit::random::FirstLevelOf(71) == 1 && scit::random::FirstLevelOf(75) == 3 && scit::random::FirstLevelOf(76) == 2);
+    } else {   // v40: the menu: every setting once, at most 8 rows a page (v91: once in each section of a list that scrolls)
         std::vector<std::wstring> seen, named;
         size_t rows = 0;
         int scrolling = 0;
@@ -2847,7 +3114,7 @@ int TestCreatures() {
             scrolling += m.scrolls ? 1 : 0;
             if (m.scrolls) CHECK(m.buttons == 0 && m.shown > 8 && !m.headers.empty() && m.headers.front());   // a list starts with a header
             if (m.page == L"Mod Options") CHECK(m.buttons == 3 && int(m.rows.size()) - m.buttons == scit::menu::kButtonAfter[0] && m.shown == 6);   // v91: + Co-op
-            else if (m.page == L"Play") CHECK(m.buttons == 4 && int(m.rows.size()) - m.buttons == scit::menu::kButtonAfter[0]);   // v74: what New Game opens
+            else if (m.page == L"Play") CHECK(m.buttons == 3 && int(m.rows.size()) - m.buttons == scit::menu::kButtonAfter[1]);   // v74: what New Game opens
             else if (m.page == L"Play Blizzard") CHECK(m.buttons == 1 && int(m.rows.size()) - m.buttons == scit::menu::kButtonAfter[0]);   // v68: Start
             else CHECK(m.buttons == 0);
             if (m.page != L"Co-op" && !m.scrolls) CHECK(m.rows.size() <= 8);
@@ -2874,7 +3141,7 @@ int TestCreatures() {
                                   L"Camera & Controls/Vibration", L"Camera & Controls/Field of view", L"Camera & Controls/All keys",
                                   L"HUD & Display/Window", L"HUD & Display/Ranks", L"HUD & Display/HUD size", L"HUD & Display/Hit markers", L"HUD & Display/Startup menu",
                                   L"HUD & Display/Chapter colours", L"HUD & Display/Lock-on cues", L"Audio/Soundtrack", L"Audio/Weapon sound", L"Play/Style", L"Play/Levels", L"Play/Difficulty", L"Play/Start",
-                                  L"Play/Customise", L"Play/My styles" })
+                                  L"Play/Customise", L"Play/View", L"Game/My styles", L"Camera & Controls/View" })
         {
             if(std::find(named.begin(),named.end(),k)==named.end())std::fprintf(stderr,"Missing menu entry: %ls\n",k);
             CHECK(std::find(named.begin(), named.end(), k) != named.end());
@@ -2889,13 +3156,24 @@ int TestCreatures() {
     {   // v41: "Choose your levels": each choice brings its own five chapters
         auto& c = scit::core::PluginMain::Instance().GetConfig();
         const auto saved = c;
-        const int first[] = { 0, 0, scit::random::kNewHard, scit::random::kHard2, scit::random::kMachinations, scit::random::kHome };
-        CHECK(scit::menu::LevelSet(6) == 6); // Long Night stays separate
-        for (int row = 0; row < 6; ++row) {
+        if (scit::core::kDefinitive) {   // Santa's own, the ten of 2002, and Rosso's five with the Easter levels as a sixth
+            for (int set : { 0, 6, 7 }) {
+                scit::menu::UseLevels(set);
+                CHECK(c.chapter_levels == set && scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.chapter_levels == set);
+                for (int ch = 1; ch <= 6; ++ch) {
+                    const int id = scit::gameplay::random_chapter::HardId(ch);
+                    CHECK(id == (set == 6 ? 70 + ch : 0));
+                    CHECK(!id || scit::random::HardExists(id));
+                }
+            }
+        }
+        const int first[] = { 0, 0, scit::random::kNewHard, scit::random::kHard2, scit::random::kMachinations, scit::random::kHome, scit::random::kRosso };
+        CHECK(scit::menu::LevelSet(6) == 6);
+        for (int row = 0; row < (scit::core::kDefinitive ? 0 : 7); ++row) {
             scit::menu::UseLevels(scit::menu::LevelSet(row));
             CHECK((c.chapter_levels == 0) == (row == 0));
             CHECK(scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.chapter_levels == c.chapter_levels);   // remembered
-            if (row) for (int ch = 1; ch <= 5; ++ch) {
+            if (row) for (int ch = 1; ch <= (row == 6 ? 6 : 5); ++ch) {
                 CHECK(scit::gameplay::random_chapter::HardId(ch) == first[row] + ch);
                 CHECK(scit::random::HardExists(first[row] + ch));
             }
@@ -3888,6 +4166,69 @@ static int TestMusic() {
     return 0;
 }
 
+// The Definitive edition's installer, on throwaway folders: into the game, into a copy, updated, stopped, removed. (The old games
+// themselves can't be here: tests only what happens when they are missing.)
+static int DefinitiveInstaller(const std::filesystem::path& root) {
+    namespace fs = std::filesystem;
+    namespace df = scit::setup::definitive;
+    const fs::path game = root / L"def game \u00e9", copy = root / L"new" / L"copy of it";
+    for (const wchar_t* f : { L"config.txt", L"data_win32.pak", L"data_assets_win32.pak", L"data_audio_win32.pak", L"data_textures_win32.pak", L"fmod.dll", L"steam_api.dll" }) Put(game / f, "the game's");
+    Put(game / L"SantaClausInTrouble.exe", "a stand-in for the game");
+    Put(game / L"savegame0000.bin", "save");
+    Put(game / L"bin_win32" / L"own.txt", "the player's");
+    const auto vanilla = FolderNow(game);
+    const std::wstring product = L"Santa & Rosso Definitive";
+    const std::string one = "MZ one " + std::string(reinterpret_cast<const char*>(product.data()), product.size() * 2), two = one + " two";
+    std::atomic<bool> stop{ false };
+    std::wstring err;
+    double last = 0;
+    bool rising = true;
+    const auto run = [&](const fs::path& to, const std::string& dll, const fs::path& old = {}) {
+        df::Job j; j.game = game; j.copy = to; j.old = old; j.dll = dll.data(); j.dllSize = dll.size();
+        last = 0; err.clear();
+        return df::Install(j, stop, [&](double f, const std::wstring&) { rising &= f >= last && f <= 1.0; last = f; }, err);
+    };
+    // In the game's folder, and out again without a trace; the settings only when asked.
+    CHECK(run({}, one) == df::Result::Done && err.empty() && last == 1.0);
+    CHECK(df::Inspect(game).installed && !df::Inspect(game).copy && !df::Inspect(game).otherMod);
+    for (const wchar_t* made : { L"santa-rosso.log", L"santa-rosso.old1.log", L"scit-shaders.bin", L"savegame0000.bin.check" }) Put(game / made, "x");
+    Put(game / L"santa-rosso-pictures" / L"1.dds", "x");
+    Put(game / L"bin_win32" / L"levels" / L"601.lvl", "x");
+    Put(game / L"santa-rosso.toml", "mine"); Put(game / L"savegame0000.bin.rosso", "mine");
+    CHECK(run({}, two) == df::Result::Done);
+    CHECK(df::Uninstall(game, false, err) && fs::exists(game / L"santa-rosso.toml") && fs::exists(game / L"savegame0000.bin.rosso"));
+    CHECK(!df::Uninstall(game, false, err));   // it isn't there any more
+    CHECK(run({}, one) == df::Result::Done && df::Uninstall(game, true, err) && FolderNow(game) == vanilla);
+    // A folder without the old games: said, and nothing left behind, in both places.
+    fs::create_directories(root / L"no games");
+    CHECK(run({}, one, root / L"no games") == df::Result::Failed && err.find(L"bb.xpk") != err.npos && FolderNow(game) == vanilla);
+    CHECK(run(copy, one, root / L"no games") == df::Result::Failed && !fs::exists(copy) && FolderNow(game) == vanilla);
+    // Another mod is there: refused in the folder, fine as a copy, which leaves the folder as it is.
+    Put(game / L"d3d9.dll", "MZ something else");
+    const auto modded = FolderNow(game);
+    CHECK(df::Inspect(game).otherMod && run({}, one) == df::Result::Failed && FolderNow(game) == modded);
+    CHECK(run(copy, one) == df::Result::Done && FolderNow(game) == modded);
+    const df::Look c = df::Inspect(copy);
+    CHECK(c.game && c.installed && c.copy && fs::exists(copy / L"steam_appid.txt") && !fs::exists(copy / L"savegame0000.bin") && !fs::exists(copy / L"bin_win32"));
+    CHECK(run(copy, two) == df::Result::Done && df::Inspect(copy).copy);   // an update
+    Put(copy / L"scit-music" / L"custom" / L"song.mp3", "the player's");
+    CHECK(df::Uninstall(copy, true, err) && FolderNow(copy).size() == 3 && fs::exists(copy / L"scit-music" / L"custom" / L"song.mp3"));
+    // A folder with something in it, or with a game that isn't setup's copy, is left alone; stopped halfway: nothing left.
+    CHECK(run(copy, one) == df::Result::Failed && FolderNow(copy).size() == 3);
+    const fs::path other = root / L"other game";
+    Put(other / L"SantaClausInTrouble.exe", "a stand-in for the game");
+    CHECK(run(other, one) == df::Result::Failed && FolderNow(other).size() == 1);
+    stop = true;
+    CHECK(run(root / L"stopped", one) == df::Result::Cancelled && !fs::exists(root / L"stopped"));
+    stop = false;
+    // A list that names files outside the folder can't remove them.
+    Put(root / L"outside.txt", "safe");
+    CHECK(run(root / L"evil", one) == df::Result::Done);
+    { std::ofstream f(root / L"evil" / L"santa-rosso-manifest.txt", std::ios::app | std::ios::binary); f << "..\\outside.txt\r\n" << (root / L"outside.txt").string() << "\r\n"; }
+    CHECK(df::Uninstall(root / L"evil", true, err) && fs::exists(root / L"outside.txt") && !fs::exists(root / L"evil"));
+    CHECK(rising);
+    return 0;
+}
 static int TestInstaller() {
     namespace fs = std::filesystem;
     namespace st = scit::setup;
@@ -4093,6 +4434,7 @@ static int TestInstaller() {
     CHECK(st::ChapterReady(dir, id) && st::MissingChapters(dir).size() == 24);
     Put(hard / L"chapter.txt", "seed 1\nhard 21\nversion " + std::to_string(v + 1) + "\n");
     CHECK(!st::ChapterReady(dir, id) && st::MissingChapters(dir).size() == 25);
+    if (DefinitiveInstaller(root)) return 1;
     fs::remove_all(root);
     std::printf("  installer: install, update, roll back, set aside, uninstall\n");
     return 0;
@@ -5423,6 +5765,61 @@ int TestBackdrop() {
     return 0;
 }
 
+// v98: a game that hangs is noticed, lets go of the screen and is ended, each once and in that order.
+int TestWatchdog() {
+    namespace wd = scit::performance::watchdog;
+    using A = wd::Act;
+    for (const bool leaving : { false, true }) {
+        A done = A::None;
+        std::vector<A> did;
+        for (double t = 0.; t < 40.; t += 0.25) {
+            const A a = wd::Next(t, leaving, done);
+            if (a == A::None) continue;
+            CHECK(a > done);
+            CHECK(a != A::End || t >= (leaving ? wd::kQuit : wd::kEnd));
+            did.push_back(done = a);
+        }
+        CHECK(did == (leaving ? std::vector<A>{ A::Note, A::End } : std::vector<A>{ A::Note, A::LetGo, A::End }));
+        CHECK(wd::Next(3.9, leaving, A::None) == A::None);   // a slow moment is no hang
+    }
+    CHECK(wd::Where(GetCurrentThread(), 8).empty());   // its own stack: refused, not a stop for good
+    std::atomic<bool> go{ false };
+    std::thread other([&go] { while (!go) Sleep(5); });
+    Sleep(30);
+    const std::string at = wd::Where(other.native_handle(), 8);
+    go = true;
+    other.join();
+    std::printf("  a waiting thread stands at %s\n", at.c_str());
+    CHECK(at.find('+') != std::string::npos);
+    return 0;
+}
+
+// v98: Rosso's scenery: a flower gets a stem down into the mist, a wall with nothing below a column, never one across a floor under it.
+int TestRossoScenery() {
+    namespace bp = scit::rendering::backdrop::plan;
+    bp::Plan p;
+    p.rosso = true;
+    p.route = true;
+    p.routeLow = 10.f;
+    p.props.push_back({ bp::Kind::Flower, 1, { 0, 12, 0 }, { -2, 2, -2, 2, 12, 20 }, true, false });
+    p.props.push_back({ bp::Kind::Block, 2, { 30, 12, 0 }, { 28, 32, -2, 2, 12, 16 }, true, false });
+    for (const bool day : { false, true }) {
+        std::vector<bp::Corner> out;
+        std::vector<bp::Base> kinds;
+        bp::Bases(p, -9.5f, false, out, nullptr, nullptr, &kinds, bp::Colours(true, day));
+        CHECK(kinds.size() == 2 && !out.empty() && out.size() % 3 == 0);
+        float lowFlower = 1e9f, lowBlock = 1e9f, high = -1e9f;
+        for (const auto& c : out) { (c.x < 15.f ? lowFlower : lowBlock) = std::min(c.x < 15.f ? lowFlower : lowBlock, c.y); high = std::max(high, c.y); }
+        CHECK(lowFlower <= -9.5f && lowBlock <= -9.5f);   // both end in the mist
+        CHECK(high <= 13.f);                              // and stay below what stands on them
+    }
+    const auto same = [](const bp::Palette& a, const bp::Palette& b) { return !memcmp(&a, &b, sizeof a); };
+    CHECK(!same(bp::Colours(true, true), bp::Colours(false, true)));    // grass, not snow
+    CHECK(!same(bp::Colours(false, true), bp::Colours(false, false)));  // day, not night
+    CHECK(!same(bp::Colours(true, true), bp::Colours(true, false)));
+    return 0;
+}
+
 int main(int argc, char** argv) {
     struct Group { const char* name; int (*run)(); };
 #define GROUP(f) { #f, &f }
@@ -5464,6 +5861,8 @@ int main(int argc, char** argv) {
         GROUP(TestMusic),
         GROUP(TestInstaller),
         GROUP(TestBackdrop),
+        GROUP(TestWatchdog),
+        GROUP(TestRossoScenery),
     };
 #undef GROUP
     const bool rest = argc > 1 && std::strcmp(argv[1], "--rest") == 0;

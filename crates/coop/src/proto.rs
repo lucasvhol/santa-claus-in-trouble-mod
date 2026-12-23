@@ -37,8 +37,21 @@ use crate::team::Rules;
 pub struct Where {
     pub episode: i16,
     pub level: i16,
-    /// Episode 6: the Hard chapter in the slot (0: none, i.e. a Random level).
+    /// Episode 6: the Hard chapter in the slot (0: none, i.e. a Random level). The Definitive edition: 71-76 are Rosso's
+    /// chapters, and 201-210 the ten levels of 2002 (episode 1-3 there).
     pub hard: u8,
+}
+
+impl Where {
+    /// For the player and the log.
+    pub fn label(&self) -> String {
+        match self.hard {
+            0 => format!("level {}-{}", self.episode, self.level),
+            71..=76 => format!("Rosso's chapter {}, level {}", self.hard - 70, self.level),
+            201..=210 => format!("level {} of 2002", self.hard - 200),
+            _ => format!("level {}-{} (Hard)", self.episode, self.level),
+        }
+    }
 }
 
 /// The level elements co-op shares.
@@ -310,6 +323,15 @@ mod tests {
     fn round(b: Body) {
         let m = Message { sender: 76561198000000001, body: b };
         assert_eq!(decode(&encode(&m)), Some(m));
+    }
+
+    #[test]
+    fn places_have_names() {
+        let at = |episode, level, hard| Where { episode, level, hard }.label();
+        assert_eq!(at(2, 3, 0), "level 2-3");
+        assert_eq!(at(6, 1, 11), "level 6-1 (Hard)");
+        assert_eq!(at(6, 4, 72), "Rosso's chapter 2, level 4");
+        assert_eq!(at(3, 2, 210), "level 10 of 2002");
     }
 
     #[test]

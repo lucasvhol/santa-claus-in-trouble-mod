@@ -35,6 +35,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <filesystem>
 #include <map>
 #include <set>
 #include <string>
@@ -1132,9 +1133,43 @@ int main(int argc, char** argv) {
         GameData g;
         std::string file, raw, err, et, pt;
         if (!OpenGame(dir, g)) return 1;
-        g.Read("settings/elements.txt", et);
-        g.Read("settings/physics.txt", pt);
-        const auto el = levelwalk::LoadElements(et, pt, Reader(g));
+        // The files beside the paks first, as the game reads them (Rosso's pieces are only there).
+        const auto read = [&](const std::string& n, std::string& out) {
+            std::ifstream f(std::filesystem::path(dir) / "bin_win32" / n, std::ios::binary);
+            if (!f) return g.Read(n, out);
+            out.assign(std::istreambuf_iterator<char>(f), {});
+            return true;
+        };
+        read("settings/elements.txt", et);
+        read("settings/physics.txt", pt);
+        const auto el = levelwalk::LoadElements(et, pt, read);
+        if (argc > 4 && !strcmp(argv[4], "-hang")) {   // every fixed piece with nothing within 1.2 m under it, by name
+            std::map<std::string, std::pair<int, float>> hang;
+            for (int i = 5; i <= argc; ++i) {
+                std::ifstream f(argv[i == 5 ? 3 : i - 1], std::ios::binary);
+                file.assign(std::istreambuf_iterator<char>(f), {});
+                Level lv;
+                if (!Unpack(file, raw, &lv, err)) continue;
+                namespace bp = scit::rendering::backdrop::plan;
+                std::vector<bp::Rect> all(lv.records.size());
+                for (size_t k = 0; k < lv.records.size(); ++k) all[k] = bp::VisualAt(el.Get(lv.records[k].element), lv.records[k]);
+                for (size_t k = 0; k < lv.records.size(); ++k) {
+                    const auto& e = el.Get(lv.records[k].element);
+                    if (lv.records[k].kind != 1 || !e.hasVisual || e.Moves() || bp::Pickup(e.kind)) continue;
+                    const auto& b = all[k];
+                    const float cx = .5f * (b.x0 + b.x1), cz = .5f * (b.z0 + b.z1);
+                    bool held = false;
+                    for (size_t j = 0; j < all.size() && !held; ++j)
+                        held = j != k && lv.records[j].kind == 1 && el.Get(lv.records[j].element).hasVisual && cx > all[j].x0 && cx < all[j].x1 && cz > all[j].z0 && cz < all[j].z1 && all[j].y0 < b.y0 - .05f && all[j].y1 > b.y0 - 1.2f;
+                    if (held) continue;
+                    auto& h = hang[e.name + (e.kind == levelwalk::kDeco ? " (deco)" : "")];
+                    ++h.first;
+                    h.second += b.y1 - b.y0;
+                }
+            }
+            for (const auto& [n, h] : hang) printf("%5d  %5.1f m tall  %s\n", h.first, double(h.second / float(h.first)), n.c_str());
+            return 0;
+        }
         if (strchr(argv[3], '.')) { std::ifstream f(argv[3], std::ios::binary); file.assign(std::istreambuf_iterator<char>(f), {}); }
         else g.Read(std::string("levels/") + argv[3] + ".dat", file);
         Level lv;

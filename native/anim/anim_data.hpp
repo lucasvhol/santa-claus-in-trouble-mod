@@ -197,6 +197,10 @@ inline SideGait BackRun() {
 enum StandClip { kStBreathe, kStSettle, kStLand, kStLandHard, kStCount };
 Clip MakeStand(const Clip& idle, const std::vector<Bone>& bones, int id,bool plus=false);
 Clip MakeJump(const Clip& walk, const Clip& idle, const std::vector<Bone>& bones,bool plus=false);   // phase = vertical speed (see the .cpp)
+// The Definitive edition's rabbit. Still: one moment of a clip, held (to build on a hero whose idle never stands still).
+Clip Still(const Clip& c, float phase);
+bool HasEars(const std::vector<Bone>& bones);   // two chains on the head, where Santa has the one of his hat
+Clip MakeSomersault(const Clip& walk, const Clip& idle, const std::vector<Bone>& bones, bool plus=false);
 // v19.1 ledges: hanging, along the edge (one cycle = kShimmyCycle metres to his right), up, up a low block, turning
 // around to catch the edge, leaping off it.
 enum LedgeClip { kLeHang = 0, kLeShimmy, kLeClimb, kLeLow, kLeCatch, kLeLeap, kLeCount };

@@ -24,6 +24,8 @@
 namespace scit::core { struct ModConfig; }
 
 namespace scit::gameplay::coop {
+// The Definitive edition: a level of 2002 travels as chapter 1-3, level 1-4 and 200 + its number in the place of the extra chapter.
+constexpr int kOldMark = 200;
 
 void Frame(const core::ModConfig& c, double now);
 
@@ -39,7 +41,10 @@ void PickFriend(int i);
 bool FriendInGame(int i);        // v16: playing this game now (else only online on Steam)
 bool FriendInvitesMe(int i);
 bool CanSteamInvite();           // v16: Steam's friend picker (overlay) can open
-void SteamInvite();
+void SteamInvite();              // opens it; whoever accepts may join for the next ten minutes, also with "Friends can join" off
+std::string MyName();            // for the lobby, in letters the game's font has
+int PartnerCast();               // the Definitive edition: who the partner plays as (rendering/portraits.hpp), -1 not known yet
+bool PartnerInLevel();
 bool Local();                    // v15: two copies on this PC (no Steam)
 int SessionState();              // 0 alone, 1 inviting, 2 joining, 3 together
 bool CanLeave();

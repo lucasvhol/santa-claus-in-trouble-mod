@@ -102,6 +102,8 @@ pub struct ScStatus {
     pub leader: u8,
     pub partner_known: u8,
     pub partner_in_level: u8,
+    /// The last byte of the partner's pose (255: none).
+    pub partner_tag: u8,
     pub partner_at: ScWhere,
     pub partner: u64,
     pub partner_pos: ScVec3,
@@ -523,6 +525,7 @@ pub unsafe extern "C" fn scit_coop_status(h: *mut Handle, out: *mut ScStatus) {
         leader: 0,
         partner_known: 0,
         partner_in_level: 0,
+        partner_tag: 255,
         partner_at: ScWhere::default(),
         partner: 0,
         partner_pos: ScVec3::default(),
@@ -539,6 +542,7 @@ pub unsafe extern "C" fn scit_coop_status(h: *mut Handle, out: *mut ScStatus) {
         if let Some(p) = st.presence {
             s.partner_known = 1;
             s.partner_in_level = p.in_level as u8;
+            s.partner_tag = p.tag;
             s.partner_at = sw(p.at);
             s.partner_pos = sv(p.pos);
         }

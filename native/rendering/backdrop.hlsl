@@ -36,8 +36,36 @@ float4 glowNear : register(c1);
 float4 glowWide : register(c2);
 float4 low : register(c3);
 float4 high : register(c4);
+// The Definitive edition: a spring day over Rosso's levels (around.y 1; 2: over snow, with white hills): blue overhead, haze and two rows of soft hills along
+// the horizon, a few clouds. The haze below is the fog's colour, so what sinks into it meets the sky.
+float Dot(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+float Noise(float2 p) {
+    float2 i = floor(p), f = frac(p);
+    f = f * f * (3 - 2 * f);
+    return lerp(lerp(Dot(i), Dot(i + float2(1, 0)), f.x), lerp(Dot(i + float2(0, 1)), Dot(i + float2(1, 1)), f.x), f.y);
+}
+float3 Day(float3 d, float3 haze, float snow) {
+    float turn = atan2(d.x, d.z);
+    float rise = d.y / max(length(d.xz), 1e-3);
+    float facing = saturate(dot(toSun.xyz, d));
+    float3 horizon = lerp(haze, float3(0.86, 0.95, 1.0), 0.62);
+    float3 colour = lerp(horizon, float3(0.17, 0.43, 0.80), pow(saturate(d.y * 1.15), 0.6));
+    // Clouds on a flat ceiling, thinner towards the horizon.
+    float2 at = d.xz / (abs(d.y) + 0.16) * 1.15;
+    float puff = Noise(at) * 0.5 + Noise(at * 2.03 + 7.1) * 0.27 + Noise(at * 4.1 + 3.7) * 0.15 + Noise(at * 8.3) * 0.08;
+    float cloud = smoothstep(0.52, 0.76, puff) * smoothstep(0.03, 0.22, d.y);
+    colour = lerp(colour, lerp(float3(0.80, 0.86, 0.93), float3(1.0, 0.99, 0.96), smoothstep(0.56, 0.86, puff)), cloud * 0.85);
+    colour += float3(1.0, 0.90, 0.68) * (pow(facing, 700) * 0.9 + pow(facing, 26) * 0.16 + pow(facing, 4) * 0.07);
+    // Far and near hills.
+    float far = 0.075 + 0.030 * sin(turn * 3 + 0.6) + 0.018 * sin(turn * 7 + 2.1) + 0.007 * sin(turn * 17);
+    float near = 0.012 + 0.032 * sin(turn * 4 + 3.9) + 0.016 * sin(turn * 9 + 1.2) + 0.006 * sin(turn * 23 + 0.4);
+    colour = lerp(colour, lerp(haze, lerp(float3(0.40, 0.58, 0.55), float3(0.66, 0.76, 0.90), snow), 0.55), smoothstep(-0.004, 0.004, far - rise));
+    colour = lerp(colour, lerp(haze, lerp(float3(0.30, 0.50, 0.22), float3(0.88, 0.93, 1.00), snow), 0.62), smoothstep(-0.003, 0.003, near - rise));
+    return lerp(colour, haze, smoothstep(0.02, -0.16, rise));
+}
 float4 main(Sky s) : COLOR0 {
     float3 d = normalize(s.dir);
+    if (s.around.y > 0.5) return float4(Day(d, s.mist.rgb, step(1.5, s.around.y)), 1);
     float flat = max(length(d.xz), 1e-4);
     // The game's ring: its top edge is 0, its bottom edge 1 (0.2 up and down at 1 away).
     float v = 0.5 - 2.5 * d.y / flat;

@@ -155,3 +155,11 @@ unless the 1 MB receive buffer overflows.
 - The joiner calls the core's `join(host)`. The host's core, idle and open, takes a Hello from someone it
   didn't choose as a join: it leads, asks the proxy for the name (`Cmd::WhoIs`) and greets "<name>
   joined you". Busy or closed: it answers Bye, and the joiner is told.
+
+## The lobby (2026-12-22)
+- No friend list any more (it stays only for two copies on one PC, `coop_local`): Steam's invite dialog, or *Join Game* in Steam.
+- `SteamInvite()` lets friends in for ten minutes whatever `coop_open` says (it used to refuse the friend one had just invited).
+- `InMenus()` is true while the mod's own menu is open too, and `StartLevel` / `StartShared` close it: a partner waiting on the Co-op page follows.
+- The pose travels outside levels as well; in the Definitive edition it is then one byte, 100 + the hero as `portraits::Who` counts, which
+  the core hands back as `partner_tag`. The packets are the same as before (protocol 5).
+- `CoopTick()` (native_menu.cpp) opens the lobby in the main menu when a connection is made.

@@ -142,6 +142,12 @@ bool Logger::ExportDiagnosticReport(const std::wstring& out_path, const std::str
     return true;
 }
 
+void Logger::LastWords(const char* text) {
+    if (!mutex_.try_lock()) return;
+    if (file_.is_open()) { file_ << text << '\n'; file_.flush(); }
+    mutex_.unlock();
+}
+
 void Logger::Shutdown() {
     std::lock_guard<std::mutex> lock(mutex_);
     if (file_.is_open()) {

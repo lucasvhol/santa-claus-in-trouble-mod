@@ -257,7 +257,7 @@ void Targets(std::vector<Target>& out) {
         if (!(r > 0.05f && r < 10.f)) r = 0.6f;
         uint32_t id = 0;
         game::ReadU32(e.type + game::kTypeId, id);
-        out.push_back({ e.elem, e.flags, { e.pos.x, e.pos.y + y, e.pos.z }, r, enemy::RoleOf(id, e.behaviour == 12) });
+        out.push_back({ e.elem, e.flags, { e.pos.x, e.pos.y + y, e.pos.z }, r, enemy::RoleOf(gameplay::brain::KindOf(id), e.behaviour == 12) });
         return true;
     });
 }
@@ -911,7 +911,7 @@ int Touch(uint8_t* type, const float* pos) {
     if (creature) {
         uint32_t id = 0;
         game::ReadU32(type + game::kTypeId, id);
-        damage = enemy::Of(enemy::RoleOf(id, how == 12)).touch;
+        damage = enemy::Of(enemy::RoleOf(gameplay::brain::KindOf(id), how == 12)).touch;
         if (gameplay::creature_ai::Charging(elem) || gameplay::creature_ai::Rushing(elem)) damage += 8;
         gameplay::creature_ai::HurtSanta(elem);
     }

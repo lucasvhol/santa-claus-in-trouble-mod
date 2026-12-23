@@ -315,6 +315,13 @@ void OnDeviceLost() {
     // The pictures are managed ones: they come through a reset by themselves.
 }
 
+void OnDeviceGone() {
+    OnDeviceLost();
+    for (auto*& t : g_tex) if (t) { t->Release(); t = nullptr; }
+    if (g_toy) { g_toy->Release(); g_toy = nullptr; }
+    if (g_toyVertex) { g_toyVertex->Release(); g_toyVertex = nullptr; }
+}
+
 bool HideDraw(IDirect3DDevice9* dev, UINT numVertices, UINT primCount) {
     if (!rendering::partner_santa::IsSantaDraw(numVertices, primCount)) return false;
     const bool fps = shooter::Active();

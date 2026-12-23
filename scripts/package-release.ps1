@@ -2,7 +2,7 @@
 param([string]$Tag = "", [string]$BuildDir = "$PSScriptRoot\..\build\win32-relwithdebinfo", [string]$OutDir = "$PSScriptRoot\..\dist")
 $ErrorActionPreference = "Stop"
 
-$name = "SCIT-HD-Enhanced-Setup.exe"
+$name = "Santa-Rosso-Definitive-Setup.exe"
 $setup = Join-Path $BuildDir $name
 $version = (Get-Item $setup).VersionInfo.ProductVersion
 if ($Tag -and $Tag -ne "v$version") { throw "The tag is $Tag, but CMakeLists.txt says version $version." }

@@ -4,12 +4,15 @@
 #include "game/game_api.hpp"
 #include "menu/native_menu.hpp"
 #include "performance/pacer.hpp"
+#include "performance/watchdog.hpp"
 
 #include <windows.h>
 #include <intrin.h>
 
 #include <algorithm>
 #include <atomic>
+#include <mutex>
+#include <string>
 
 namespace scit::performance::hitches {
 namespace {
@@ -42,13 +45,25 @@ double Ms() {
 // v46: a second thread that only wakes every few ms. Late together with the game = the whole PC (or the whole game) stood
 // still; on time = the game's thread waited for something of its own.
 std::atomic<double> g_beat{ 0.0 }, g_beatGap{ 0.0 };
+// v98: and it looks where the game stands when a picture in a level takes much longer than the others (a few times only).
+std::atomic<double> g_shown{ 0.0 }, g_slowAfter{ 0.0 };   // the last picture; 0: do not look
+std::atomic<int> g_looks{ 10 };
+std::mutex g_stoodLock;
+std::string g_stood;
 DWORD WINAPI Beat(void*) {
+    double looked = 0.0;
     double last = Ms();
     for (;;) {
         Sleep(4);
         const double now = Ms();
         if (now - last > g_beatGap.load()) g_beatGap = now - last;
         g_beat = last = now;
+        const double shown = g_shown.load(), after = g_slowAfter.load();
+        if (after <= 0.0 || shown == looked || now - shown < after || g_looks.load() <= 0) continue;
+        looked = shown;
+        std::string at = watchdog::Where(watchdog::GameThread(), 14);
+        std::lock_guard<std::mutex> l(g_stoodLock);
+        g_stood = std::move(at);
     }
 }
 
@@ -110,6 +125,10 @@ void Frame(double game, double modBefore, double modAfter, double screen, double
     g_slowMs = 0.0;
     const double logMs = diagnostics::Logger::Instance().TakeWriteMs();
 
+    std::string stood;
+    { std::lock_guard<std::mutex> l(g_stoodLock); stood.swap(g_stood); }
+    g_slowAfter = 0.0;
+    g_shown = Ms();
     const bool inLevel = game::Ready() && game::InLevel();
     void* level = inLevel ? game::Level() : nullptr;
     if (level != g_level) {
@@ -125,6 +144,7 @@ void Frame(double game, double modBefore, double modAfter, double screen, double
     if (g_skip > 0) { --g_skip; return; }
     const double usual = g_meter.Usual();
     const bool hitch = g_meter.Feed(ms);
+    if (watchdog::GameThread() && usual > 0.0) g_slowAfter = usual + 3.0;
     ++g_frames;
     g_total += ms;
     if (!hitch || !Foreground()) return;
@@ -136,6 +156,10 @@ void Frame(double game, double modBefore, double modAfter, double screen, double
     diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "frames",
         "stutter: %.1f ms (usually %.1f): game %.1f, mod %.1f + %.1f, screen %.1f, limiter %.1f; thread busy %.0f%%, log %.1f ms, %u reads (%u KB), new: %d textures, %d buffers, %d shaders; slowest part of the mod: %s %.1f ms; a second thread paused %.1f ms",
         ms, usual, game, modBefore, modAfter, screen, limiter, busy * 100.0, logMs, reads, kb, made[0], made[1], made[2], slow, slowMs, pause);
+    if (!stood.empty() && most == 0) {
+        --g_looks;
+        diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "frames", "it stood at %s", stood.c_str());
+    }
 }
 
 } // namespace scit::performance::hitches

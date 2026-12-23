@@ -50,7 +50,7 @@ struct FontData {
 
 struct UiRow; // defined in the .cpp
 }
-namespace scit::menu { struct ListDraw; }
+namespace scit::menu { struct ListDraw; struct PlayDraw; }
 namespace scit::overlay {
 
 class OverlayRenderer {
@@ -120,6 +120,7 @@ private:
     void DrawNightBag(float W, float H, const struct NightHudRef& ref);
     float ModeHudBottom() const;       // v8 game modes: creatures left / Time Attack timer
     void DrawModeResults(float W, float H);   // v8: the rank card at the exit
+    void DrawGames(float W, float H, bool behind);   // the Definitive edition's title screen: the other game's title
     void DrawVersion(float W, float H);       // v34: the mod's version on the title screen
     void DrawRandomNotice(float W, float H);  // v9: Random chapter notices
     void DrawGhost(float W, float H);
@@ -151,6 +152,8 @@ private:
     float S(float units) const;
     void DrawHud(core::ModConfig& cfg, float W, float H, bool overlay_open);
     void DrawList(const menu::ListDraw& list, float W, float H);   // v91: switches, pills, headers, scroll bar, pointer
+    void DrawPlay(IDirect3DDevice9* device, const menu::PlayDraw& d, const core::ModConfig& cfg);   // the Definitive edition's Play and Levels
+    float play_w_ = 0.f, play_h_ = 0.f;
     void DrawMenu(core::ModConfig& cfg, float W, float H);
     void BuildRows(core::ModConfig& cfg, std::vector<UiRow>& rows);
     void SetStatus(std::string text, bool good);

@@ -33,6 +33,24 @@ fn different_mod_versions_refuse() {
 }
 
 #[test]
+fn the_lobby_knows_who_the_partner_plays_before_any_level() {
+    let mut s = Sim::new(NetCfg::default());
+    s.p[1].levels.push(test_level(L12));
+    s.p[0].pose = vec![101];
+    s.p[1].pose = vec![103];
+    assert!(s.connect());
+    s.run(0.5);
+    let (a, b) = (s.p[0].core.status(), s.p[1].core.status());
+    let (theirs, mine) = (a.presence.expect("heard of in the lobby"), b.presence.expect("heard of in the lobby"));
+    assert!(!theirs.in_level && theirs.tag == 103 && mine.tag == 101);
+    assert!(s.p[0].core.view().is_none(), "nobody to draw in the menus");
+    // The leader starts one, and the partner is taken along from the lobby.
+    s.p[0].load(test_level(L12));
+    s.run(1.0);
+    assert_eq!(s.p[1].started, vec![L12]);
+}
+
+#[test]
 fn partner_follows_the_leader_into_a_level() {
     let mut s = Sim::new(NetCfg::default());
     s.p[0].load(test_level(L12));

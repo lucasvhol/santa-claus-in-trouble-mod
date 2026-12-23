@@ -72,6 +72,25 @@ inline float HearAt(float sight, int noise, float reach) {
 // A press of the sack button parries only when the one before it is long enough ago.
 constexpr float kParryTight = 0.2f;          // v38 Nightmare
 inline bool Parries(double now, double press, double before, float window = kParryWindow) { return press >= 0.0 && now - press <= window && (before < 0.0 || press - before >= kParryGap); }
+// Rosso's creatures (elements 501-516 and 762-766, native/importer/rosso.cpp) fight as the game's creature they are most like:
+// every table here and in shooter/enemy_brain.hpp goes by the game's numbers, so an element's number passes through this first.
+constexpr uint32_t KindOf(uint32_t id) {
+    switch (id) {
+    case 501: case 502: case 503: return 3;      // chicks: stand and shoot (the standing snowman)
+    case 506: case 507: return 2;                // eggs on foot: trolls
+    case 508: case 509: case 510: return 11;     // carrots: small, quick, leap at him
+    case 511: return 8;                          // the carrot that goes up and down
+    case 513: return 9;                          // ravens
+    case 512: case 862: return 10;
+    case 514: case 516: case 762: return 1;      // hedgehogs, and what rolls along
+    case 515: case 763: return 12;               // those that roll at him (the sliding penguin)
+    case 764: case 765: case 766: return 367;    // the giants
+    default: return id;
+    }
+}
+constexpr const char* VoiceOf(uint32_t id) {     // what one calls out with
+    return id == 506 || id == 507 || id == 762 || id == 763 ? "RR_Egg" : id >= 508 && id <= 511 ? "RR_Carrot" : id >= 501 && id <= 503 ? "RR_Chick" : "Goblin_Idle";
+}
 inline int ComboOf(uint32_t id) { return id == 367 || id == 13 || id == 14 || id == 15 || id == 400 ? 3 : 2; }
 inline float PaceOf(int quick) { return quick <= 0 ? 1.f : quick == 1 ? 1.25f : quick == 2 ? 1.6f : 2.f; }   // 3: Nightmare
 inline float SightOf(int setting) { return setting == 0 ? 6.f : setting == 2 ? 13.f : 9.f; }

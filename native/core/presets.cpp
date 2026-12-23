@@ -112,6 +112,8 @@ void Apply(ModConfig& c, int i) {
     c.camera_distance = s.dist;
     c.camera_height = s.height;
     c.camera_smoothing = s.smooth;
+    c.first_person = false;
+    c.camera_look = false; c.camera_follow = 0.f;
     c.santa_anims = s.anims ? 3 : 0; c.plusSuit=s.anims;
     c.feet_ground = i != 0;   // v22.1
     c.free_move = s.analog;
@@ -182,6 +184,7 @@ std::vector<const wchar_t*> Differences(const ModConfig& c, int i) {
     is(Eq(c.air_control_scale, s.air), L"Air control");
     is(c.infinite_lives == s.lives, L"Infinite lives");
     is(Eq(c.fov_degrees, s.fov) && Eq(c.camera_distance, s.dist) && Eq(c.camera_height, s.height) && Eq(c.camera_smoothing, s.smooth), L"Camera");
+    is(!c.first_person, L"View");
     if (i <= kClassicPlus) {
         is(c.suit_colour == 0, L"Suit colour");
         is(!c.present_combo, L"Present combo");
@@ -220,6 +223,8 @@ void CopyStyle(ModConfig& to, const ModConfig& from) {
     to.infinite_lives = from.infinite_lives;
     to.fov_degrees = from.fov_degrees;
     to.camera_distance = from.camera_distance; to.camera_height = from.camera_height; to.camera_smoothing = from.camera_smoothing;
+    to.first_person = from.first_person;
+    to.camera_look = from.camera_look; to.camera_follow = from.camera_follow;
     to.plusSuit=from.plusSuit; to.santa_anims = from.santa_anims; to.feet_ground = from.feet_ground;
     to.free_move = from.free_move;
     to.key_strafe = from.key_strafe;
@@ -247,13 +252,43 @@ void CopyStyle(ModConfig& to, const ModConfig& from) {
 
 bool Changed(const ModConfig& c) { return !Differences(c, Base(c)).empty(); }
 
+void Definitive(ModConfig& c) {
+    const ModConfig was = c;
+    Apply(c, 0);
+    CopyShared(c, was);
+    c.edition = 1;
+    c.fpsShell = c.combinedMenu = false;
+    c.world_enabled = was.world_enabled ? 2 : 0;   // on or off: there is no first-person mode here
+    c.santa_anims = was.santa_anims; c.feet_ground = was.feet_ground; c.suit_colour = was.suit_colour;
+    c.plusSuit = c.santa_look == 2;
+    c.santa_speed = was.santa_speed;
+    // The moves and the finder: extras to switch on, off until then. The levels and their creatures stay as they are.
+    c.free_move = was.free_move; c.key_strafe = was.key_strafe && !was.free_move;
+    c.santa_dash = was.santa_dash; c.santa_dash_style = was.santa_dash_style; c.santa_sack = was.santa_sack; c.stomp_kills = was.stomp_kills;
+    c.gift_finder = was.gift_finder; c.gift_finder_mode = was.gift_finder_mode;
+    c.sound_source = was.sound_source; c.collectibles = was.collectibles;
+    const int m = was.music_source;
+    c.music_source = m == 1 || m == 5 || m == 9 || m == 10 ? m : 0;
+    c.fov_degrees = was.fov_degrees; c.camera_distance = was.camera_distance; c.camera_height = was.camera_height; c.camera_smoothing = was.camera_smoothing;
+    c.first_person = was.first_person;
+    c.camera_look = was.camera_look; c.camera_follow = was.camera_follow;
+    c.chapter_tone = c.ranks = c.practice_mode = c.present_tracker = c.quick_restart_enabled = c.present_combo = false;
+    // Co-op: who may join, the style and its rules.
+    c.coop_open = was.coop_open; c.coop_local = was.coop_local; c.coop_loopback = was.coop_loopback;
+    c.coop_style = was.coop_style; c.coop_bubble = was.coop_bubble; c.coop_bubble_limit = was.coop_bubble_limit;
+    c.coop_bounce = was.coop_bounce; c.coop_twins = was.coop_twins; c.coop_exit = was.coop_exit; c.coop_combo = was.coop_combo; c.coop_rank = was.coop_rank;
+    if (c.window_mode == WindowMode::Vanilla) c.window_mode = WindowMode::Borderless;   // nothing chosen yet: the game's own fullscreen gave trouble
+    if (c.chapter_levels < 6 || c.chapter_levels > 8) c.chapter_levels = 0;
+    NormalizeMasters(c);
+}
+
 void NormalizeMasters(ModConfig& c) {
     c.gameplay_enabled = c.jump_buffering || c.coyote_time_override || std::fabs(c.air_control_scale - 1.f) > 0.01f ||
                          std::fabs(c.santa_speed - 1.f) > 0.01f || c.present_tracker || c.quick_restart_enabled ||
                          c.stomp_kills || c.gift_finder || c.checkpoint_travel || c.free_move || c.key_strafe ||
                          c.pit_rescue || c.practice_mode || c.infinite_lives || c.AnyMove();
     c.camera_enabled = std::fabs(c.fov_degrees - 100.f) > 0.1f || std::fabs(c.camera_distance - 1.f) > 0.01f ||
-                       std::fabs(c.camera_height - 1.f) > 0.01f || c.camera_smoothing > 0.01f;
+                       std::fabs(c.camera_height - 1.f) > 0.01f || c.camera_smoothing > 0.01f || c.camera_look || c.first_person;
     c.controls_enabled = std::fabs(c.left_stick_deadzone - 0.15f) > 0.001f || std::fabs(c.right_stick_deadzone - 0.15f) > 0.001f ||
                          std::fabs(c.right_stick_sensitivity - 1.f) > 0.01f || c.invert_camera_x || c.invert_camera_y ||
                          std::fabs(c.mouse_sensitivity - 1.f) > 0.01f || std::fabs(c.rumble_scale - 1.f) > 0.01f ||

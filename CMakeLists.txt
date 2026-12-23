@@ -4,9 +4,19 @@ project(scit_hd_enhanced VERSION 1.0.0 LANGUAGES CXX RC)
 
 # The mod's version: the only place it is written down. A release tag must be "v" + this.
 set(SCIT_VERSION "1.0.0-beta.6")
+# The Definitive edition counts its own versions.
+option(SCIT_DEFINITIVE "Build the Definitive edition" OFF)
+if(SCIT_DEFINITIVE)
+    set(SCIT_VERSION "0.1.0-beta.1")
+endif()
 # v69: ON builds Blizzard's own project: the first-person mod alone, with its own settings file and log.
 option(SCIT_BLIZZARD "Build the first-person mod alone" OFF)
 set(SCIT_VERSION_NUMS "1,0,0,1")
+set(SCIT_RC_PRODUCT "SCIT HD Enhanced")
+if(SCIT_DEFINITIVE)
+    set(SCIT_VERSION_NUMS "0,1,0,1")
+    set(SCIT_RC_PRODUCT "Santa & Rosso Definitive")
+endif()
 
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 
@@ -27,6 +37,11 @@ add_compile_definitions(
 if(SCIT_BLIZZARD)
     add_compile_definitions(SCIT_BLIZZARD_BUILD)
 endif()
+# The Definitive edition: Santa Claus in Trouble HD and Rosso Rabbit in one game, with looks and speed as the only settings.
+if(SCIT_DEFINITIVE)
+    add_compile_definitions(SCIT_DEFINITIVE_BUILD)
+endif()
+add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/wd4127>)   # kDefinitive is a constant
 
 if(MSVC)
     add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/W4> $<$<COMPILE_LANGUAGE:CXX>:/permissive-> $<$<COMPILE_LANGUAGE:CXX>:/EHsc> $<$<COMPILE_LANGUAGE:CXX>:/utf-8> $<$<COMPILE_LANGUAGE:CXX>:/MP>)
@@ -74,6 +89,31 @@ add_library(scit_random STATIC
 )
 target_include_directories(scit_random PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/native)
 
+# The importer: the older games' own files made ready for the HD game, on the player's PC (nothing of theirs is shipped).
+add_library(scit_importer STATIC
+    native/importer/old_formats.cpp
+    native/importer/texture.cpp
+    native/importer/model.cpp
+    native/importer/heroes.cpp
+    native/importer/bake_level.cpp
+    native/importer/rosso.cpp
+    native/importer/looks.cpp
+    native/importer/extras.cpp
+    native/importer/all.cpp
+    native/anim/anim_data.cpp
+)
+target_link_libraries(scit_importer PUBLIC scit_random)
+add_executable(scit_import tools/import.cpp)
+target_link_libraries(scit_import PRIVATE scit_importer)
+if(SCIT_DEFINITIVE)
+    set_target_properties(scit_import PROPERTIES OUTPUT_NAME "definitive-import")
+else()
+    target_link_libraries(scit_import PRIVATE ole32 shell32)
+    set_target_properties(scit_import PROPERTIES OUTPUT_NAME "scit-rosso")
+endif()
+add_executable(scit_level_view tools/level_view.cpp)
+target_link_libraries(scit_level_view PRIVATE scit_random)
+
 # v13: the Rust co-op core (crates/coop), a 32-bit static library with the static CRT (.cargo/config.toml).
 find_program(CARGO cargo REQUIRED)
 set(SCIT_RUST_TARGET i686-pc-windows-msvc)
@@ -109,11 +149,13 @@ add_library(scit_core STATIC
     native/display/display_manager.cpp
     native/performance/frame_limiter.cpp
     native/performance/hitches.cpp
+    native/performance/watchdog.cpp
     native/gameplay/strafe.cpp
     native/rendering/shader_ahead.cpp
     native/rendering/render_manager.cpp
     native/audio/audio_config.cpp
     native/audio/music_player.cpp
+    native/audio/old_sounds.cpp
     native/overlay/game_skin.cpp
     native/overlay/game_font.cpp
     native/overlay/hud_art.cpp
@@ -127,11 +169,15 @@ add_library(scit_core STATIC
     native/input/controller_hooks.cpp
     native/gameplay/gameplay_qol.cpp
     native/gameplay/camera_control.cpp
+    native/gameplay/first_person.cpp
     native/gameplay/moves.cpp
     native/gameplay/ride.cpp
     native/gameplay/ledge.cpp
     native/gameplay/modes.cpp
     native/gameplay/random_chapter.cpp
+    native/gameplay/heroes.cpp
+    native/gameplay/collectibles.cpp
+    native/rendering/hud_icons.cpp
     native/gameplay/ghost.cpp
     native/gameplay/coop.cpp
     native/net/steam_link.cpp
@@ -141,6 +187,7 @@ add_library(scit_core STATIC
     native/rendering/world_camera.cpp
     native/rendering/backdrop.cpp
     native/rendering/partner_santa.cpp
+    native/rendering/partner_hero.cpp
     native/rendering/foot_fit.cpp
     native/gameplay/analog_move.cpp
     native/gameplay/travel.cpp
@@ -153,6 +200,9 @@ add_library(scit_core STATIC
     native/gameplay/fun.cpp
     native/rendering/suit.cpp
     native/rendering/santa_preview.cpp
+    native/rendering/portraits.cpp
+    native/rendering/banners.cpp
+    native/rendering/logos.cpp
     native/overlay/overlay_renderer.cpp
     native/game/game_api.cpp
     native/menu/menu_files.cpp
@@ -240,11 +290,11 @@ set_target_properties(scit_d3d9_proxy PROPERTIES
 )
 
 target_link_libraries(scit_d3d9_proxy PRIVATE scit_core)
-scit_version_resource(scit_d3d9_proxy d3d9.dll VFT_DLL "SCIT HD Enhanced (mod for Santa Claus in Trouble HD)")
+scit_version_resource(scit_d3d9_proxy d3d9.dll VFT_DLL "${SCIT_RC_PRODUCT} (mod for Santa Claus in Trouble HD)")
 
 # v34: the installer's logic, tested with the rest; the program itself is at the end of this file.
-add_library(scit_setup_core STATIC native/installer/setup_core.cpp)
-target_link_libraries(scit_setup_core PUBLIC scit_core version)
+add_library(scit_setup_core STATIC native/installer/setup_core.cpp native/installer/definitive_core.cpp)
+target_link_libraries(scit_setup_core PUBLIC scit_core scit_importer version)
 
 # Tests & synthetic harness
 enable_testing()
@@ -295,11 +345,13 @@ scit_version_resource(scit_random_builder scit-levels.exe VFT_APP "SCIT HD Enhan
 file(GLOB SCIT_CAROLS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/assets/carols/*.mid)   # tools/make_carols.py
 set(SCIT_SETUP_DLL ${CMAKE_BINARY_DIR}/d3d9.dll)
 set(SCIT_SETUP_LEVELS ${CMAKE_BINARY_DIR}/scit-levels.exe)
+set(SCIT_SETUP_ROSSO ${CMAKE_BINARY_DIR}/scit-rosso.exe)
+if(NOT SCIT_DEFINITIVE)   # the platform mod's and Blizzard's; this edition has its own below
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/native/installer/setup.rc.in ${CMAKE_BINARY_DIR}/gen/setup.rc @ONLY)
 add_executable(scit_setup WIN32 native/installer/setup_window.cpp ${CMAKE_BINARY_DIR}/gen/setup.rc)
 set_source_files_properties(${CMAKE_BINARY_DIR}/gen/setup.rc PROPERTIES OBJECT_DEPENDS
-    "${SCIT_SETUP_DLL};${SCIT_SETUP_LEVELS};${CMAKE_CURRENT_SOURCE_DIR}/native/installer/setup.manifest;${SCIT_CAROLS}")
-add_dependencies(scit_setup scit_d3d9_proxy scit_random_builder)
+    "${SCIT_SETUP_DLL};${SCIT_SETUP_LEVELS};${SCIT_SETUP_ROSSO};${CMAKE_CURRENT_SOURCE_DIR}/native/installer/setup.manifest;${SCIT_CAROLS}")
+add_dependencies(scit_setup scit_d3d9_proxy scit_random_builder scit_import)
 target_compile_definitions(scit_setup PRIVATE UNICODE _UNICODE)
 target_link_libraries(scit_setup PRIVATE scit_setup_core comctl32 shell32 ole32)
 target_link_options(scit_setup PRIVATE /MANIFEST:NO)
@@ -307,9 +359,24 @@ set_target_properties(scit_setup PROPERTIES OUTPUT_NAME "SCIT-HD-Enhanced-Setup"
 scit_version_resource(scit_setup SCIT-HD-Enhanced-Setup.exe VFT_APP "SCIT HD Enhanced Setup")
 # v65: Blizzard's own installer: the same program and files, asking nothing about the platform mod.
 add_executable(scit_setup_blizzard WIN32 native/installer/setup_window.cpp ${CMAKE_BINARY_DIR}/gen/setup.rc)
-add_dependencies(scit_setup_blizzard scit_d3d9_proxy scit_random_builder)
+add_dependencies(scit_setup_blizzard scit_d3d9_proxy scit_random_builder scit_import)
 target_compile_definitions(scit_setup_blizzard PRIVATE UNICODE _UNICODE SCIT_SETUP_BLIZZARD)
 target_link_libraries(scit_setup_blizzard PRIVATE scit_setup_core comctl32 shell32 ole32)
 target_link_options(scit_setup_blizzard PRIVATE /MANIFEST:NO)
 set_target_properties(scit_setup_blizzard PROPERTIES OUTPUT_NAME "SCIT-Blizzard-Setup")
 scit_version_resource(scit_setup_blizzard SCIT-Blizzard-Setup.exe VFT_APP "SCIT Blizzard Setup")
+endif()
+
+# The Definitive edition's installer: d3d9.dll and the importer in one program.
+if(SCIT_DEFINITIVE)
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/native/installer/definitive.rc.in ${CMAKE_BINARY_DIR}/gen/definitive.rc @ONLY)
+    add_executable(scit_setup_definitive WIN32 native/installer/definitive_window.cpp ${CMAKE_BINARY_DIR}/gen/definitive.rc)
+    set_source_files_properties(${CMAKE_BINARY_DIR}/gen/definitive.rc PROPERTIES OBJECT_DEPENDS
+        "${SCIT_SETUP_DLL};${CMAKE_CURRENT_SOURCE_DIR}/native/installer/setup.manifest;${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+    add_dependencies(scit_setup_definitive scit_d3d9_proxy)
+    target_compile_definitions(scit_setup_definitive PRIVATE UNICODE _UNICODE)
+    target_link_libraries(scit_setup_definitive PRIVATE scit_setup_core comctl32 shell32 ole32)
+    target_link_options(scit_setup_definitive PRIVATE /MANIFEST:NO)
+    set_target_properties(scit_setup_definitive PROPERTIES OUTPUT_NAME "Santa-Rosso-Definitive-Setup")
+    scit_version_resource(scit_setup_definitive Santa-Rosso-Definitive-Setup.exe VFT_APP "Santa & Rosso Definitive Setup")
+endif()

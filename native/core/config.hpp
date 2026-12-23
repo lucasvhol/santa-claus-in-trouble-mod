@@ -1,4 +1,8 @@
 #pragma once
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 
 #include <cstdint>
 #include <string>
@@ -65,6 +69,9 @@ struct ModConfig {
     float camera_smoothing = 0.0f; // 0.0 = vanilla (rigid follow), up to 1.0 = strong smoothing
     float camera_distance = 1.0f;  // x the original (0, 3, -7) offset distance
     float camera_height = 1.0f;    // x the original 3 m camera height
+    bool first_person = false;     // the original game through his own eyes (gameplay/first_person)
+    bool camera_look = false;      // the right stick / mouse also look up and down
+    float camera_follow = 0.0f;    // 3D analog: how fast the camera comes back behind him (x 90 degrees a second; 0: it stays where it was turned)
 
     // [Controls]
     bool controls_enabled = false;
@@ -180,6 +187,12 @@ struct ModConfig {
     bool exp_wall_run = false;     // run along a wall in the air for a moment
     bool pit_rescue = false;       // v17.1: back on the last safe ground instead of dying in a pit
     bool plusSuit=false;
+    // The Definitive edition (kDefinitive): who one plays as and how they look. The rest of what it lets one set is above.
+    int hero = 0;                  // 0 each game's own hero, 1 Santa everywhere, 2 Rosso everywhere
+    int santa_look = 2;            // 0 Classic (2002), 1 HD, 2 Enhanced
+    int rosso_look = 1;            // 0 Original (2004), 1 Enhanced
+    bool rosso_sky = true;         // Rosso's levels under a day sky, without the snowfall
+    bool santa_sky = false;        // v98: and Santa's
     int santa_anims = 0;           // Santa's own run, jump, idle...: 0 the game's, 1 Enhanced, 2 Enhanced as in v20 (before the new steps)
     bool feet_ground = false;      // v22.1: his boots fit slopes and steps (looks only)
     int suit_colour = 0;           // v17.1 Fun: 0 original, 1 green, 2 blue, 3 gold, 4 rainbow
@@ -194,7 +207,7 @@ struct ModConfig {
     float ta_target_factor = 1.0f; // Time Attack: x the computed target times
     // v9 Random chapter: what "Random" in the chapter select plays (false: a new chapter, true: the last one again).
     bool random_replay = false;
-    int  chapter_levels = 0;       // v28: what the chapter selection starts: 0 original, 1 Hard, 2 Remix, 3 Hard 2 (v30), 4 Homeward, 5 Machinations
+    int  chapter_levels = 0;       // v28: what the chapter selection starts: 0 original, 1 Hard, 2 Remix, 3 Hard 2 (v30), 4 Homeward, 5 Machinations, 6 Rosso Rabbit
     bool chapter_tone = true;      // v29: Hard and Remix chapters have their own light, sky, fog and snowfall (false: the original level's)
     bool hard_new = true;          // v27: the Hard list shows the new levels (false: Remix, the original levels made longer)
     bool coop_loopback = false;    // v11: co-op with your own echo (developer test, not in the menu)
@@ -228,7 +241,10 @@ struct ModConfig {
     float interface_volume = -1.0f;
     float ambient_volume = -1.0f;
     float voices_volume = -1.0f;
+    int sound_source = 0;          // the Definitive edition's sound effects: 0 each game's own, 1 the HD game, 2 Rosso's, 3 the game of 2002
+    int collectibles = 0;          // what lies about in its levels: 0 each level's own, 1 presents, 2 vegetables, 3 Easter eggs
     int music_source = 0;          // 0 Original OST, 1 Classic 2002, 2 Classic+Original, 3 MIDI, 4 Everything, 5 Custom, 6 Starlight, 7 Nocturne, 8 Fireside
+                                   // the Definitive edition: 0 each game's own, 1 Santa 2002, 5 Custom, 9 Rosso, 10 Santa HD everywhere
     bool music_shuffle = true;     // random order (never the same track twice in a row)
     bool music_mute = false;       // quick mute without losing music_volume
     float music_midi_boost = 1.0f; // extra loudness multiplier on top of per-pack MIDI normalization (0.5..2.0)
@@ -312,6 +328,13 @@ inline void CopyShared(ModConfig& to,const ModConfig& from){
     CopyWorldLook(to, from);    // v90
     CopyControls(to, from);     // v90
 }
+#ifdef SCIT_DEFINITIVE_BUILD
+inline constexpr bool kDefinitive = true;
+#else
+inline constexpr bool kDefinitive = false;
+#endif
+// A developer check of the Definitive edition is running (tools/gamerun.ps1): with its own save, records and settings.
+inline bool CheckRun() { static const bool on = kDefinitive && GetEnvironmentVariableA("SCIT_CHECK", nullptr, 0) > 0; return on; }
 inline bool BlizzardOnly(const ModConfig& c) { return c.edition == 2; }
 inline bool HasBlizzard(const ModConfig& c) { return c.edition != 1; }
 // v65: Blizzard's own settings, which it keeps in a file of its own.

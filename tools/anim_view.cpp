@@ -6,6 +6,7 @@
 //   scit_anim_view <game dir> feet  <clip>                       numbers: slide, reach, boots crossing the floor
 // Clips: jump  oldjump  arc  go:<m/s>  back:<m/s>  stand:<StandClip>  move:<MoveClip>  old:<l|r>  side:<angle>[:<m/s>]  run  ready  (angle: travel from the facing, + = to his right)
 #include "anim/preview_scene.hpp"
+#include "anim/first_hands.hpp"
 namespace {
 void WriteBmp(const std::wstring& out, const Image& im) {
     const int row = (im.w * 3 + 3) & ~3;
@@ -162,6 +163,43 @@ int Feet(const Assets& a, const Shot& s) {
     }
     return 0;
 }
+// The hands of the first-person view: rows = standing, running, jumping, falling; columns = phases. 16:9 with the game's field of view.
+namespace fh = scit::anim::hands;
+void HandsPicture(const Assets& a, const fh::Rig& rig, const std::vector<uint8_t>& on, const fh::Mix& mix, const fh::Place& at, float fov, Image& im, int ox, int oy, int W, int H) {
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) { uint8_t* o = &im.rgb[(size_t(oy + y) * im.w + ox + x) * 3]; o[0] = y > H / 2 ? 205 : 60; o[1] = y > H / 2 ? 214 : 80; o[2] = y > H / 2 ? 230 : 120; }
+    const float focal = float(H) * 0.5f / std::tan(fov * 0.5f * kPi / 180.f);
+    for (int right = 0; right < 2; ++right) {
+        const auto bone = fh::Pose(rig, mix, at, right != 0);
+        std::vector<std::array<float, 6>> out(a.model.v.size());
+        for (size_t i = 0; i < a.model.v.size(); ++i) {
+            const Vert& v = a.model.v[i];
+            float p[3] = {}, n[3] = {};
+            for (int k = 0; k < 4; ++k) { if (v.b[k] >= bone.size()) continue; const auto& m = bone[v.b[k]]; for (int c = 0; c < 3; ++c) { p[c] += v.w[k] * (m.r[c][0] * v.p[0] + m.r[c][1] * v.p[1] + m.r[c][2] * v.p[2] + m.r[c][3]); n[c] += v.w[k] * (m.r[c][0] * v.n[0] + m.r[c][1] * v.n[1] + m.r[c][2] * v.n[2]); } }
+            const float d = -p[2];
+            out[i] = { float(ox) + W * 0.5f - p[0] / std::max(d, 0.01f) * focal, float(oy) + H * 0.5f - p[1] / std::max(d, 0.01f) * focal, d, v.u, v.v, std::clamp(0.62f + 0.38f * (n[0] * 0.35f + n[1] * 0.75f + n[2] * 0.45f), 0.25f, 1.1f) };
+        }
+        for (size_t t = 0; t + 2 < a.model.ix.size(); t += 3) {
+            if (!on[a.model.ix[t]] || !on[a.model.ix[t + 1]] || !on[a.model.ix[t + 2]]) continue;
+            const auto &A = out[a.model.ix[t]], &B = out[a.model.ix[t + 1]], &C = out[a.model.ix[t + 2]];
+            if (A[2] < 0.067f || B[2] < 0.067f || C[2] < 0.067f) continue;
+            const float area = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+            if (std::fabs(area) < 1e-6f) continue;
+            const int x0 = std::max(ox, int(std::min({ A[0], B[0], C[0] }))), x1 = std::min(ox + W - 1, int(std::max({ A[0], B[0], C[0] })) + 1);
+            const int y0 = std::max(oy, int(std::min({ A[1], B[1], C[1] }))), y1 = std::min(oy + H - 1, int(std::max({ A[1], B[1], C[1] })) + 1);
+            for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) {
+                const float fx = x + 0.5f, fy = y + 0.5f, wb = ((fx - A[0]) * (C[1] - A[1]) - (fy - A[1]) * (C[0] - A[0])) / area, wc = ((B[0] - A[0]) * (fy - A[1]) - (B[1] - A[1]) * (fx - A[0])) / area, wa = 1 - wb - wc;
+                if (wa < 0 || wb < 0 || wc < 0) continue;
+                const float z = wa * A[2] + wb * B[2] + wc * C[2];
+                float& zb = im.z[size_t(y) * im.w + x];
+                if (z >= zb) continue;
+                zb = z;
+                const float u = (wa * A[3] + wb * B[3] + wc * C[3]) / 65534.f + 0.5f, w = (wa * A[4] + wb * B[4] + wc * C[4]) / 65534.f + 0.5f, l = wa * A[5] + wb * B[5] + wc * C[5];
+                const uint8_t* q = &a.tex[(size_t(int((w - std::floor(w)) * a.th) % int(a.th)) * a.tw + size_t(int((u - std::floor(u)) * a.tw) % int(a.tw))) * 4];
+                for (int k = 0; k < 3; ++k) im.rgb[(size_t(y) * im.w + x) * 3 + k] = uint8_t(std::clamp(q[k] * l * 1.15f, 0.f, 255.f));
+            }
+        }
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -170,6 +208,43 @@ int main(int argc, char** argv) {
     Assets a;
     if (!Load(W(argv[1]), a)) { fprintf(stderr, "can't read Santa from %s\n", argv[1]); return 1; }
     const std::string cmd = argv[2];
+    if (cmd == "hands") {   // hands <out.bmp>  (PLACE=x,y,z,lift,turn,size  FOV=vertical degrees)
+        fh::Rig rig;
+        rig.bones = a.bones; rig.inverse = a.model.inv; rig.idle = a.idle; rig.run = a.walk; rig.jump = a.jump; rig.fall = a.fall;
+        if (!fh::Prepare(rig)) return 1;
+        fh::Place at;
+        if (const char* e = getenv("PLACE")) sscanf_s(e, "%f,%f,%f,%f,%f,%f", &at.x, &at.y, &at.z, &at.lift, &at.turn, &at.size);
+        if (getenv("SETTLE")) fh::Settle(rig);
+        printf("standing: %.3f high at %.0f degrees\n", double(fh::StandingHeight(rig, at)), double(rig.idleLift));
+        if (getenv("DETAIL")) for (int k = 0; k < 16; ++k) {
+            fh::Mix m;
+            m.idleAt = float(k) / 16;
+            const auto b = fh::Pose(rig, m, at, false);
+            float top = -10.f;
+            for (size_t v = 0; v < a.model.v.size(); ++v) {
+                const auto& w = a.model.v[v];
+                float p[3]{}, sum = 0;
+                for (int q = 0; q < 4; ++q) if (rig.arm[w.b[q]]) { sum += w.w[q]; for (int i = 0; i < 3; ++i) { const auto& r = b[w.b[q]].r[i]; p[i] += w.w[q] * (r[0] * w.p[0] + r[1] * w.p[1] + r[2] * w.p[2] + r[3]); } }
+                if (sum > 0.95f && p[2] < -0.05f) top = std::max(top, p[1] / -p[2]);
+            }
+            printf("%.2f ", double(top));
+        }
+        printf("\n");
+        const float fov = getenv("FOV") ? float(atof(getenv("FOV"))) : 60.f;
+        std::vector<uint8_t> on(a.model.v.size());
+        for (size_t i = 0; i < on.size(); ++i) { float w = 0; for (int k = 0; k < 4; ++k) if (a.model.v[i].b[k] < rig.arm.size() && rig.arm[a.model.v[i].b[k]]) w += a.model.v[i].w[k]; on[i] = w > 0.4f; }
+        const int cw = 480, ch = 270, cols = 5;
+        Image im; im.w = cw * cols; im.h = ch * 4; im.rgb.assign(size_t(im.w) * im.h * 3, 0); im.z.assign(size_t(im.w) * im.h, 1e9f);
+        for (int r = 0; r < 4; ++r) for (int c = 0; c < cols; ++c) {
+            fh::Mix m;
+            m.idle = float(r == 0); m.run = float(r == 1); m.jump = float(r == 2); m.fall = float(r == 3);
+            m.idleAt = m.runAt = m.jumpAt = m.fallAt = float(c) / float(cols);
+            HandsPicture(a, rig, on, m, at, fov, im, c * cw, r * ch, cw, ch);
+        }
+        WriteBmp(W(argv[3]), im);
+        printf("clips: idle %.2f run %.2f jump %.2f fall %.2f s\n", a.idle.duration, a.walk.duration, a.jump.duration, a.fall.duration);
+        return 0;
+    }
     std::vector<Shot> shots;
     const std::string specs = cmd == "feet" ? argv[3] : argc > 4 ? argv[4] : "";
     for (size_t p = 0; p <= specs.size();) {
@@ -182,6 +257,42 @@ int main(int argc, char** argv) {
     if (cmd == "joints") {   // joints <anything> <clip>: every bone's place at the start of the clip
         const auto p = JointPositions(shots[0].clip, a.bones, 0.f);
         for (size_t i = 0; i < a.bones.size(); ++i) printf("%2d <%2d %-22s %+.3f %+.3f %+.3f\n", int(i), a.bones[i].parent, a.bones[i].name.c_str(), double(p[i][0]), double(p[i][1]), double(p[i][2]));
+        return 0;
+    }
+    if (cmd == "shake") {   // shake <anything> <clips>: how jerkily the joints move against the chest, 60 pictures a second
+        size_t chest = 0;
+        for (size_t i = 0; i < a.bones.size(); ++i) if (a.bones[i].name == "Bip01Spine1") chest = i;
+        for (const Shot& s : shots) {
+            const int n = std::max(8, int(s.clip.duration * 60.f));
+            std::vector<std::vector<Vec4>> at;
+            for (int f = 0; f <= n; ++f) {
+                std::vector<Vec4> p, r;
+                JointPose(s.clip, a.bones, std::min(0.9999f, float(f) / float(n)), p, r);
+                const Vec4 q = r[chest];   // v' = q* v q
+                for (auto& v : p) {
+                    const float d[3] = { v[0] - p[chest][0], v[1] - p[chest][1], v[2] - p[chest][2] };
+                    if (&v == &p[chest]) continue;
+                    const float x = -q[0], y = -q[1], z = -q[2], w = q[3];
+                    const float t[3] = { 2 * (y * d[2] - z * d[1]), 2 * (z * d[0] - x * d[2]), 2 * (x * d[1] - y * d[0]) };
+                    v = { d[0] + w * t[0] + y * t[2] - z * t[1], d[1] + w * t[1] + z * t[0] - x * t[2], d[2] + w * t[2] + x * t[1] - y * t[0], 0 };
+                }
+                p[chest] = {};
+                at.push_back(std::move(p));
+            }
+            double worst = 0, sum = 0; int turns = 0; size_t who = 0;
+            for (size_t i = 0; i < a.bones.size(); ++i)
+                for (int f = 1; f < n; ++f) {
+                    double acc = 0, dot = 0, l0 = 0, l1 = 0;
+                    for (int c = 0; c < 3; ++c) {
+                        const double v0 = at[f][i][c] - at[f - 1][i][c], v1 = at[f + 1][i][c] - at[f][i][c];
+                        acc += (v1 - v0) * (v1 - v0); dot += v0 * v1; l0 += v0 * v0; l1 += v1 * v1;
+                    }
+                    acc = std::sqrt(acc); sum += acc;
+                    if (acc > worst) { worst = acc; who = i; }
+                    if (dot < 0 && l0 > 4e-6 && l1 > 4e-6) ++turns;   // it went back on itself, by more than 2 mm a picture
+                }
+            printf("shake: mean %.2f mm, worst %.1f mm (%s), %d reversals\n", 1000 * sum / double(a.bones.size()) / (n - 1), 1000 * worst, a.bones[who].name.c_str(), turns);
+        }
         return 0;
     }
     if (cmd == "feet") { for (const Shot& s : shots) Feet(a, s); return 0; }

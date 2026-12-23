@@ -166,6 +166,18 @@ bool InLevel() {
     return g_ready && desk && ReadU32(desk + kDeskMode, mode) && mode == 2 && Player();
 }
 
+bool LevelShown() {
+    static bool shown = false;
+    if (InLevel()) return shown = true;
+    auto* desk = static_cast<uint8_t*>(Desk());
+    uint32_t mode = 0, sub = 6;
+    if (shown && desk && ReadU32(desk + kDeskMode, mode) && mode == 1) {
+        ReadU32(desk + kDeskSubScreen, sub);
+        if (sub != 6 || WindowVisible(kDeskMainMenu)) shown = false;
+    }
+    return shown;
+}
+
 bool WindowVisible(uint32_t desk_offset) {
     auto* desk = static_cast<uint8_t*>(Desk());
     void* win = nullptr;

@@ -117,12 +117,15 @@ void DisplayManager::ApplyPresentParameters(
         : monitors_[static_cast<size_t>(monIdx)].bounds;
     const int monW = monRect.right - monRect.left;
     const int monH = monRect.bottom - monRect.top;
+    // The Definitive edition's menu sets a size for a window only: Borderless is always as sharp as the screen.
+    const bool sized = !core::kDefinitive || cfg.window_mode == core::WindowMode::Windowed;
+    const int wantW = sized ? cfg.width : 0, wantH = sized ? cfg.height : 0;
 
     if (cfg.window_mode == core::WindowMode::Borderless) {
         pp->Windowed = TRUE;
         pp->FullScreen_RefreshRateInHz = 0;
-        pp->BackBufferWidth = cfg.width > 0 ? static_cast<UINT>(cfg.width) : static_cast<UINT>(monW);
-        pp->BackBufferHeight = cfg.height > 0 ? static_cast<UINT>(cfg.height) : static_cast<UINT>(monH);
+        pp->BackBufferWidth = wantW > 0 ? static_cast<UINT>(wantW) : static_cast<UINT>(monW);
+        pp->BackBufferHeight = wantH > 0 ? static_cast<UINT>(wantH) : static_cast<UINT>(monH);
     } else if (cfg.window_mode == core::WindowMode::Windowed) {
         pp->Windowed = TRUE;
         pp->FullScreen_RefreshRateInHz = 0;
@@ -130,8 +133,8 @@ void DisplayManager::ApplyPresentParameters(
         if (cfg.height > 0) pp->BackBufferHeight = static_cast<UINT>(cfg.height);
     } else if (cfg.window_mode == core::WindowMode::Exclusive) {
         pp->Windowed = FALSE;
-        if (cfg.width > 0) pp->BackBufferWidth = static_cast<UINT>(cfg.width);
-        if (cfg.height > 0) pp->BackBufferHeight = static_cast<UINT>(cfg.height);
+        if (wantW > 0) pp->BackBufferWidth = static_cast<UINT>(wantW);
+        if (wantH > 0) pp->BackBufferHeight = static_cast<UINT>(wantH);
         pp->FullScreen_RefreshRateInHz = static_cast<UINT>(
             SelectCompatibleRefreshRate(monIdx, static_cast<int>(pp->BackBufferWidth), static_cast<int>(pp->BackBufferHeight), cfg.refresh_rate));
     }
@@ -162,6 +165,9 @@ void DisplayManager::ApplyWindowStyleForMode(HWND hwnd, const core::ModConfig& c
     const int monW = monRect.right - monRect.left;
     const int monH = monRect.bottom - monRect.top;
 
+    // A window that was fullscreen until now lies over every other program's, and HWND_TOP leaves it so. (HWND_NOTOPMOST alone would
+    // not bring a new window to the front.)
+    if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     if (cfg.window_mode == core::WindowMode::Borderless) {
         LONG_PTR style = saved_.style;
         style &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);

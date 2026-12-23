@@ -13,6 +13,10 @@
 
 namespace scit::gameplay {
 
+void LookMouse(long dy);   // DirectInput mouse Y counts, for "Look up and down"
+void LookLevel();          // straight ahead again (the first-person view, after a restart)
+float LookNow();           // degrees it is tilted by now
+
 class CameraControl {
 public:
     static CameraControl& Instance();

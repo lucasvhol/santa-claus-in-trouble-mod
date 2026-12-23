@@ -1,5 +1,6 @@
 // See instance.hpp.
 #include "core/instance.hpp"
+#include "core/config.hpp"
 #include "diagnostics/logger.hpp"
 #include "hooks/hook_manager.hpp"
 
@@ -25,7 +26,7 @@ bool Redirect(const std::wstring& path, std::wstring& out) {
     for (auto& ch : low) ch = wchar_t(towlower(ch));
     const bool save = low.rfind(L"savegame", 0) == 0 && low.size() > 4 && low.compare(low.size() - 4, 4, L".bin") == 0;
     if (!save && low != L"useroptions.bin") return false;
-    out = path + L".p2";
+    out = path + (kDefinitive ? CheckRun() ? L".check" : g_index ? L".rosso2" : L".rosso" : L".p2");   // the Definitive edition's own, begun as a copy of the game's
     if (GetFileAttributesW(out.c_str()) == INVALID_FILE_ATTRIBUTES && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
         CopyFileW(path.c_str(), out.c_str(), TRUE);
         diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "instance", "second copy: %ls is kept apart as %ls.p2",
@@ -59,20 +60,20 @@ void Detect() {
     if (g_detected) return;
     g_detected = true;
     // Never closed: it lives as long as this copy runs.
-    HANDLE m = CreateMutexW(nullptr, FALSE, L"Local\\scit-hd-enhanced-instance-1");
+    HANDLE m = CreateMutexW(nullptr, FALSE, kDefinitive ? L"Local\\santa-rosso-definitive-1" : L"Local\\scit-hd-enhanced-instance-1");
     if (m && GetLastError() == ERROR_ALREADY_EXISTS) g_index = 1;
 }
 
 int Index() { return g_index; }
 
 void InstallSaveRedirect(uintptr_t exeBase) {
-    if (g_index == 0 || g_origA || g_origW) return;
+    if ((g_index == 0 && !kDefinitive) || g_origA || g_origW) return;
     auto& hm = hooks::HookManager::Instance();
     const bool a = hm.InstallIatHook("save_redirect_a", "coop", exeBase, "KERNEL32.dll", "CreateFileA",
                                      reinterpret_cast<uintptr_t>(&HookCreateFileA), &g_origA);
     const bool w = hm.InstallIatHook("save_redirect_w", "coop", exeBase, "KERNEL32.dll", "CreateFileW",
                                      reinterpret_cast<uintptr_t>(&HookCreateFileW), &g_origW);
-    diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "instance", "second copy: save files kept apart (%s%s)",
+    diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "instance", "save files kept apart from the game's own (%s%s)",
                                         a ? "CreateFileA" : "", w ? (a ? " + CreateFileW" : "CreateFileW") : (a ? "" : "no hook: saves NOT protected"));
 }
 

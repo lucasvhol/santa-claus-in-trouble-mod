@@ -5,6 +5,7 @@
 #include "core/plugin_main.hpp"
 #include "diagnostics/logger.hpp"
 #include "game/game_api.hpp"
+#include "gameplay/heroes.hpp"
 #include "gameplay/lock_math.hpp"
 #include "gameplay/moves.hpp"
 #include "menu/menu_files.hpp"
@@ -56,13 +57,6 @@ void Log(LogLevel lv, const char* fmt, ...) {
     diagnostics::Logger::Instance().Log(lv, "anim", "%s", buf);
 }
 
-std::wstring GameDir() {
-    wchar_t exe[MAX_PATH]{};
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    std::wstring d = exe;
-    return d.substr(0, d.find_last_of(L"\\/"));
-}
-
 void CallOriginal(void* object, int state, float dt) {
     __asm {
         mov ecx, object
@@ -100,7 +94,7 @@ bool g_sideBuilt = false, g_sideRun = false;
 int g_sideClip = -1;
 float g_sideSpeed[2] = { 1.6f, 4.5f }, g_sideRate = 1.f, g_leftPlant = 0.2f;
 // v19 Enhanced animations: the game's own walking, jumping and standing (loco_state.hpp picks one).
-santa_anim::RuntimeClip g_back[2], g_stand[santa_anim::kStCount], g_jump, g_flip;
+santa_anim::RuntimeClip g_back[2], g_stand[santa_anim::kStCount], g_jump, g_flip, g_plusFlip;
 // v22: the gaits ahead twice: 0 with the new footwork, 1 as they were in v20 (santa_anims 1 and 2).
 struct AheadSet { santa_anim::RuntimeClip clip[4]; santa_anim::LeanTrack lean[4]; float leaned[4] = {}; };
 AheadSet g_ahead[3];
@@ -118,19 +112,34 @@ constexpr int kLedgeIds = 900;                   // g_lastClip for the ledge cli
 constexpr int kLocoIds = 1000;                   // g_lastClip for these: kLocoIds + pose * 10 + gait
 constexpr uint32_t kPlayerInputFlags = 0x14FC;   // bit 1: the game plays footsteps for the clip
 
+// The clips are made for one body. The Definitive edition can have another hero in the next level: made again for him.
+int g_clipsFor = -1;
+void ForgetClips() {
+    g_tried = g_loaded = g_enhBuilt = g_ledgeBuilt = g_sideBuilt = g_wasCustom = false;
+    for (bool& b : g_built) b = false;
+    for (bool& b : g_stuntBuilt) b = false;
+    for (AheadSet& s : g_ahead) for (float& l : s.leaned) l = 0.f;
+    g_bones.clear();
+    g_lastClip = g_sideClip = -1;
+    g_lastObject = nullptr;
+    g_loco.Reset();
+}
+
 bool EnsureClips(void* object) {
     if (g_tried) return g_loaded;
     g_tried = true;
+    g_clipsFor = gameplay::heroes::Playing();
+    const gameplay::heroes::Hero& hero = gameplay::heroes::At(g_clipsFor);
+    const auto read = [&hero](const char* what, std::string& out) { return gameplay::heroes::ReadAsset(std::string("assets/") + hero.prefix + what, out); };
     const ULONGLONG t0 = GetTickCount64();
     try {
-        const std::wstring pak = GameDir() + L"\\data_assets_win32.pak";
         std::string bytes, err;
-        if (!menu::PakReadFile(pak, "assets/santa_claus_01.crf", bytes) || !santa_anim::ReadSkeleton(bytes, g_bones, err) ||
-            g_bones.size() != 48) {
-            Log(LogLevel::Warn, "move clips off: Santa's skeleton unreadable (%s)", err.c_str());
+        if (!gameplay::heroes::ReadAsset(std::string("assets/") + hero.model + ".crf", bytes) || !santa_anim::ReadSkeleton(bytes, g_bones, err) ||
+            g_bones.size() < 48 || g_bones.size() > 64) {
+            Log(LogLevel::Warn, "move clips off: the hero's skeleton is unreadable (%s)", err.c_str());
             return false;
         }
-        if (!menu::PakReadFile(pak, "assets/santa_claus_idle_loop_01.caf", bytes) || !santa_anim::Decode(bytes, g_idle, err)) {
+        if (!read("idle_loop_01.caf", bytes) || !santa_anim::Decode(bytes, g_idle, err)) {
             Log(LogLevel::Warn, "move clips off: idle clip unreadable (%s)", err.c_str());
             return false;
         }
@@ -138,25 +147,32 @@ bool EnsureClips(void* object) {
             Log(LogLevel::Warn, "move clips off: the live clip layout differs");
             return false;
         }
+        // The Definitive edition has the dash and the attack only. A clip that can't be made for a hero is left out: the rest goes on.
+        // (The old long jump turns single joints of Santa's: on the rabbit's skeleton an arm flips over. He keeps his own jump there.)
+        const bool ears = santa_anim::HasEars(g_bones);
+        const auto wanted = [ears](int id) { return !core::kDefinitive || santa_anim::NeedsWalk(id) || (id == santa_anim::kMvLong && !ears) || (id >= santa_anim::kMvGlide && id <= santa_anim::kMvGlideB); };
+        const auto make = [&](int id, auto how) {
+            try { g_move[id].clip = how(); return true; }
+            catch (const std::exception& e) { Log(LogLevel::Warn, "clip %s left out (%s)", santa_anim::MoveClipName(id), e.what()); return false; }
+        };
         for (int id : kUsed) {
-            g_move[id].clip = santa_anim::MakeMove(id, g_idle, g_bones);
+            if (!wanted(id) || !make(id, [&] { return santa_anim::MakeMove(id, g_idle, g_bones); })) continue;
             if (!santa_anim::Validate(g_move[id].clip, err)) {
                 Log(LogLevel::Warn, "clip %s rejected (%s)", santa_anim::MoveClipName(id), err.c_str());
                 continue;
             }
             g_move[id].Bind("mod_move");
             g_built[id] = true;
-            if (!santa_anim::IsStunt(id)) continue;
+            if (!santa_anim::IsStunt(id) || core::kDefinitive) continue;
             g_stunt[id].clip = santa_anim::MakeStunt(id, g_idle, g_bones);
             g_stuntBuilt[id] = santa_anim::Validate(g_stunt[id].clip, err);
             if (g_stuntBuilt[id]) g_stunt[id].Bind("mod_move");
             else Log(LogLevel::Warn, "clip %s (new) rejected (%s)", santa_anim::MoveClipName(id), err.c_str());
         }
         santa_anim::Clip walk;
-        if (menu::PakReadFile(pak, "assets/santa_claus_walk_loop_01.caf", bytes) && santa_anim::Decode(bytes, walk, err)) {
+        if (read("walk_loop_01.caf", bytes) && santa_anim::Decode(bytes, walk, err)) {
             for (int id = 0; id < santa_anim::kMvCount; ++id) {   // v19.3
-                if (!santa_anim::NeedsWalk(id)) continue;
-                g_move[id].clip = santa_anim::MakeFromWalk(id, walk, g_idle, g_bones);
+                if (!santa_anim::NeedsWalk(id) || !make(id, [&] { return santa_anim::MakeFromWalk(id, walk, g_idle, g_bones); })) continue;
                 g_built[id] = santa_anim::Validate(g_move[id].clip, err);
                 if (g_built[id]) g_move[id].Bind("mod_move");
                 else Log(LogLevel::Warn, "clip %s rejected (%s)", santa_anim::MoveClipName(id), err.c_str());
@@ -206,16 +222,19 @@ bool EnsureClips(void* object) {
                 g_enhBuilt &= ready(plusStand[i],santa_anim::MakeStand(g_idle,g_bones,i,true),"plus stand");
             g_enhBuilt &= ready(plusJump,santa_anim::MakeJump(walk,g_idle,g_bones,true),"plus jump");
             g_enhBuilt &= ready(g_jump, santa_anim::MakeJump(walk, g_idle, g_bones), "jump");
-            g_enhBuilt &= ready(g_flip, santa_anim::MakeMove(santa_anim::kMvJump3, g_idle, g_bones), "double jump");
-            g_ledgeBuilt = true;
-            for (int i = 0; i < santa_anim::kLeCount; ++i) g_ledgeBuilt &= ready(g_ledge[i], santa_anim::MakeLedge(walk, g_idle, g_bones, i), "ledge");
+            // The rabbit's idle never stands still and his skeleton turns other ways: his flip is made from whole poses.
+            const bool rabbit = santa_anim::HasEars(g_bones);
+            g_enhBuilt &= ready(g_flip, rabbit ? santa_anim::MakeSomersault(walk, g_idle, g_bones) : santa_anim::MakeMove(santa_anim::kMvJump3, g_idle, g_bones), "double jump");
+            g_enhBuilt &= ready(g_plusFlip, rabbit ? santa_anim::MakeSomersault(walk, g_idle, g_bones, true) : santa_anim::MakeMove(santa_anim::kMvJump3, g_idle, g_bones), "plus double jump");
+            g_ledgeBuilt = !core::kDefinitive;
+            for (int i = 0; g_ledgeBuilt && i < santa_anim::kLeCount; ++i) g_ledgeBuilt &= ready(g_ledge[i], santa_anim::MakeLedge(walk, g_idle, g_bones, i), "ledge");
         }
     } catch (const std::exception& e) {
         Log(LogLevel::Warn, "move clips off: %s", e.what());
         return false;
     }
     g_loaded = true;
-    Log(LogLevel::Info, "move clips ready (%llu ms)", GetTickCount64() - t0);
+    Log(LogLevel::Info, "move clips ready for %s (%llu ms)", hero.name, GetTickCount64() - t0);
     return true;
 }
 
@@ -368,7 +387,7 @@ bool PlayEnhanced(void* object, int state, float dt, uint8_t* player, const game
     case loco::Pose::Land:
     case loco::Pose::LandHard:
     case loco::Pose::Settle: {
-        santa_anim::RuntimeClip& one = o.pose == loco::Pose::Flip ? g_flip : (plusMotion?plusStand:g_stand)[o.pose == loco::Pose::Land ? santa_anim::kStLand
+        santa_anim::RuntimeClip& one = o.pose == loco::Pose::Flip ? (plusMotion ? g_plusFlip : g_flip) : (plusMotion?plusStand:g_stand)[o.pose == loco::Pose::Land ? santa_anim::kStLand
                                     : o.pose == loco::Pose::LandHard ? santa_anim::kStLandHard : santa_anim::kStSettle];
         santa_anim::RuntimeClip& rc = o.pose == loco::Pose::Settle && g_steps ? g_stop[leftAhead ? 1 : 0] : one;
         ok = PlayCustom(object, &rc.native, false, fresh || o.serial != g_lastSerial, rc.clip.duration / o.length, o.phase,
@@ -406,6 +425,7 @@ extern "C" void __stdcall ScitAnimDispatch(void* object, int state, float dt) {
     if (playing) {
         req = gameplay::moves::GetAnimRequest();
         // Build the clips once a level runs (not in the middle of a move; the log says how long it took).
+        if (g_clipsFor >= 0 && g_clipsFor != gameplay::heroes::Playing()) ForgetClips();
         if (!g_tried) EnsureClips(object);
     }
     plusMotion=c.santa_anims==3; g_steps = c.santa_anims == 1 || plusMotion;

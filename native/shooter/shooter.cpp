@@ -2,6 +2,7 @@
 // See shooter.hpp.
 #include "shooter/shooter.hpp"
 #include "gameplay/random_chapter.hpp"
+#include "random/hard_version.hpp"
 
 #include "audio/music_player.hpp"
 #include "core/plugin_main.hpp"
@@ -490,7 +491,7 @@ void Targets(std::vector<Target>& out) {
         if (!(r0 > 0.05f && r0 < 10.f)) r0 = 0.6f;
         uint32_t id = 0;
         game::ReadU32(e.type + game::kTypeId, id);
-        t.role = enemy::RoleOf(id, e.behaviour == 12);
+        t.role = enemy::RoleOf(gameplay::brain::KindOf(id), e.behaviour == 12);
         t.ball[0] = { e.pos.x, e.pos.y + y0, e.pos.z };
         t.radius[0] = r0 + 0.12f;                          // a little kind
         t.ball[1] = { e.pos.x, e.pos.y + y1, e.pos.z };
@@ -1928,7 +1929,7 @@ void StepExtra(float dt, bool playing) {
         uint32_t id = 0;
         if (math::Len(math::Sub(d.at, feet)) < enemy::kExtraNear || !hidden(d.at) || !game::ReadElement(d.elem, e, next) || !game::ReadU32(e.type + game::kTypeId, id)) continue;
         if (e.behaviour != 9 && e.behaviour != 13) continue;
-        cands.push_back({ i, enemy::HealthAt(enemy::RoleOf(id, false), Chapter(), level, g_trial) });
+        cands.push_back({ i, enemy::HealthAt(enemy::RoleOf(gameplay::brain::KindOf(id), false), Chapter(), level, g_trial) });
     }
     if (cands.empty()) return;
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.health < b.health; });
@@ -2100,6 +2101,7 @@ void Frame(double dtIn) {
         g_episode = e;
         g_levelNo = l;
         // v61: the weapons come with the levels. What the levels before held is his; this one may hide the next.
+        if (const int own = gameplay::random_chapter::CurrentHard(); e > 5 && scit::random::IsRosso(own)) g_countsAs = std::min(own - scit::random::kRosso, 5);   // his next chapter comes by Continue
         g_kit.clips = core::PluginMain::Instance().GetConfig().blizzard_reload;   // v62
         const int given = math::EnterLevel(g_kit, e > 5 && g_countsAs ? math::OwnLevelIndex(g_countsAs, l) : math::LevelIndex(e, l), kLastGun);   // v76
         for (int g = 0; g < int(math::Gun::Count); ++g) if (g_kit.have[g]) math::Load(g_kit, math::Gun(g));   // every level begins with full clips
@@ -2814,7 +2816,7 @@ int Touch(uint8_t* type, const float* pos) {
     if (creature) {
         uint32_t id = 0;
         game::ReadU32(type + game::kTypeId, id);
-        damage = enemy::Of(enemy::RoleOf(id, how == 12)).touch;
+        damage = enemy::Of(enemy::RoleOf(gameplay::brain::KindOf(id), how == 12)).touch;
         if (gameplay::creature_ai::Charging(elem) || gameplay::creature_ai::Rushing(elem)) damage += 10;   // run down
         gameplay::creature_ai::HurtSanta(elem);   // it backs off for a moment
     }

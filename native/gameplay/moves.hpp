@@ -64,6 +64,7 @@ struct FinderView {
     bool hidden = false;      // the target sits off the present trails
     int left = 0;             // presents left in the level
     int variant = 0;          // the target present's kind (0 common .. 2 rare)
+    int  garden = 0;          // what lies about here: 1 carrots, turnips and cabbages, 2 Easter eggs
 };
 FinderView Finder();
 void FinderAsk(bool hiddenFirst);   // v80 Blizzard: its own key asks; shown as long as the platform mod's

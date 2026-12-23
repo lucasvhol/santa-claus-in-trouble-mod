@@ -503,3 +503,27 @@ Found for `native/shooter/` (all for the exe with TimeDateStamp 0x64A72F36).
 - **The level is over**: the byte at world + 0x1C4.
 - Santa's own model in the main pass has a 2048 × 2048 texture at one of the first stages; his shadow pass has not.
   That is how the mode leaves his body out and keeps his shadow.
+
+## Sound effects and things to collect (Definitive edition)
+
+- **Sound effects** are opened by `System::createSound` through the thunk at 0x513488 (one call, 0x4C4264): the name is a path like the music's,
+  the mode `(0x20 + looped) << 4`, with 0x10000 (in the background) for most. No exinfo. `audio/old_sounds.cpp` opens the old games' file
+  of the same name right after it, and `playSound` gets that one instead.
+- **Things to collect**: an element's look comes from its type alone (`elem + 0x04`). Every type and model is loaded at the start, so another
+  type of the same behaviour (6) and variant (+0x120: 0, 1, 2) can be put there at any time: `gameplay/collectibles.cpp`. Presents 343 to 345,
+  vegetables 728, 730, 729, eggs 731, 733, 732 (by variant).
+- *Santa Claus in Trouble... Again*: its twelve levels are the HD game's chapters 2, 3 and 5 (91 to 100 % of the pieces are the same).
+
+## Level names and stories (2026-12-22)
+- `native/menu/level_stories.hpp`; Rosso's names are in `random/blueprint.cpp` (both mods show them). Written from the level files:
+  `scit_level_view` now also draws the HD game's levels (its own texture names, views along the presents), from a folder with the paks unpacked.
+- Found on the way: levels 101-104 are 002-005 and 401-404 are 007-010 of the 2002 set (`001`-`010`), with more scenery and creatures.
+- The game's own names pass through `NumberThunk` (pause, after a level) and `NameLevel` (the caption at the start).
+- Play's rows are the page's rows 4-7 as in the lobby, so `RowCommand` serves both; the elements are `Opt0`-`Opt3`, and `Pick0` / `Pick1` for the
+  hero and his version, all in the button's left / right mode (+0x164 = 2). The overlay draws over all of them.
+
+## Old and new pieces under one name (2026-12-22, measured, nothing built yet)
+- The three games' `data/elements.txt` and the HD game's `settings/elements.txt` name their pieces alike. Of the pieces placed in the HD game's 20
+  levels 81% have a piece of the same name in the game of 2002 or in "Again"; most of the others only have another name there (houses, trolls,
+  snow platforms). Of those in Rosso's 21 levels 67% have one in the HD game, nearly all with the same radius; what is missing is mostly his
+  own plants, earth beds, leaves and flowers.

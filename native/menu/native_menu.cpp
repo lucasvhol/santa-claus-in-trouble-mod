@@ -19,6 +19,7 @@
 // frame; screen mode / vsync changes go through the game's own lost-device recovery), saved on close.
 #include "input/key_hold.hpp"
 #include "menu/native_menu.hpp"
+#include "gameplay/camera_control.hpp"
 #include "night/night.hpp"
 #include "shooter/shooter.hpp"
 #include "menu/menu_files.hpp"
@@ -47,8 +48,18 @@
 #include "gameplay/mode_math.hpp"
 #include "gameplay/modes.hpp"
 #include "gameplay/coop.hpp"
+#include "gameplay/camera_control.hpp"
+#include "gameplay/creature_ai.hpp"
+#include "gameplay/creature_brain.hpp"
+#include "gameplay/heroes.hpp"
+#include "gameplay/lock_on.hpp"
 #include "gameplay/random_chapter.hpp"
 #include "random/hard_version.hpp"
+#include "rendering/banners.hpp"
+#include "audio/old_sounds.hpp"
+#include "gameplay/collectibles.hpp"
+#include "menu/level_stories.hpp"
+#include "menu/title_case.hpp"
 
 #include "core/instance.hpp"
 #include "core/presets.hpp"
@@ -97,7 +108,7 @@ constexpr int      kNewGameTitle = 0, kNewGameBack = 1, kNewGameClassic = 2, kNe
 constexpr int      kPickInfo0       = 11;        // v31: "LevelInfo0".. in the level window
 constexpr uint32_t kDeskNewGame     = 0x2D0;     // the chapter window, made once
 constexpr uint32_t kDeskSubmenu     = 0x2E4;     // which of the main menu's windows is open: 1 the chapters, 6 none
-constexpr uint32_t kStrNewGame = 4, kStrChapter1 = 6, kStrConfirm = 0x35, kStrCancel = 0x36;
+constexpr uint32_t kStrNewGame = 4, kStrChapter1 = 6, kStrClassicMode = 18, kStrConfirm = 0x35, kStrCancel = 0x36;
 constexpr uint32_t kRvaOptionsSize  = 0x28E37C;  // short w, h of the Options window (1024 x 700)
 constexpr uint8_t  kDeskCmdSig[10]  = { 0x55, 0x8B, 0xEC, 0x8B, 0x45, 0x0C, 0x53, 0x8B, 0xD9, 0x56 };
 constexpr uint8_t  kPrologue[3]     = { 0x55, 0x8B, 0xEC };
@@ -111,7 +122,9 @@ constexpr int kCmdPlayLevel = 0xE;  // level select: param = episode << 8 | leve
 constexpr int kTitle = 0, kTitleSets = 1, kLabel0 = 2, kValue0 = kLabel0 + kNativeRows, kHub0 = kValue0 + kNativeRows,
               kSet0 = kHub0 + kHubRows, kBtn0 = kSet0 + kSetRows, kFrameHub1 = kBtn0 + kButtons,
               kFramePage1 = kFrameHub1 + kHubRows, kFrameBtn0 = kFramePage1 + kNativeRows, kFrameSets = kFrameBtn0 + kButtons,
-              kHelp = kFrameSets + 1, kNote = kHelp + 1, kBack = kNote + 1, kPages = kBack + 1, kStage0 = kPages + 1, kFrameStages = kStage0 + 4, kFrameChapters = kFrameStages + 1, kFrameCampaign = kFrameChapters + 1, kElems = kFrameCampaign + 1;
+              kHelp = kFrameSets + 1, kNote = kHelp + 1, kBack = kNote + 1, kPages = kBack + 1, kStage0 = kPages + 1, kFrameStages = kStage0 + 4, kFrameChapters = kFrameStages + 1, kFrameCampaign = kFrameChapters + 1, kFrameSix = kFrameCampaign + 1,
+              kCard0 = kFrameSix + 1, kChap0 = kCard0 + kCards, kLvl0 = kChap0 + kChapterRows, kFramePlay = kLvl0 + kLevelCards, kCast0 = kFramePlay + 1, kFrameCast = kCast0 + kCast, kPick0 = kFrameCast + 1, kOpt0 = kPick0 + kPicks, kGo = kOpt0 + kPlayRows,   // the Definitive edition's
+              kElems = core::kDefinitive ? kGo + 1 : kCard0;
 const char** ElemNames() {
     static std::vector<std::string> s;
     static const char* p[kElems] = {};
@@ -142,7 +155,19 @@ const char** ElemNames() {
         s[kFrameStages]="FrameStages";
         s[kFrameChapters]="FrameChapters";
         s[kFrameCampaign]="FrameCampaign";
+        s[kFrameSix]="FrameSix";
         for(int i=0;i<4;++i) s[kStage0+i]="Stage"+std::to_string(i);
+        if (core::kDefinitive) {
+            for (int i = 0; i < kCards; ++i) s[size_t(kCard0 + i)] = "Card" + std::to_string(i);
+            for (int i = 0; i < kChapterRows; ++i) s[size_t(kChap0 + i)] = "Chap" + std::to_string(i);
+            for (int i = 0; i < kLevelCards; ++i) s[size_t(kLvl0 + i)] = "Lvl" + std::to_string(i);
+            s[size_t(kFramePlay)] = "FramePlay";
+            for (int i = 0; i < kCast; ++i) s[size_t(kCast0 + i)] = "Cast" + std::to_string(i);
+            s[size_t(kFrameCast)] = "FrameCast";
+            for (int i = 0; i < kPicks; ++i) s[size_t(kPick0 + i)] = "Pick" + std::to_string(i);
+            for (int i = 0; i < kPlayRows; ++i) s[size_t(kOpt0 + i)] = "Opt" + std::to_string(i);
+            s[size_t(kGo)] = "Go";
+        }
         for (int i = 0; i < kElems; ++i) p[i] = s[size_t(i)].c_str();
     }
     return p;
@@ -167,7 +192,7 @@ int      g_playSet = 0;                        // v69: and of which levels (the 
 bool     g_tryAsk = false;                     // v66: "Try it" was pressed
 int      g_tryStage = 0, g_tryCat = 0, g_tryPage = 0, g_tryRow = 0;   // 1 playing, 2 the pause menu was asked for
 double   g_tryUntil = 0.0;
-enum class View { Hub, Page, Sets, Slots, SlotAct, Campaign, Chapter, Stage };   // v74: the player's own styles, and what to do with one
+enum class View { Hub, Page, Sets, Slots, SlotAct, Campaign, Chapter, Stage, Levels, Games };   // v74: the player's own styles, and what to do with one
 View     g_view = View::Hub;          // v12: the list under All settings or one page; v41: "Choose your levels"
 // Categories(): the list under All settings (v74: five groups, and Blizzard's where it is installed), then the first page, Blizzard's
 // start and the platform game's Play screen.
@@ -191,7 +216,8 @@ std::wstring g_bindNote;
 double   g_openedAt = 0;
 std::atomic<WORD> g_pad{ 0 };
 std::atomic<bool> g_keyUp{ false }, g_keyDown{ false };   // v91
-std::atomic<SHORT> g_stickY{ 0 };
+std::atomic<SHORT> g_stickY{ 0 }, g_stickX{ 0 };
+std::atomic<bool> g_keyLeft{ false }, g_keyRight{ false };
 input::KeyHold g_holdKeys, g_holdPad;       // the key / button that closed the window isn't released yet
 bool     g_displayDirty = false;
 double   g_displayChangedAt = 0;
@@ -254,6 +280,13 @@ struct Page { const wchar_t* name; std::vector<Row> rows; bool live = false; int
 std::wstring LabelOf(const Row& r) { return r.dynLabel ? r.dynLabel() : r.label; }
 Row Header(const wchar_t* text) { Row r{ text, [] { return std::wstring(); }, [](int) {} }; r.header = true; return r; }
 
+std::string Utf8(const std::wstring& w) {
+    if (w.empty()) return {};
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), int(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string s(size_t(std::max(0, n)), '\0');
+    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w.c_str(), int(w.size()), s.data(), n, nullptr, nullptr);
+    return s;
+}
 std::string Narrow(const std::wstring& w) { std::string s; for (wchar_t c : w) s += c < 128 ? char(c) : '?'; return s; }
 std::wstring OnOff(bool b) { return b ? L"On" : L"Off"; }
 int Wrap(int i, int n) { return ((i % n) + n) % n; }
@@ -343,6 +376,7 @@ void ClearSlot(int i) {
 }
 // The Style row, the same on the Play screen and on the first page: left and right walk through the built-in styles and the saved ones.
 void PresetsBegin() {
+    if (core::kDefinitive) return;
     core::ModConfig file;
     bool ok = false;
     if (!g_mineRead) {
@@ -357,6 +391,7 @@ void PresetsBegin() {
     g_presets.Begin(Cfg(), ok ? &file : nullptr);
 }
 void PresetsEnd() {
+    if (core::kDefinitive) return;
     g_presets.Keep(Cfg());
     static std::string written;
     if (!g_presets.has || core::instance::Index() != 0) return;
@@ -532,7 +567,7 @@ std::vector<Page> FpsPages(std::vector<Page>& old,core::ModConfig& c){
         if(audio::music::PreviewIndex(at,total))return std::to_wstring(at+1)+L" / "+std::to_wstring(total);
         return std::wstring(L"Prev / Next");
     },[](int dir){audio::music::Browse(dir);},[&c]{return c.music_source!=0;}};
-    listen.help=[]{return audio::music::TrackContext()+L"  ·  "+audio::music::TrackTitle()+L"  (left / right to audition)";};
+    listen.help=[]{return audio::music::TrackContext()+L": "+audio::music::TrackTitle()+L"  (left / right to audition)";};
     tracks.rows.push_back(listen);
     Row stopPrev{L"Stop preview",[]{return std::wstring(L"Back to place");},[](int){audio::music::EndPreview();},[]{return audio::music::IsPreviewing();}};
     stopPrev.action=true;
@@ -546,7 +581,7 @@ std::vector<Page> FpsPages(std::vector<Page>& old,core::ModConfig& c){
         auto t=audio::music::TrackTitle();
         return t.size()>26?t.substr(0,25)+L"…":t;
     },[](int){}};
-    playing.help=[]{return audio::music::TrackContext()+L"  ·  "+audio::music::TrackTitle();};
+    playing.help=[]{return audio::music::TrackContext()+L": "+audio::music::TrackTitle();};
     tracks.rows.push_back(playing);
     tracks.live=true;
     copy(add(kPlayGroup,L"Play Blizzard"),L"Play Blizzard");
@@ -652,6 +687,13 @@ Row WorldLookRow(core::ModConfig& c) {
                       L"The whole sky, mist, valley and bases in Blizzard. The platform game looks as it always did.",
                       L"The whole sky, mist, valley and bases in every mode: Platform, Blizzard, co-op and Long Night." });
 }
+// The original game through his own eyes (gameplay/first_person): on Play and on the camera page.
+Row ViewRow(core::ModConfig& c) {
+    return HelpEach(Choice(L"View", { L"Third person", L"First person" }, [&c] { return c.first_person ? 1 : 0; }, [&c](int i) { c.first_person = i == 1; }),
+                    [&c] { return c.first_person ? 1 : 0; },
+                    { L"The camera behind the hero, as in the original game.",
+                      L"The same game through his own eyes: his hands swing as he runs. No weapons. The mouse or right stick looks round." });
+}
 // v40: a row that does nothing as things are stays where it is, and its help text says why.
 Row Needs(Row r, std::function<bool()> ok, const wchar_t* why) {
     r.help = [h = std::move(r.help), ok = std::move(ok), w = std::wstring(why)] { return !ok() ? w : h ? h() : std::wstring(); };
@@ -744,6 +786,8 @@ void StartLongNight();
 int SetRowOf(int which);
 const wchar_t* SetInfo(int which);
 void OpenGroup(int group);
+bool CanChooseForBoth();   // co-op: together, leading, and in the menus
+void CoopChoose();
 // Soundtrack help lines for the three curated carol collections.
 const wchar_t* const kCarolsHelp = L"Starlight Carols: warm, varied arrangements by chapter, Homeward & Machinations (music box, clockwork, chamber, folk, waltz, sleigh).";
 const wchar_t* const kWinterHelp = L"Nocturne Carols: calm, mysterious minor-mode night arrangements with harmonic tension and subtle percussion.";
@@ -778,22 +822,25 @@ Row Difficulty(core::ModConfig& c) {
 // v97: the extra chapter chosen on Play Blizzard (0: one of the original ones).
 int PlayId() {
     namespace rd = scit::random;
-    static const int base[] = { -1, rd::kNewHard, 0, rd::kHard2, rd::kHome, rd::kMachinations };   // by set: see UseLevels
-    const int set = std::clamp(g_playSet, 0, 5);
+    static const int base[] = { -1, rd::kNewHard, 0, rd::kHard2, rd::kHome, rd::kMachinations, rd::kRosso };   // by set: see UseLevels
+    const int set = std::clamp(g_playSet, 0, 6);
     return base[set] < 0 ? 0 : base[set] + g_playChapter + 1;
 }
+int ChaptersIn(int set) { return set == 6 ? 6 : 5; }   // Rosso's Easter levels are a sixth
+int LevelsIn(int id) { return scit::random::IsRosso(id) ? 5 - scit::random::FirstLevelOf(id) : 4; }
 void LaunchBlizzard(){
     // Inside the game's own handling of the click, as the main menu's button did it before v68: started a
     // frame later from the mod's frame hook, the game took the command and no level came (the user's log).
     { char b[64]; std::snprintf(b, sizeof b, "Blizzard: level %d-%d chosen", g_playChapter + 1, g_playLevel + 1); Log(b); }
-    UseLevels(std::clamp(g_playSet, 0, 5));   // v75: with what tells Towers from Remix
+    UseLevels(std::clamp(g_playSet, 0, 6));   // v75: with what tells Towers from Remix
     // v75: the mod's own levels are a chapter put in place in the sixth episode (as the chapter list does it);
     // before, the game's own chapter of that number was started whatever "Levels" said.
     namespace rc = gameplay::random_chapter;
     const int id = Cfg().chapter_levels ? rc::HardId(g_playChapter + 1) : 0;
     if (id && rc::StartHard(id)) {
         Log("Blizzard: %s in place", rc::IdText(id).c_str());
-        shooter::Begin(rc::kEpisode, g_playLevel + 1, g_playChapter + 1);
+        g_playLevel = std::clamp(g_playLevel, 0, LevelsIn(id) - 1);
+        shooter::Begin(rc::kEpisode, scit::random::FirstLevelOf(id) + g_playLevel, g_playChapter + 1);
         return;
     }
     if(Cfg().chapter_levels){Log("Blizzard: chapter unavailable");return;}   // (StartHard has told why on the screen)
@@ -884,6 +931,10 @@ void MakeLists(std::vector<Page>& p, core::ModConfig& c) {
     list(L"Audio", { { L"Volume", L"Volume" }, { L"Soundtrack", L"Soundtrack" }, { L"Blizzard sound", L"Blizzard sounds", { L"All of it" } } });
 }
 
+} // namespace
+bool StartLevel(int episode, int level);
+namespace {
+#include "menu/definitive_pages.inc"
 std::vector<Page> BuildPages() {
     core::ModConfig& c = Cfg();
     std::vector<Page> p;
@@ -915,9 +966,10 @@ std::vector<Page> BuildPages() {
     {
         Page pg{ L"Play", {} };
         pg.rows.push_back(styleRow());
-        Row levels = Choice(L"Levels", { L"Original", L"Remixes", L"Towers", L"Journeys", L"Machinations", L"Homeward" }, [&c] { return SetRowOf(c.chapter_levels); }, [](int i) { UseLevels(LevelSet(i)); });
+        Row levels = Choice(L"Levels", { L"Original", L"Remixes", L"Towers", L"Journeys", L"Machinations", L"Homeward", L"Rosso Rabbit" }, [&c] { return SetRowOf(c.chapter_levels); }, [](int i) { UseLevels(LevelSet(i)); });
         pg.rows.push_back(HelpFn(levels, [&c] { return std::wstring(SetInfo(c.chapter_levels)); }));
         pg.rows.push_back(Difficulty(c));
+        pg.rows.push_back(ViewRow(c));
         const auto press = [&pg](Row r, const wchar_t* text) { r.button = true; pg.rows.push_back(Help(std::move(r), text)); };
         const auto nothing = [] { return std::wstring(); };
         Row go{ L"Start", nothing, [](int) {} };
@@ -926,9 +978,7 @@ std::vector<Page> BuildPages() {
         Row more{ L"Customise", nothing, [](int) {} };
         more.open = [] { g_hubFrom = kNewGameGroup; branch=Branch::Root; ShowHub(0); };   // v91: the one list of categories
         press(more, L"Adjust platform settings. A star marks changes from your preset.");
-        Row mine{ L"My styles", nothing, [](int) {} };
-        mine.open = [] { g_listFrom = kNewGameGroup; ShowSlots(); };
-        press(mine, L"Five places to keep how the game plays now, and to bring it back later.");
+        // (My styles is on Mod Options: with the View row three buttons fit here.)
         Row night{ L"Long Night", nothing, [](int) {} };
         night.open = [] { StartLongNight(); };
         press(night, L"A mode of its own, seen from above: packs of creatures, things to find and wear.");
@@ -1208,15 +1258,16 @@ std::vector<Page> BuildPages() {
 
         {   // v68: which level Blizzard starts in (the main menu's Blizzard button). Every level is open.
             Page play{ L"Play Blizzard", {} };
-            play.rows.push_back(HelpEach(Choice(L"Levels", { L"Original", L"Remixes", L"Towers", L"Journeys", L"Machinations", L"Homeward" }, [] { return SetRowOf(g_playSet); }, [](int i) { g_playSet = LevelSet(i); }),
+            play.rows.push_back(HelpEach(Choice(L"Levels", { L"Original", L"Remixes", L"Towers", L"Journeys", L"Machinations", L"Homeward", L"Rosso Rabbit" }, [] { return SetRowOf(g_playSet); }, [](int i) { g_playSet = LevelSet(i); }),
                                          [] { return SetRowOf(g_playSet); },
                                          { L"The game's own 20 levels.",
                                            L"The mod's Remixes: the original levels, longer and harder.",
                                            L"The mod's Towers: tall, hard versions of the chapters.",
                                            L"The mod's Journeys: long, narrow levels.",
                                            L"Machinations: hard jumps across rooftops, gears and swinging platforms, and a fight at every second corner.",
-                                           L"The mod's Homeward: the final journey home, ending under a gray storm sky." }));
-            play.rows.push_back(HelpFn(Choice(L"Chapter", { L"1", L"2", L"3", L"4", L"5" }, [] { return g_playChapter; }, [](int i) { g_playChapter = i; }),
+                                           L"The mod's Homeward: the final journey home, ending under a gray storm sky.",
+                                           L"The levels of Rosso Rabbit in Trouble, with his own creatures. Chapter 6 has the three Easter levels." }));
+            play.rows.push_back(HelpFn(Row{ L"Chapter", [] { return std::to_wstring(g_playChapter + 1); }, [](int d) { const int n = ChaptersIn(g_playSet); g_playChapter = (std::min(g_playChapter, n - 1) + d + n) % n; } },
                                        []() -> std::wstring {   // v97: its name, and whether it can be played already
                                            const int id = PlayId();
                                            if (!id) return L"The chapter to start in. Every level is open.";
@@ -1224,7 +1275,7 @@ std::vector<Page> BuildPages() {
                                            return gameplay::random_chapter::HardChapterName(id) + L". " +
                                                   (how == L"Ready" ? std::wstring(L"Every level is open.") : L"Not ready to play yet: " + how + L".");
                                        }));
-            play.rows.push_back(Help(Choice(L"Level", { L"1", L"2", L"3", L"4" }, [] { return g_playLevel; }, [](int i) { g_playLevel = i; }),
+            play.rows.push_back(Help(Row{ L"Level", [] { return std::to_wstring(std::min(g_playLevel, LevelsIn(PlayId()) - 1) + 1); }, [](int d) { const int n = LevelsIn(PlayId()); g_playLevel = (std::min(g_playLevel, n - 1) + d + n) % n; } },
                                      L"The level of that chapter. Further on you start with the weapons the levels before it hold, loaded."));
             Row go{ L"Start", [] { return std::wstring(); }, [](int) {
                 LaunchBlizzard();
@@ -1429,6 +1480,7 @@ std::vector<Page> BuildPages() {
     // -- Camera & controls --
     {
         Page pg{ L"Camera", {} };
+        pg.rows.push_back(ViewRow(c));
         pg.rows.push_back(Help(FovRow(c), L"How wide the camera sees."));
         pg.rows.push_back(Help(Scale(L"Distance", c.camera_distance, 0.6f, 1.6f, 0.1f), L"How far the camera stays behind Santa."));
         pg.rows.push_back(Help(Scale(L"Height", c.camera_height, 0.5f, 2.f, 0.1f), L"How high the camera sits."));
@@ -1571,7 +1623,7 @@ std::vector<Page> BuildPages() {
                      },
                      [](int dir) { audio::music::Browse(dir); },
                      [&c] { return c.music_source != 0; } };
-        preview.help = [] { return audio::music::TrackContext() + L"  ·  " + audio::music::TrackTitle() + L"  (left / right to audition)"; };
+        preview.help = [] { return audio::music::TrackContext() + L": " + audio::music::TrackTitle() + L"  (left / right to audition)"; };
         pg.rows.push_back(preview);
         Row stopPrev{ L"Stop preview", [] { return std::wstring(L"Back to place"); }, [](int) { audio::music::EndPreview(); }, [] { return audio::music::IsPreviewing(); } };
         stopPrev.action = true;
@@ -1587,7 +1639,7 @@ std::vector<Page> BuildPages() {
                             return t.size() > 26 ? t.substr(0, 25) + L"…" : t;
                         },
                         [](int) {} };
-        nowPlaying.help = [] { return audio::music::TrackContext() + L"  ·  " + audio::music::TrackTitle(); };
+        nowPlaying.help = [] { return audio::music::TrackContext() + L": " + audio::music::TrackTitle(); };
         pg.rows.push_back(nowPlaying);
         pg.rows.push_back(Help(Toggle(L"Mute music", c.music_mute), L"Mutes all music without changing your Music volume slider."));
         pg.rows.push_back(Help(Volume(L"Effects", c.fx_volume), L"On top of the game's own volume settings."));
@@ -1612,25 +1664,29 @@ std::vector<Page> BuildPages() {
         Row steamInvite{ L"Invite through Steam", [] { return std::wstring(L"Open Steam"); }, [](int) { co::SteamInvite(); },
                          [] { return co::CanSteamInvite(); } };
         pg.rows.push_back(Help(steamInvite, L"Your friend gets a Steam invite. It starts the game for them and joins you."));
+        Row noOverlay{ L"Invite through Steam", [] { return std::wstring(L"Overlay is off"); }, [](int) {},
+                       [] { return co::Available() && !co::Local() && !co::Active() && !co::CanSteamInvite(); } };
+        pg.rows.push_back(Help(noOverlay, L"Turn on the Steam overlay to invite from here. Or your friend picks Join Game on you in their Steam friends list."));
+        Row choose{ L"Choose a level", [] { return std::wstring(L"For both of you"); }, [](int) { CoopChoose(); }, [] { return CanChooseForBoth(); } };
+        choose.action = true;
+        pg.rows.push_back(Help(choose, L"Everyone here? Pick a level and start it: your friend's game follows."));
+        Row wait{ L"Choose a level", [] { return std::wstring(L"Your friend picks"); }, [](int) {}, [] { return co::Active() && !co::Leading() && !game::InLevel(); } };
+        pg.rows.push_back(Help(wait, L"Nothing to do: when they start a level, your game goes there too."));
         Row open = Toggle(L"Friends can join", c.coop_open);
         open.visible = [] { return co::Available() && !co::Local() && !co::Active(); };
         pg.rows.push_back(Help(open, L"Friends can pick Join Game on you in Steam while you play alone."));
         for (int i = 0; i < 5; ++i) {
-            Row r{ L"", [i] { return co::FriendAction(i); }, [i](int) { co::PickFriend(i); }, [i] { return i < co::FriendCount(); } };
+            Row r{ L"", [i] { return co::FriendAction(i); }, [i](int) { co::PickFriend(i); }, [i] { return co::Local() && i < co::FriendCount(); } };   // (two copies on this PC: there is no Steam to invite with)
             r.dynLabel = [i] { return co::FriendName(i) + (co::FriendInGame(i) && !co::Local() ? L"  (in game)" : L""); };
             r.help = [i] {
-                if (co::Local()) return std::wstring(L"Another copy of the game on this PC.");
-                if (co::FriendInvitesMe(i)) return std::wstring(L"They invited you. Join to play in their game.");
-                return std::wstring(co::FriendInGame(i) ? L"Playing now. Invite them to play together."
-                                                        : L"Online. Sends a Steam invite that starts the game for them.");
+                return std::wstring(L"Another copy of the game on this PC.");
             };
             pg.rows.push_back(r);
         }
-        Row none{ L"Friends", [] { return std::wstring(L"None online"); }, [](int) {},
-                  [] { return !co::Active() && co::FriendCount() == 0 && co::Available(); } };
+        Row none{ L"Friends", [] { return std::wstring(L"None yet"); }, [](int) {},
+                  [] { return co::Local() && !co::Active() && co::FriendCount() == 0 && co::Available(); } };
         pg.rows.push_back(HelpFn(none, [] {
-            return std::wstring(co::Local() ? L"Start the game a second time to play together on this PC."
-                                            : L"Steam friends who are online show here.");
+            return std::wstring(L"Start the game a second time to play together on this PC.");
         }));
         Row go{ L"Go to your partner", [] { return std::wstring(L"Travel now"); }, [](int) { co::GoToPartner(); },
                 [] { return co::CanGoToPartner(); } };
@@ -1764,6 +1820,7 @@ std::vector<Page> BuildPages() {
         for(auto& section:p)if(!wcscmp(section.name,L"Blizzard creatures"))
             section.rows.push_back(Choice(L"Startup menu",{L"Blizzard",L"Combined"},[&c]{return int(c.combinedMenu);},[&c](int i){c.combinedMenu=i!=0;}));
     }
+    if (core::kDefinitive) return DefinitivePages(p, c);
     if (Combined()) MakeLists(p, c);
     if (core::BlizzardOnly(c)) {
         // The first page: the two settings one changes most, and the ways on. All the rest of the platform mod has no page to be reached from.
@@ -1797,8 +1854,10 @@ constexpr int platformGroups[]={6,0,1,2,10,3,9,4};
 struct Category { const wchar_t* name; const wchar_t* blurb; std::function<std::wstring()> now; std::vector<int> pages; };
 // The help text in the list: what it is about and, v21, how it is set.
 std::wstring HubHelp(const Category& k) { const std::wstring n = k.now ? k.now() : L""; return std::wstring(k.blurb) + (n.empty() ? L"" : L"  Now: " + n + L"."); }
+#include "menu/definitive_categories.inc"
 std::vector<Category>& Categories() {
     static std::vector<Category> cats = [] {
+        if (core::kDefinitive) return DefinitiveCategories();
         std::vector<Category> v = {
             { L"Santa", L"His look and moves, the camera and the controls.", [] { return SantaNow(Cfg()); }, {} },
             { L"Creatures", L"How they act and how strong they are, one by one.", [] { return CreaturesNow(Cfg()); }, {} },
@@ -1876,6 +1935,7 @@ std::wstring PageTitle(const Category& k, const Page& page, int mine, int count)
         else t=std::wstring(k.name)+L": "+page.name;
     }
     if (count > 1) t += L"  " + std::to_wstring(mine) + L"/" + std::to_wstring(count);
+    if (core::kDefinitive) return TitleCase(t);
     return t;
 }
 std::vector<Row*> g_shown;     // the current page's visible settings, top to bottom
@@ -1884,8 +1944,16 @@ int g_buttonSet = 0;           // which of the two places they stand at
 // v91: a page that scrolls (Page::scrolls) shows its rows from g_scroll on in the eight places.
 int g_scroll = 0;
 bool Scrolls() { return g_view == View::Page && Pages()[size_t(g_page)].scrolls; }
+bool PlayPage(); bool LobbyPage(); void OpenLobby(); extern bool g_lobbyFromMain;
+extern int g_chosen, g_level;
+std::wstring ChapterName(int set, int ch);
+std::wstring LevelName(int set, int ch, int l);
+void PickStory(PlayDraw& d, int f); void OpenPreviewPlay();
+bool PlayViews();
+bool CastPage();
+int RowShift() { return PlayPage() || LobbyPage() ? kPlayRow : CastPage() ? kCastRow : 0; }   // the Definitive edition's Play and Characters: the settings stand below the cards
 Row* ShownAt(int place) {
-    const int i = g_scroll + place;
+    const int i = g_scroll + place - RowShift();
     return place >= 0 && place < kNativeRows && i >= 0 && i < int(g_shown.size()) ? g_shown[size_t(i)] : nullptr;
 }
 bool Pickable(int i) { return i >= 0 && i < int(g_shown.size()) && !g_shown[size_t(i)]->header; }
@@ -1902,7 +1970,7 @@ enum class Shape { Plain, Header, Switch, Pills, Rail };
 Shape ShapeOf(const Row& r) {
     if (r.header) return Shape::Header;
     if (Scrolls() && r.sliderValue && r.full) return Shape::Rail;
-    if (!Scrolls() || !r.pick || r.action || r.button || r.open || r.sliderValue || r.readRail || r.names.size() < 2 || r.names.size() > 4)
+    if (!(Scrolls() || (core::kDefinitive && g_view == View::Page)) || !r.pick || r.action || r.button || r.open || r.sliderValue || r.readRail || r.names.size() < 2 || r.names.size() > 4)
         return Shape::Plain;
     const int i = r.pick();
     if (i < 0 || i >= int(r.names.size()) || r.value() != r.names[size_t(i)]) return Shape::Plain;
@@ -1957,11 +2025,80 @@ const std::wstring* GameString(uint32_t id) {   // one of the game's own texts, 
     } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
 }
 
+void SetLabel(void* element, const wchar_t* t) {
+    const std::wstring s = t;
+    Fn<void(__fastcall*)(void*, void*, const std::wstring*, int, int)>(0xC2C10)(element, nullptr, &s, 0, 0);
+}
+// The window after a level (CDesktop + 0x2BC) counts presents by their colours; in Rosso's levels it counts what is picked up
+// there. Its labels have no number to reach them by: they are found once among its elements (a list at + 0x1C, the words at
+// + 0xB4 of each), by the game's English words. In another language they stay.
+void RossoTexts() {
+    static const wchar_t* const word[3][3] = { { L"Purple gifts collected", L"Yellow gifts collected", L"Colored gifts collected" },
+                                               { L"Carrots collected", L"Turnips collected", L"Cabbages collected" },
+                                               { L"Blue eggs collected", L"Yellow eggs collected", L"Red eggs collected" } };
+    static void* label[3]{};
+    static bool looked = false;
+    static int shown = 0;
+    const int want = gameplay::collectibles::Now();
+    if (want == shown) return;
+    __try {
+        auto* desk = static_cast<uint8_t*>(game::Desk());
+        auto* w = desk ? *reinterpret_cast<uint8_t**>(desk + 0x2BC) : nullptr;
+        if (!w) return;
+        if (!looked) {
+            looked = true;
+            auto* head = *reinterpret_cast<uint8_t**>(w + 0x1C);
+            int n = 0;
+            for (auto* e = *reinterpret_cast<uint8_t**>(head); e != head && n < 200; e = *reinterpret_cast<uint8_t**>(e), ++n) {
+                auto* element = *reinterpret_cast<uint8_t**>(e + 8);
+                const auto* text = reinterpret_cast<const std::wstring*>(element + 0xB4);
+                for (int i = 0; i < 3; ++i)
+                    if (const size_t k = wcslen(word[0][i]); *reinterpret_cast<const uint32_t*>(element + 0xC4) == k && !wmemcmp(text->c_str(), word[0][i], k)) label[i] = element;
+            }
+            Log(label[0] && label[1] && label[2] ? "the window after a level counts Rosso's things in his levels" : "the window after a level keeps its words");
+        }
+        shown = want;
+        if (label[0] && label[1] && label[2]) for (int i = 0; i < 3; ++i) SetLabel(label[i], word[want][i]);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { shown = want; }
+}
+
+// Continue after the last level of one of Rosso's chapters: his game goes on, with the lives and points of this one. The game
+// steps to the level after the session's, so the session is put just before the next chapter's first.
+void NextAgainChapter() {   // the second game's third chapter is the HD game's fifth: past the fourth, that was never in it
+    int e = 0, l = 0;
+    uint32_t old = 0, step = 0;
+    void* window = nullptr;
+    uint8_t* session = game::Session();
+    if (!core::kDefinitive || Cfg().chapter_levels != 8 || gameplay::random_chapter::CurrentHard() || !session || !game::SessionLevel(e, l) || e != 3 || l != 4 ||
+        !game::ReadU32(session + game::kSessClassic, old) || (old & 0xFF) == 1 || !game::ReadPtr(static_cast<uint8_t*>(game::Desk()) + 0x2BC, window) || !window ||
+        !game::ReadU32(static_cast<uint8_t*>(window) + 0x78, step) || step != 5) return;   // still counting
+    *reinterpret_cast<uint32_t*>(session + game::kSessLevel) = 5u;
+    Log("on to the second game's last chapter");
+}
+void NextRossoChapter() {
+    const int now = gameplay::random_chapter::CurrentHard(), next = now + 1;
+    int e = 0, l = 0;
+    if (!gameplay::heroes::RossoLevel() || !game::SessionLevel(e, l) || l != 4 || now < 71 || next > 75) return;
+    auto* desk = static_cast<uint8_t*>(game::Desk());
+    uint8_t* session = game::Session();
+    void* window = nullptr;
+    uint32_t step = 0;
+    if (!session || !game::ReadPtr(desk + 0x2BC, window) || !window || !game::ReadU32(static_cast<uint8_t*>(window) + 0x78, step) || step != 5) return;   // still counting
+    if (gameplay::random_chapter::HardStatus(next) != L"Ready" || !gameplay::random_chapter::StartHard(next)) return;
+    *reinterpret_cast<uint32_t*>(session + game::kSessLevel) = uint32_t(e) | uint32_t(scit::random::FirstLevelOf(next) - 1) << 16;
+    Log("on to %s", gameplay::random_chapter::IdText(next).c_str());
+}
+
 // ---- v41: which levels the chapters are. Asked before New Game; chapter_levels 0 original, 1 Towers, 2 Remixes, 3 Journeys, 4 Homeward, 5 Machinations. ----
-const wchar_t* SetName(int which) { return which == 6 ? L"Long Night" : which == 5 ? L"Machinations" : which == 4 ? L"Homeward" : which == 1 ? L"Towers" : which == 3 ? L"Journeys" : which == 2 ? L"Remixes" : L"Original"; }
+const wchar_t* SetName(int which) { if (core::kDefinitive) return which == 6 ? L"Rosso Rabbit in Trouble" : which == 7 ? L"Santa Claus in Trouble (Classic)" : which == 8 ? L"Santa Claus in Trouble... Again" : L"Santa Claus in Trouble (HD)"; return which == 6 ? L"Rosso Rabbit" : which == 5 ? L"Machinations" : which == 4 ? L"Homeward" : which == 1 ? L"Towers" : which == 3 ? L"Journeys" : which == 2 ? L"Remixes" : L"Original"; }
 const wchar_t* SetInfo(int which) {
+    if (core::kDefinitive)
+        return which == 6 ? L"Rosso's own adventure: spring meadows, high trees and deep holes, with his three Easter levels as an extra chapter."
+             : which == 8 ? L"The twelve levels of the second game, as they stand in the HD game: three chapters, one after the other."
+             : which == 7 ? L"The ten levels Santa's first game had in 2002, rebuilt for the HD game. Short, simple and just as they were."
+                          : L"The new levels of Santa Claus in Trouble HD: five chapters, from quiet woods to the big city.";
     return which == 5 ? L"Hard platforming across roofs and towers. Time your jumps between moving machines."
-         : which == 6 ? L"A mode of its own, seen from above: packs of creatures, things to find and wear."
+         : which == 6 ? L"The levels of Rosso Rabbit in Trouble: meadows, giant trees and old walls, with his own creatures."
          : which == 4 ? L"The final chapter: Santa's sendoff across houses, towers, gears and combat under a gray sky."
          : which == 1 ? L"Open levels, built upwards." : which == 3 ? L"Narrow paths through forest, town and more."
          : which == 2 ? L"The original levels, longer and harder." : L"The game's own levels.";
@@ -1973,13 +2110,16 @@ bool Shows(int page) {   // a page with at least one row to show
     return false;
 }
 // The hints name the buttons of what was used last.
-enum class Hint { Sets, List, First, Page, Pages, Lists };
-std::wstring HintText(bool pad, Hint h) {
+enum class Hint { Sets, List, First, Page, Pages, Lists, Levels };
+std::wstring HintWords(bool pad, Hint h);
+std::wstring HintText(bool pad, Hint h) { return core::kDefinitive ? TitleCase(HintWords(pad, h)) : HintWords(pad, h); }
+std::wstring HintWords(bool pad, Hint h) {
     switch (h) {
     case Hint::Sets:     return pad ? L"A: choose    B: back" : L"Enter: choose    Esc: back";
     case Hint::List:     return pad ? L"A: open    B: back" : L"Enter: open    Esc: back";
     case Hint::First:    return pad ? L"B: close" : L"Esc: close";
     case Hint::Page:     return pad ? L"B: back" : L"Esc: back";
+    case Hint::Levels:   return pad ? L"LB / RB: chapter    B: back" : L"Q / E: chapter    Esc: back";
     case Hint::Lists:    return pad ? L"LB / RB: next list    B: back" : L"Q / E: next list    Esc: back";   // v91
     default:            return pad ? L"LB / RB: page    B: back" : L"Q / E: page    Esc: back";
     }
@@ -2024,6 +2164,8 @@ const std::vector<int>& HubGroups(){
     static const std::vector<int> platform{6,0,11,4};
     static const std::vector<int> blizzard{5,13,14,15};
     static const std::vector<int> standalone(std::begin(platformGroups),std::end(platformGroups));
+    static const std::vector<int> definitive{ kMainGroup, 0, 4, 1, 2, 3, 9, 5 };
+    if (core::kDefinitive) return definitive;
     if(!Combined())return standalone;
     return branch==Branch::Platform?platform:branch==Branch::Blizzard?blizzard:root;
 }
@@ -2049,7 +2191,7 @@ ListView HubList() {
 }
 bool PickingLevel(){return g_view==View::Campaign || g_view==View::Chapter || g_view==View::Stage;}
 int CampaignId(int chapter){
-    static constexpr int base[]={0,10,0,20,30,scit::random::kMachinations};
+    static constexpr int base[]={0,10,0,20,30,scit::random::kMachinations,scit::random::kRosso};
     if(!g_playSet)return 0;
     const int id=base[g_playSet]+chapter;
     return scit::random::HardExists(id)?id:0;
@@ -2060,13 +2202,13 @@ ListView LevelList(){
     ListView l;
     if(g_view==View::Campaign){
         l.title=L"Play Blizzard";
-        for(int i=0;i<kSetRows-1;++i){
+        for(int i=0;i<kSetRows;++i){
             l.names.push_back(SetName(LevelSet(i)));
             l.helps.push_back(SetInfo(LevelSet(i)));
         }
     }else if(g_view==View::Chapter){
         l.title=SetName(g_playSet);
-        for(int c=1;c<=5;++c){
+        for(int c=1;c<=ChaptersIn(g_playSet);++c){
             int id=CampaignId(c);
             auto name=rc::HardChapterName(id?id:c);
             if(name.empty())name=L"Chapter "+std::to_wstring(c);
@@ -2079,9 +2221,10 @@ ListView LevelList(){
         const int c=g_playChapter+1,id=CampaignId(c);
         const auto* original = !g_playSet ? GameString(kStrChapter1 + c - 1) : nullptr;
         l.title=original ? *original : id ? rc::HardChapterName(id) : L"Chapter "+std::to_wstring(c);
-        for(int i=1;i<=4;++i){
+        for(int i=1;i<=LevelsIn(id);++i){
+            const int place=scit::random::IsRosso(id)?scit::random::FirstLevelOf(id)+i-1:i;
             auto number=std::to_wstring(c)+L"-"+std::to_wstring(i);
-            auto name=id>10?rc::HardStageName(id,i):L"Level "+number;
+            auto name=id>10?rc::HardStageName(id,place):L"Level "+number;
             l.names.push_back(id>10?number+L"  "+name:name);
             l.helps.push_back(id && rc::HardStatus(id)!=L"Ready"?rc::HardStatus(id):
                 c==1 && i==1?L"Begin Blizzard with the starting weapons.":L"Start here with weapons from previous levels already loaded.");
@@ -2107,19 +2250,23 @@ uint8_t* FocusDesk() {
         return d && *reinterpret_cast<int*>(d + 0x134) == 1 ? d : nullptr;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
 }
+// Where button k of g_order stands in the focus grid. On the Definitive edition's Play and Levels the places are two apart: the
+// game finds nothing on the next one, and definitive_play.inc makes the steps, to the sides too.
+bool g_apart = false;
+uint32_t StepPos(int k) { return grid::Pos(g_apart ? 2 * k : k); }
 // The button at the focus position (x, y words; the window's or the desktop's +0x70), -1 = none.
 int GridElem() {
     if (!g_win) return -1;
     uint8_t* d = FocusDesk();
     const uint32_t f = *reinterpret_cast<uint32_t*>((d ? d : g_win) + 0x70);
-    for (size_t i = 0; i < g_order.size(); ++i) if (grid::Pos(int(i)) == f) return g_order[i];
+    for (size_t i = 0; i < g_order.size(); ++i) if (StepPos(int(i)) == f) return g_order[i];
     return -1;
 }
 // Puts the focus on element idx (its position, as the game's own focus moves do).
 void FocusElem(int idx) {
     const auto it = std::find(g_order.begin(), g_order.end(), idx);
     if (!g_win || it == g_order.end()) return;
-    const uint32_t p = grid::Pos(int(it - g_order.begin()));
+    const uint32_t p = StepPos(int(it - g_order.begin()));
     *reinterpret_cast<uint32_t*>(g_win + 0x70) = p;
     if (uint8_t* d = FocusDesk()) *reinterpret_cast<uint32_t*>(d + 0x70) = p;
 }
@@ -2132,7 +2279,9 @@ void SetElemPos(int idx, uint32_t pos) {
 void WriteGrid(const std::vector<int>& order) {
     const int before = GridElem();
     g_order = order;
-    const std::vector<uint32_t> pos = grid::Positions(kElems, order);
+    g_apart = PlayViews();
+    std::vector<uint32_t> pos(size_t(kElems), grid::kNone);
+    for (size_t k = 0; k < order.size(); ++k) if (order[k] >= 0 && order[k] < kElems) pos[size_t(order[k])] = StepPos(int(k));
     for (int i = 0; i < kElems; ++i) SetElemPos(i, pos[size_t(i)]);
     FocusElem(grid::Keep(order, before));
 }
@@ -2159,8 +2308,11 @@ int PagesHere() {   // of this group, with something to show
 }
 Hint HintNow() {
     if (g_view == View::Sets) return Hint::Sets;
+    if (g_view == View::Levels) return Hint::Levels;
+    if (g_view == View::Games) return Hint::Sets;
     if (PickingLevel() || g_view == View::Hub) return Hint::List;
     if (IsList()) return Hint::Sets;
+    if (core::kDefinitive) return g_cat == kNewGameGroup ? Hint::Sets : Hint::Lists;
     if (g_cat == kMainGroup && Combined()) return Hint::Lists;   // v91: Game is the first of Settings' lists
     return g_cat == kMainGroup || g_cat == kNewGameGroup ? Hint::First : PagesHere() > 1 ? Hint::Pages : Combined() && Pages()[size_t(g_page)].scrolls ? Hint::Lists : Hint::Page;
 }
@@ -2170,10 +2322,25 @@ void SetNote() {
     SetText(kNote, HintText(g_usingPad, HintNow()));
 }
 
+void RefreshGames();
+void FillPick();
+void FillLobby();
+void RefreshCast();
+int CastAt();
+void RefreshLevels();
 void Refresh() {
-    const bool hub = IsList(), sets = g_view == View::Sets;
     g_shown.clear();
     g_buttons.clear();
+    if (g_view == View::Levels) { RefreshLevels(); return; }
+    if (g_view == View::Games) { RefreshGames(); return; }
+    const int shift = RowShift();
+    if (core::kDefinitive) {
+        for (int i = kCard0; i < kElems; ++i) ShowElem(i, i == kFramePlay ? LobbyPage() : i == kGo ? PlayPage() || LobbyPage() : i >= kPick0 ? PlayPage() : i >= kCast0 && CastPage());
+        if (PlayPage()) FillPick();
+        if (LobbyPage()) FillLobby();
+        if (CastPage()) RefreshCast();
+    }
+    const bool hub = IsList(), sets = g_view == View::Sets;
     int rows = 0;
     bool moreAbove = false, moreBelow = false;   // v91
     std::vector<int> order;
@@ -2183,7 +2350,8 @@ void Refresh() {
     }
     for(int i=0;i<4;++i) ShowElem(kStage0+i,false);
     ShowElem(kFrameStages,g_view==View::Stage);
-    ShowElem(kFrameChapters,g_view==View::Chapter);
+    ShowElem(kFrameChapters,g_view==View::Chapter && ChaptersIn(g_playSet)==5);
+    ShowElem(kFrameSix,g_view==View::Chapter && ChaptersIn(g_playSet)==6);
     ShowElem(kFrameCampaign,g_view==View::Campaign);
     if (hub || sets) {
         if (hub) g_list = PickingLevel()?LevelList():g_view == View::Slots ? SlotsList() : g_view == View::SlotAct ? SlotActList() : HubList();
@@ -2218,15 +2386,18 @@ void Refresh() {
             ++count;
             if (pi == g_page) mine = count;
         }
-        const auto diff = g_cat <= kRulesGroup ? core::styles::Changes(Cfg()) : std::vector<const wchar_t*>();
+        const auto diff = g_cat <= kRulesGroup && !core::kDefinitive ? core::styles::Changes(Cfg()) : std::vector<const wchar_t*>();
         SetText(kTitle, Star(PageTitle(Categories()[size_t(g_cat)], page, mine, count), Marked(diff, page.name) || (g_cat == kCreaturesGroup && Marked(diff, L"Creatures"))));
+        const bool play = PlayPage();   // its settings have buttons of their own, and the overlay draws them
+        if (play) for (int i = kPick0; i < kGo; ++i) order.push_back(i);
+        if (CastPage()) for (int i = 0; i < kCast; ++i) order.push_back(kCast0 + i);
         if (count > 1 && !moreAbove) order.push_back(kPages);   // v36: one step above the first row; left / right there turns the page
         for (int r = 0; r < kNativeRows; ++r) {
-            const Row* row = r < rows ? g_shown[size_t(g_scroll + r)] : nullptr;
+            const Row* row = r >= shift && r - shift < rows ? g_shown[size_t(g_scroll + r - shift)] : nullptr;
             const Shape shape = row ? ShapeOf(*row) : Shape::Plain;
-            ShowElem(kLabel0 + r, row && shape != Shape::Header && !row->sliderValue && !row->readRail);
-            ShowElem(kValue0 + r, row && shape != Shape::Header);   // v91: a header is drawn by the overlay, and not a step
-            if (!row || shape == Shape::Header) continue;
+            ShowElem(kLabel0 + r, row && !play && shape != Shape::Header && !row->sliderValue && !row->readRail);
+            ShowElem(kValue0 + r, row && !play && shape != Shape::Header);   // v91: a header is drawn by the overlay, and not a step
+            if (!row || play || shape == Shape::Header) continue;
             SetText(kLabel0 + r, Star(LabelOf(*row), g_cat != kCreaturesGroup && Marked(diff, row->label)));
             SetText(kValue0 + r, shape == Shape::Plain ? row->value() : std::wstring());   // a switch or pills: drawn over it
             order.push_back(kValue0 + r);
@@ -2244,21 +2415,25 @@ void Refresh() {
             if (on) { SetText(kBtn0 + i, LabelOf(*g_buttons[size_t(k)])); if (!moreBelow) order.push_back(kBtn0 + i); }
         }
     if (!moreBelow) order.push_back(kBack);
+    if (PlayPage() || LobbyPage()) order.push_back(kGo);
     if (const std::wstring* s = GameString(sets || PickingLevel() ? kStrCancel : kStrConfirm)) SetText(kBack, *s);
+    if (PlayPage()) { SetText(kBack, L"Back"); SetText(kTitle, ChapterName(Cfg().chapter_levels, g_chosen) + L": " + LevelName(Cfg().chapter_levels, g_chosen, g_level)); }
     ShowElem(kTitle, !sets && !PickingLevel());
     ShowElem(kTitleSets, sets || PickingLevel());
     ShowElem(kFrameSets, sets);
     ShowElem(kPages, g_view == View::Page && PagesHere() > 1);
     rows = std::max(rows, 1);
     for (int n = 1; n <= kHubRows; ++n) ShowElem(kFrameHub1 + n - 1, hub && !PickingLevel() && n == rows);
-    for (int n = 1; n <= kNativeRows; ++n) ShowElem(kFramePage1 + n - 1, g_view == View::Page && n == rows);
+    for (int n = 1; n <= kNativeRows; ++n) ShowElem(kFramePage1 + n - 1, g_view == View::Page && n == rows && !shift);
     SetNote();
     ShowElem(kNote, true);
     WriteGrid(order);
     g_helpFor = -2;   // the help text follows on the next frame
 }
 
+std::wstring PlayHelp(int f);
 std::wstring HelpText(int f) {
+    if (g_view == View::Levels || g_view == View::Games || ((PlayPage() || CastPage() || LobbyPage()) && f >= kCard0)) return PlayHelp(f);
     if (g_view == View::Sets) return f >= kSet0 && f < kSet0 + kSetRows ? SetInfo(LevelSet(f - kSet0)) : L"";
     if (IsList()) {
         const int i = f - ListBase();
@@ -2275,6 +2450,7 @@ std::wstring HelpText(int f) {
 }
 void UpdateHelp() {
     const int f = FocusedElem();
+    if (PlayPage()) { if (f != g_helpFor) ShowElem(kHelp, false); g_helpFor = f; return; }   // it has a box of its own for that
     if (f == g_helpFor) return;
     g_helpFor = f;
     const std::wstring text = HelpText(f);
@@ -2308,7 +2484,7 @@ void ScrollTo(int i) {
     g_scroll = std::clamp(g_scroll, 0, std::max(0, int(g_shown.size()) - kNativeRows));
 }
 void FocusRow(int i) {   // row i of the page, which shows
-    g_lastFocus = kValue0 + std::clamp(i - g_scroll, 0, kNativeRows - 1);
+    g_lastFocus = kValue0 + std::clamp(i - g_scroll + RowShift(), 0, kNativeRows - 1);
     FocusElem(g_lastFocus);
 }
 // focusRow: of the page's rows shown (a header passes the focus on to the row under it).
@@ -2405,6 +2581,7 @@ void OpenGroup(int group) {
     int first = cat.pages.front();
     for (int pi : cat.pages) if (Shows(pi)) { first = pi; break; }
     ShowPage(first);
+    if (CastPage()) { g_lastFocus = kCast0 + CastAt(); FocusElem(g_lastFocus); }   // on the hero one is
 }
 void FocusButton(int k) { g_lastFocus = kBtn0 + kButtonFirst[g_buttonSet] + k; FocusElem(g_lastFocus); }
 // The first page, on the row it was left from.
@@ -2421,8 +2598,11 @@ void ShowPageButton(int group, const wchar_t* label) {
 
 void ApplyDisplayNow();
 // LB / RB: the next page of this group with something to show, round and round.
+void StepChapter(int dir);
 void ChangePage(int dir, bool arrows = false) {
-    if (g_view == View::Page && Combined() && PagesHere() < 2) {   // v91: a list on its own: the next list of Settings
+    if (g_view == View::Levels) { StepChapter(dir); return; }
+    if (g_view == View::Games) return;
+    if (g_view == View::Page && (Combined() || (core::kDefinitive && g_cat != kNewGameGroup)) && PagesHere() < 2) {   // v91: a list on its own: the next list of Settings
         const std::vector<int>& groups = HubGroups();
         const int at = IndexOf(groups, g_cat);
         if (at < 0) return;
@@ -2526,6 +2706,12 @@ bool Create() {
             *reinterpret_cast<int*>(b + 0x168) = kCmdRow + 2 * i + 1;
             b[0x16C] = 1;
         }
+        for (int i = kPick0; core::kDefinitive && i < kGo; ++i)   // Play's hero, version and settings: left and right too
+            if (auto* b = ElemPtr(i)) {
+                *reinterpret_cast<int*>(b + 0x164) = 2;
+                *reinterpret_cast<int*>(b + 0x168) = i < kOpt0 ? kCmdPick + 2 * (i - kPick0) + 1 : kCmdRow + 2 * (kPlayRow + i - kOpt0) + 1;
+                b[0x16C] = 1;
+            }
         for(int i=0;i<4;++i)
             if(auto* b=ElemPtr(kStage0+i)) *reinterpret_cast<int*>(b+0x164)=1;
         MakePageArrows(static_cast<uint8_t*>(Fn<void*(__fastcall*)(void*, void*, int)>(kRvaElem)(win + 0x50, nullptr, kPages)));
@@ -2588,7 +2774,7 @@ std::wstring ChapterRow(int id) {
     const std::wstring s = rc::HardStatus(id);
     // Short, the row is narrow; picking a chapter that isn't ready says the rest.
     const bool soon = s.rfind(L"Preparing", 0) == 0 || s == L"Waiting";
-    return rc::HardChapterName(id) + (s == L"Ready" ? L"" : soon ? L" (wait)" : L" (failed)");
+    return rc::HardChapterName(id) + (s == L"Ready" ? L"" : soon ? L" (wait)" : s == L"Not imported" ? L" (not imported)" : L" (failed)");
 }
 
 // The game's chapter window, if it is the one we know, with our name in its list.
@@ -2634,17 +2820,21 @@ uint8_t* LevelWindow(uint8_t* w) {   // the chapter window's own "which level" w
 void DressChapters(bool now = false, bool first = false) {
     static int last = -1;
     static double at = 0;
-    static std::wstring shown[6];
+    static std::wstring shown[7];
     uint8_t* w = ChapterWindow();
     if (!w || (!now && ((*reinterpret_cast<uint32_t*>(w + 4) & 1) || LevelWindow(w)))) { last = -1; return; }   // behind the level window they are locked
-    const int which = std::clamp(Cfg().chapter_levels, 0, 5);
+    const int which = std::clamp(Cfg().chapter_levels, 0, core::kDefinitive ? 8 : 6);
     const bool fresh = now || last != which;
     if (!fresh && Now() - at < 0.25) return;
     at = Now();
     auto put = [&](int slot, int idx, const std::wstring& s) { if (fresh || shown[slot] != s) { shown[slot] = s; WinText(w, idx, s); } };
     if (which) put(5, kNewGameTitle, SetName(which));
     else if (const std::wstring* s = GameString(kStrNewGame)) put(5, kNewGameTitle, *s);
-    WinElem(w, kNewGameClassic, !which, !which);   // Classic Mode plays the original levels
+    // Classic Mode plays the original levels. With Rosso's its button is the sixth chapter, the Easter levels (HookNewGameCmd).
+    const bool sixth = which == 6 && !core::kDefinitive;
+    if (sixth) put(6, kNewGameClassic, ChapterRow(gameplay::random_chapter::HardId(6)));
+    else if (const std::wstring* s = GameString(kStrClassicMode)) put(6, kNewGameClassic, *s);
+    WinElem(w, kNewGameClassic, !which || sixth, !which || sixth);
     WinElem(w, kNewGameClassicBox, !which, -1);
     if (!which && fresh) WinLocks(w);
     std::vector<int> order;
@@ -2652,15 +2842,16 @@ void DressChapters(bool now = false, bool first = false) {
         if (which) {
             const int id = gameplay::random_chapter::HardId(i + 1);
             put(i, kNewGameChapter0 + i, ChapterRow(id));
-            WinElem(w, kNewGameLock0 + i, id ? 0 : 1, -1);
-            WinElem(w, kNewGameChapter0 + i, -1, id ? 1 : 0);
+            WinElem(w, kNewGameLock0 + i, id || core::kDefinitive ? 0 : 1, -1);
+            WinElem(w, kNewGameChapter0 + i, core::kDefinitive ? (id ? 1 : 0) : -1, id ? 1 : 0);
         } else if (fresh) {
+            if (core::kDefinitive) WinElem(w, kNewGameChapter0 + i, 1, -1);
             if (const std::wstring* s = GameString(kStrChapter1 + uint32_t(i))) put(i, kNewGameChapter0 + i, *s);
         }
         if (fresh && ElemEnabled(w, kNewGameChapter0 + i)) order.push_back(kNewGameChapter0 + i);
     }
     if (fresh) {
-        if (!which) order.push_back(kNewGameClassic);
+        if (!which || sixth) order.push_back(kNewGameClassic);
         order.push_back(kNewGameBack);
         WinGrid(w, order, first);
     }
@@ -2690,13 +2881,18 @@ void __fastcall CompletedThunk(void* names, void* edx, int idx, const std::wstri
     if (HardPlaying(l) == scit::random::kHome + 5 && l == 4) { NamesText(names, idx, &kMerryChristmas); return; }
     TitleThunk(names, edx, idx, s);
 }
+int OldLevelNow();
+std::wstring OldName(int n);
+std::wstring HdNameNow();   // the Definitive edition: the HD game's level being played (empty: another one, or none)
 void __fastcall NumberThunk(void* names, void*, int idx, const std::wstring* s) {
     int l = 0;
     if (const int hard = HardPlaying(l); hard && scit::random::IsNewHard(hard)) {
-        const std::wstring own = *s + L": " + gameplay::random_chapter::HardStageName(hard, l);
+        const std::wstring own = (scit::random::IsRosso(hard) ? L"" : *s + L": ") + gameplay::random_chapter::HardStageName(hard, l);
         NamesText(names, idx, &own);
         return;
     }
+    if (const int old = OldLevelNow()) { const std::wstring own = OldName(old); NamesText(names, idx, &own); return; }
+    if (const std::wstring own = HdNameNow(); !own.empty()) { NamesText(names, idx, &own); return; }
     NamesText(names, idx, s);
 }
 
@@ -2729,23 +2925,27 @@ bool ShowCaption(const std::wstring& text, float before) {   // the same letteri
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 // Each new level says its name: at once, or after the chapter's name at a first level.
+int OldLevelNow();
+std::wstring OldName(int n);
 void NameLevel() {
     static int wasE = 0, wasL = 0;
     static void* wasP = nullptr;
     static bool due = false;
     static double since = 0;
     int e = 0, l = 0;
-    if (!game::InLevel() || !game::SessionLevel(e, l)) { wasE = 0; due = false; return; }
+    const int old = OldLevelNow();   // the Definitive edition: a level of 2002
+    if (!game::InLevel() || (!old && !game::SessionLevel(e, l))) { wasE = 0; due = false; return; }
+    if (old) { e = -1; l = old; }
     void* p = game::Level();
     int n = 0;
     const int hard = HardPlaying(n);
     const bool first = l == 1;
     if (e != wasE || l != wasL || p != wasP) {
         wasE = e; wasL = l; wasP = p;
-        due = hard && (!first || scit::random::IsNewHard(hard));   // Remix levels have the chapter's name only
+        due = old || core::kDefinitive || (hard && (!first || scit::random::IsNewHard(hard)));   // Remix levels have the chapter's name only
         since = Now();
     }
-    if (!due || !hard || Now() - since < 0.2) return;
+    if (!due || (!hard && !old && !core::kDefinitive) || Now() - since < 0.2) return;
     if (first) {   // the chapter's name is on screen: wait for it
         void* win = nullptr;
         uint32_t flags = 0;
@@ -2753,7 +2953,8 @@ void NameLevel() {
             !game::ReadU32(static_cast<uint8_t*>(win) + 4, flags) || !(flags & 1u)) return;
     }
     due = false;
-    const std::wstring name = gameplay::random_chapter::HardStageName(hard, l);
+    const std::wstring name = old ? OldName(old) : core::kDefinitive && !hard ? HdNameNow() : gameplay::random_chapter::HardStageName(hard, l);
+    if (name.empty()) return;
     const bool ok = ShowCaption(name, first ? 0.3f : 2.0f);
     std::string plain;
     for (wchar_t c : name) plain += char(c);
@@ -2764,6 +2965,11 @@ void DressLevels(uint8_t* p, int hard, int episode) {   // v31
     SkipInGrid(p, kPickInfo0, 4);
     for (int i = 0; i < 4; ++i) {
         const std::wstring name = hard && scit::random::IsNewHard(hard) ? gameplay::random_chapter::HardStageName(hard, i + 1) : L"";
+        if (core::kDefinitive) {   // Rosso's levels go by their own numbers, on the button itself
+            WinText(p, kPickLevel0 + i, hard ? gameplay::random_chapter::HardStageName(hard, i + 1) : LevelName(0, std::max(0, episode - 1), i));
+            WinText(p, kPickInfo0 + i, L"");
+            continue;
+        }
         WinText(p, kPickInfo0 + i, LevelInfo(name, Cfg().ranks ? gameplay::modes::BestRank(hard, episode, i + 1, gameplay::modes::RecordMode(Cfg())) : -1));
     }
 }
@@ -2773,12 +2979,36 @@ void DressLevels(uint8_t* p, int hard, int episode) {   // v31
 using PFN_WinCmd = bool(__fastcall*)(void*, void*, int, int, int);
 PFN_WinCmd g_realNewGameCmd = nullptr;
 int g_pickHard = 0;
+// The Definitive edition: a chapter with fewer than four levels has them at the end of the slot; the first buttons go away, and
+// out of the focus's steps. The window is one for all chapters, so its steps are kept as they were and put back first.
+void TrimLevels(uint8_t* p, int first) {
+    static int16_t was[64][2];
+    static uint8_t* of = nullptr;
+    if (first <= 1 && !of) return;   // nothing was ever taken out
+    __try {
+        const int n = std::min(*reinterpret_cast<int*>(p + 0x50), 64);
+        auto** all = *reinterpret_cast<uint8_t***>(p + 0x50 + 0x14);
+        for (int i = 0; i < n; ++i) {
+            if (!all[i]) continue;
+            auto* pos = reinterpret_cast<int16_t*>(all[i] + 0x14);
+            for (int k = 0; k < 2; ++k) if (of == p) pos[k] = was[i][k]; else was[i][k] = pos[k];
+        }
+        of = p;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    for (int i = 0; i < 4; ++i) {
+        const bool here = i + 1 >= first;
+        WinElem(p, kPickLevel0 + i, here, here ? -1 : 0);
+        WinElem(p, kPickInfo0 + i, here, -1);
+    }
+    if (first > 1) SkipInGrid(p, kPickLevel0, first - 1);
+}
 bool __fastcall HookNewGameCmd(void* win, void* edx, int a, int cmd, int param) {
     namespace rc = gameplay::random_chapter;
     auto* w = static_cast<uint8_t*>(win);
+    if (cmd == kCmdClassic && Cfg().chapter_levels == 6 && !core::kDefinitive) { cmd = kCmdChapter; param = 5; }   // the sixth chapter
     if (cmd == 0x0C) {
         g_pickHard = 0;
-        if (Cfg().chapter_levels && param >= 0 && param < 5) {
+        if (Cfg().chapter_levels && param >= 0 && param < ChaptersIn(Cfg().chapter_levels)) {
             const int id = rc::HardId(param + 1);
             if (!id) { PlayMenuSound(4); return true; }
             if (rc::HardStatus(id) != L"Ready") {   // says why, and has it built next
@@ -2792,12 +3022,13 @@ bool __fastcall HookNewGameCmd(void* win, void* edx, int a, int cmd, int param) 
                 WinText(p, kPickTitle, rc::HardChapterName(id));
                 for (int i = 0; i < 4; ++i) { WinElem(p, kPickLevel0 + i, -1, 1); WinElem(p, kPickLock0 + i, 0, -1); }
                 DressLevels(p, id, 0);
+                TrimLevels(p, scit::random::IsRosso(id) ? scit::random::FirstLevelOf(id) : 1);
             }
             Log("Chapter selection: %s, which level?", rc::IdText(id).c_str());
             return r;
         }
         const bool r = g_realNewGameCmd(win, edx, a, cmd, param);
-        if (uint8_t* p = LevelWindow(w)) DressLevels(p, 0, param + 1);
+        if (uint8_t* p = LevelWindow(w)) { DressLevels(p, 0, param + 1); TrimLevels(p, 1); }
         return r;
     } else if (cmd == kCmdPlayLevel && g_pickHard) {
         const int id = g_pickHard;
@@ -2828,6 +3059,7 @@ void Close(bool save) {
     if (options) Log("Mod Options closed (%s menu), settings saved", g_fromPause ? "pause" : "main");
 }
 
+#include "menu/definitive_play.inc"
 bool Open(bool fromPause, bool sets = false) {   // sets: "Choose your levels" instead of Mod Options
     if (!g_tried) { g_tried = true; if (!Create()) { g_available = false; return false; } }
     if (!g_win) return false;
@@ -2840,6 +3072,7 @@ bool Open(bool fromPause, bool sets = false) {   // sets: "Choose your levels" i
     if(sets)g_hubFrom=kNewGameGroup;
     if (sets) {   // v74: the Play screen, on its Start
         PresetsBegin();
+        if (core::kDefinitive) { OpenPlay(); Log("Play: %s", Narrow(SetName(Cfg().chapter_levels)).c_str()); return true; }
         ShowPageButton(kNewGameGroup, L"Start");
         Log("Play: style, levels and difficulty");
         return true;
@@ -2858,15 +3091,32 @@ bool Open(bool fromPause, bool sets = false) {   // sets: "Choose your levels" i
         branch=Branch::Root; ShowHub(0);return true;
     }
 }
+// ---- co-op: from the lobby on to a level ----
+bool CanChooseForBoth() { return gameplay::coop::Active() && gameplay::coop::Leading() && !game::InLevel(); }
+void CoopChoose() {
+    if (!CanChooseForBoth()) return;
+    if (core::kDefinitive) OpenPlay();
+    else ShowPageButton(kNewGameGroup, L"Start");
+}
+// A friend has joined: whoever is in the main menu sees the lobby, whichever way they came together.
+void CoopTick() {
+    static bool was = false, due = false;
+    static double seen = 0;
+    const bool on = gameplay::coop::Active() && !Cfg().coop_loopback;
+    if (on && !was) { due = true; seen = 0; }
+    was = on;
+    if (!on || game::InLevel()) due = false;
+    if (due && g_available && (g_open ? !g_fromPause : game::WindowVisible(game::kDeskMainMenu))) {
+        if (!seen) seen = Now();
+        if (Now() - seen < 0.6) return;   // the main menu has just come up
+        due = false;
+        if (!Open(false)) return;
+        if (core::kDefinitive) OpenLobby();
+        else { g_coopFromFirst = true; OpenGroup(kCoopGroup); }
+    }
+}
 // v41: a set was chosen: the game's own New Game window opens with its chapters.
 void PickSet(int row) {
-    if (LevelSet(row) == 6) {   // v60: the loot mode starts from here; the levels chosen before stay chosen
-        Log("Long Night chosen");
-        night::Begin();
-        if (night::On()) Close(false);
-        else PlayMenuSound(4);   // its levels are still being made: the notice under the menu says so
-        return;
-    }
     UseLevels(LevelSet(row));
     Close(false);
     core::PluginMain::Instance().SaveConfig();
@@ -2893,8 +3143,11 @@ void StartLongNight() {
     else PlayMenuSound(4);   // its levels are still being made: the notice under the menu says so
 }
 
+int PlayDir(int dir);
 bool RowCommand(int cmd) {
-    const int r = (cmd - kCmdRow) / 2, dir = (cmd - kCmdRow) % 2 ? 1 : -1;
+    const int r = (cmd - kCmdRow) / 2;
+    int dir = (cmd - kCmdRow) % 2 ? 1 : -1;
+    if (PlayPage()) dir = PlayDir(dir);
     if (g_view != View::Page) return true;
     if (Row* row = ShownAt(r)) {
         if (row->action) {
@@ -2902,13 +3155,13 @@ bool RowCommand(int cmd) {
             row->step(dir);
             return true;
         }
-        if(row->display){
+        if(row->display && !core::kDefinitive){   // the Definitive edition has no "Keep changes": what was chosen stays
             if(!displayUntil)oldDisplay=Cfg();
             displayUntil=Now()+15.;
         }
         // v91: a click on one of a row's pills sets that one (by steps, so whatever a step does besides happens too).
         int pill = -1;
-        if (ShapeOf(*row) == Shape::Pills && !FocusDesk()) {
+        if (ShapeOf(*row) == Shape::Pills && !FocusDesk() && !PlayPage()) {
             Place p;
             float tx = 0, ty = 0;
             if (WindowPlace(p) && MouseIn(p, tx, ty) && std::fabs(ty - (kRowTop + kRowPitch * (float(r) + 0.5f))) < kRowPitch * 0.5f)
@@ -2965,6 +3218,10 @@ void PickSlotAct(int i) {
 // Back / B / Esc, v40: always one step: a page to the list under All settings, that list and Co-op to the first page; v48: a question to the one
 // before it. The first page and the choice of levels close.
 void GoBack() {
+    if(g_view==View::Levels){OpenPlay();PlayMenuSound(0);return;}
+    if(g_view==View::Games){if(g_lobbyFromMain && gameplay::coop::Active()){OpenLobby();PlayMenuSound(0);}else Close(true);return;}
+    if(LobbyPage() && g_lobbyFromMain){Close(true);return;}
+    if(PlayPage()){BackToLevels();PlayMenuSound(0);return;}
     if(g_view==View::Stage){ShowList(View::Chapter,g_playChapter);return;}
     if(g_view==View::Chapter){ShowList(View::Campaign,SetRowOf(g_playSet));return;}
     if(g_view==View::Campaign){Close(false);return;}
@@ -3044,11 +3301,16 @@ bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param
         if (cmd == kCmdPage || cmd == kCmdPage + 1) { ChangePage(cmd == kCmdPage ? -1 : 1, true); return true; }
         if (cmd >= kCmdHub && cmd < kCmdHub + kHubRows) return HubCommand(cmd - kCmdHub);
         if (cmd >= kCmdButton && cmd < kCmdButton + kButtons) return ButtonCommand(cmd - kCmdButton);
+        if (core::kDefinitive && PlayCommand(cmd)) return true;
     }
     if (cmd == kCmdModOptionsMain || cmd == kCmdModOptionsPause) {
         if (g_available) Open(cmd == kCmdModOptionsPause);
         return true;
     }
+    if (core::kDefinitive && cmd == kCmdCoopMain) { if (g_available && Open(false)) OpenLobby(); return true; }
+    if (cmd == kCmdPlayLevel) gameplay::heroes::Asked(param >> 8);
+    if (cmd == 9 && (core::kDefinitive || !gameplay::coop::Active())) { NextAgainChapter(); NextRossoChapter(); }
+    if (core::kDefinitive && cmd == 0x45 && g_available) { if (Open(false)) OpenGroup(0); return true; }   // Characters
     if(!Cfg().fpsShell && cmd==0x45 && g_available)return Open(false,true);
     if(!Cfg().fpsShell && cmd==0x44 && g_available){
         if(Open(true)){
@@ -3074,7 +3336,7 @@ bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param
     // v41: Start Game asks which levels first, and the chapters' Cancel comes back to that.
     if (cmd == kCmdNewGame) {
         g_fromSets = false;
-        if (!core::BlizzardOnly(Cfg()) && g_available && g_realNewGameCmd && ChapterWindow() && gameplay::random_chapter::HaveChapters() && Open(false, true)){if(!Combined()){StartPlay();g_fromSets=false;}return true;}
+        if (!core::BlizzardOnly(Cfg()) && g_available && g_realNewGameCmd && ChapterWindow() && (core::kDefinitive || gameplay::random_chapter::HaveChapters()) && Open(false, true)){if(!Combined() && !core::kDefinitive){StartPlay();g_fromSets=false;}return true;}
         Cfg().chapter_levels = 0;   // nothing to choose from: the original levels, as ever
         DressChapters(true, true);
     }
@@ -3242,10 +3504,10 @@ void BuildTour() {
             }});
         }
         // v97: the screens the tour never saw.
-        for(int set=0;set<6;++set)
+        for(int set=0;set<7;++set)
             g_tour.push_back({-1,-1,0,ShotName(set,L"play-blizzard"),[set]{g_playSet=LevelSet(set);OpenGroup(kPlayGroup);FocusRow(set?1:0);}});
         g_tour.push_back({-1,-1,0,L"play-platform",[]{g_playSet=0;ShowPageButton(kNewGameGroup,L"Start");}});
-        g_tour.push_back({-1,-1,0,L"my-styles",[]{g_listFrom=kNewGameGroup;ShowSlots();}});
+        g_tour.push_back({-1,-1,0,L"my-styles",[]{g_listFrom=kMainGroup;ShowSlots();}});
         g_tour.push_back({-1,-1,0,L"my-style",[]{g_slot=0;ShowList(View::SlotAct,0);}});
         g_tour.push_back({-1,-1,0,L"settings-return",[]{previewMotion=0;previewWeapon=1;branch=Branch::Root;ShowHub(0);}});
         return;
@@ -3272,6 +3534,7 @@ struct PadStep { WORD button; const char* what; std::function<void()> before; st
 std::vector<PadStep> g_pads;
 int g_padAt = -1, g_padStage = 0, g_padBad = 0;
 double g_padSince = 0;
+std::atomic<bool> g_testAhead{ false };
 std::atomic<int> g_testPad{ -1 };   // -1 = not running, else the buttons held
 
 bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param);
@@ -3311,12 +3574,12 @@ void BuildPadTest() {
         add(XINPUT_GAMEPAD_B,"main",[]{return !g_open;},L"combined-title");
         // v97: Play Platform, its chapters in every set of levels, a chapter's levels, Help, and back out.
         const size_t first=g_pads.size();
-        add(XINPUT_GAMEPAD_DPAD_UP,"play: up from Start to the last setting",at(kValue0+2),L"pad-play",[]{
+        add(XINPUT_GAMEPAD_DPAD_UP,"play: up from Start to the last setting",at(kValue0+3),L"pad-play",[]{
             SetCursorPos(4,4);   // the pointer off the rows: where it rests it holds the focus
             HookDeskCommand(game::Desk(),nullptr,0,kCmdNewGame,0);
         });
         const auto chapters=[]{uint8_t* w=ChapterWindow();return !g_open && Submenu()==1 && w && !LevelWindow(w);};
-        for(int set=0;set<6;++set){
+        for(int set=0;set<7;++set){
             add(XINPUT_GAMEPAD_A,"play: A on Start opens the chapters",chapters,ShotName(set,L"chapters"),[set]{UseLevels(LevelSet(set));Refresh();FocusButton(0);});
             add(XINPUT_GAMEPAD_A,"chapters: A opens its levels",[]{uint8_t* w=ChapterWindow();return !g_open && Submenu()==1 && w && LevelWindow(w);},ShotName(set,L"levels"));
             add(XINPUT_GAMEPAD_B,"levels: B, back to the chapters",chapters);
@@ -3360,7 +3623,7 @@ void BuildPadTest() {
     add(XINPUT_GAMEPAD_B, "my styles: B, back to the first page", [] { return g_view == View::Page && g_cat == kMainGroup; });
     add(XINPUT_GAMEPAD_A, "first page: A on OK closes", [] { return !g_open; }, L"", [] { FocusElem(kBack); });
     // v74: Start Game, the Play screen, the chapters, and back out.
-    add(XINPUT_GAMEPAD_DPAD_UP, "play: up from Start to the last setting", at(kValue0 + 2), L"pad-play", [] { HookDeskCommand(game::Desk(), nullptr, 0, kCmdNewGame, 0); });
+    add(XINPUT_GAMEPAD_DPAD_UP, "play: up from Start to the last setting", at(kValue0 + 3), L"pad-play", [] { HookDeskCommand(game::Desk(), nullptr, 0, kCmdNewGame, 0); });
     add(XINPUT_GAMEPAD_A, "play: A on Start opens the chapters", [] { return !g_open && Submenu() == 1; }, L"pad-chapters", [] { FocusButton(0); });
     add(XINPUT_GAMEPAD_B, "chapters: B, back to the Play screen", [] { return g_open && g_view == View::Page && g_cat == kNewGameGroup; });
     add(XINPUT_GAMEPAD_B, "play: B closes", [] { return !g_open && Submenu() == 6; });
@@ -3405,11 +3668,83 @@ bool RunPadTest() {
     return true;
 }
 
+// Developer check, SCIT_CHECK_CREATURES=1: one of every kind of creature in the level, one after another. Santa is put onto its way
+// a few metres from it and stands there; the creature brain's own lines in the log tell what it does. True: done.
+bool CheckCreatures() {
+    struct Kind { uint32_t id; uint8_t* elem; };
+    static std::vector<Kind> kinds;
+    static size_t at = 0;
+    static double since = 0;
+    static int shots = 0;
+    const double now = Now();
+    if (since == 0) since = now;
+    if (kinds.empty()) {
+        if (now - since < 3.0) return false;
+        game::ForEachElement([](const game::Element& e) {
+            uint32_t tf = 0, id = 0;
+            if ((e.flags & 3u) || !(game::IsCreatureBehaviour(e.behaviour) || e.behaviour == 12)) return true;
+            if (!game::ReadU32(e.type + game::kTypeFlags, tf) || !(tf & (1u << 28)) || !game::ReadU32(e.type + game::kTypeId, id)) return true;
+            for (const Kind& k : kinds) if (k.id == id) return true;
+            kinds.push_back({ id, e.elem });
+            return true;
+        });
+        Log("check: %s kinds of creatures here", std::to_string(kinds.size()).c_str());
+        if (kinds.empty()) return true;
+        since = 1;   // the first at once
+        at = size_t(-1);
+    }
+    const auto place = [](const Kind& k) {
+        game::Element e{};
+        void* after = nullptr;
+        if (!game::ReadElement(k.elem, e, after)) return;
+        float t[3]{};
+        for (int i = 0; i < 3; ++i) game::ReadF(k.elem + game::kElemTarget + 4 * i, t[i]);
+        float dx = t[0] - e.pos.x, dz = t[2] - e.pos.z;
+        const float d = std::sqrt(dx * dx + dz * dz), go = std::min(d, 6.f);
+        if (d > 0.5f && e.behaviour != 12) game::Teleport({ e.pos.x + dx / d * go, e.pos.y + (t[1] - e.pos.y) * go / d + 0.4f, e.pos.z + dz / d * go });
+        else game::Teleport({ e.pos.x + 5.f, e.pos.y + 0.4f, e.pos.z });
+        game::Vec3 me{};
+        if (!game::GetPos(me)) return;
+        const float yaw = std::atan2(e.pos.x - me.x, e.pos.z - me.z) * 57.29578f;
+        if (shooter::Active()) shooter::CheckView(yaw, 4.f);
+        else if (uint8_t* p = game::Player()) game::WriteF(p + game::kPlayerYaw, yaw);
+    };
+    if (at == size_t(-1) || now - since > 7.0) {
+        ++at;
+        shots = 0;
+        since = now;
+        if (at >= kinds.size()) { Log("check: every kind of creature was looked at"); return true; }
+        char b[120];
+        game::Element e{};
+        void* after = nullptr;
+        game::ReadElement(kinds[at].elem, e, after);
+        snprintf(b, sizeof b, "check: creature %u (behaviour %u, as %u) at %.1f %.1f %.1f", kinds[at].id, e.behaviour, gameplay::brain::KindOf(kinds[at].id), double(e.pos.x), double(e.pos.y), double(e.pos.z));
+        Log("%s", b);
+        place(kinds[at]);
+        return false;
+    }
+    static constexpr double kWhen[3] = { 0.8, 2.2, 4.2 };
+    if (shots < 3 && now - since > kWhen[shots]) {
+        game::Element e{};
+        void* after = nullptr;
+        game::Vec3 me{};
+        if (game::ReadElement(kinds[at].elem, e, after) && game::GetPos(me)) {
+            char b[120];
+            snprintf(b, sizeof b, "check: ... %.1f s: %.1f m from him, %s", now - since, double(std::hypot(e.pos.x - me.x, e.pos.z - me.z)), gameplay::creature_ai::Managed(kinds[at].elem) ? "after him" : "on its own way");
+            Log("%s", b);
+            if (shooter::Active()) shooter::CheckView(std::atan2(e.pos.x - me.x, e.pos.z - me.z) * 57.29578f, 4.f);
+        }
+        tour::Request((shooter::Active() ? L"check-b" : L"check-p") + std::to_wstring(kinds[at].id) + L"-" + std::to_wstring(++shots));
+    }
+    return false;
+}
+
 // v77 developer check: SCIT_CHECK="<chapter id> <level>" starts that level of one of the mod's chapters in Blizzard by
 // itself from the main menu and photographs the start, a warp and the attacks on the ground (scit-shots\check-*.png).
 void RunCheck() {
     static int state = 0, id = 0, level = 1, step = 0;
     static double since = 0, asked = 0;
+    static bool ground = false;
     if (state == 0) {
         char b[40]{};
         state = GetEnvironmentVariableA("SCIT_CHECK", b, sizeof b) && sscanf_s(b, "%d %d", &id, &level) == 2 ? 1 : -1;
@@ -3430,10 +3765,19 @@ void RunCheck() {
             state=10; since=now; return;
         }
         // Negative chapter numbers select the original levels in Blizzard.
+        if (std::getenv("SCIT_CHECK_PLATFORM") && id > 0) {   // the same level in the platform game, through its chapters
+            SetCursorPos(4, 4);
+            if (!Open(false, true)) return;
+            UseLevels(scit::random::IsRosso(id) ? 6 : scit::random::IsMachinations(id) ? 5 : id > 30 ? 4 : id > 20 ? 3 : id > 10 ? 1 : 2);
+            ground = true;
+            state = 10;
+            since = now;
+            return;
+        }
         if (id == 0 || id < -5 || level < 1 || level > 4 || (id > 0 && !rc::StartHard(id)) || !Open(false)) return;
         // Through the Play Blizzard page's own Start, pressed with the self-test's pad: a level only comes when it is
         // asked for inside the game's handling of a press.
-        g_playSet = id < 0 ? 0 : scit::random::IsMachinations(id) ? 5 : id > 30 ? 4 : id > 20 ? 3 : id > 10 ? 1 : 2;
+        g_playSet = id < 0 ? 0 : scit::random::IsRosso(id) ? 6 : scit::random::IsMachinations(id) ? 5 : id > 30 ? 4 : id > 20 ? 3 : id > 10 ? 1 : 2;
         g_playChapter = std::abs(id) % 10 - 1;
         g_playLevel = level - 1;
         SetCursorPos(4, 4);   // the pointer off the rows: where it rests it holds the focus
@@ -3446,12 +3790,23 @@ void RunCheck() {
     if (state >= 10) {   // Down, Down, Down (to the Start button), A: each held 0.12 s, 0.3 s apart
         static const WORD kKeys[] = { XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_A };
         const int press = (state - 10) / 2;
-        if (press >= (id==0?6:4)) { if (now - since > 0.5) { g_testPad = -1; state = 2; since = 0; } return; }
-        if ((state - 10) % 2 == 0) { if (now - since > 0.3) { g_testPad = kKeys[press]; ++state; since = now; } else g_testPad = 0; }
+        static std::vector<WORD> keys;
+        if (keys.empty()) {
+            keys.assign(kKeys, kKeys + (id == 0 ? 6 : 4));
+            if (ground || id == 0) keys.insert(keys.begin(), WORD(XINPUT_GAMEPAD_DPAD_DOWN));   // the Play page has a row more
+            if (ground) {
+                for (int i = 1; i < id % 10; ++i) keys.push_back(XINPUT_GAMEPAD_DPAD_DOWN);
+                keys.push_back(XINPUT_GAMEPAD_A);
+                for (int i = 1; i < level; ++i) keys.push_back(XINPUT_GAMEPAD_DPAD_DOWN);
+                keys.push_back(XINPUT_GAMEPAD_A);
+            }
+        }
+        if (press >= int(keys.size())) { if (now - since > 0.5) { g_testPad = -1; state = 2; since = 0; } return; }
+        if ((state - 10) % 2 == 0) { if (now - since > 0.3) { g_testPad = keys[size_t(press)]; ++state; since = now; } else g_testPad = 0; }
         else if (now - since > 0.12) { g_testPad = 0; ++state; since = now; }
         return;
     }
-    if(id==0){
+    if(id==0 && !std::getenv("SCIT_CHECK_EYES")){
         if(state!=2 || !game::InLevel() || tour::Pending())return;
         if(since==0)since=now;
         const double t=now-since;
@@ -3463,6 +3818,34 @@ void RunCheck() {
         }
         return;
     }
+    if (std::getenv("SCIT_CHECK_CREATURES") && state == 2) {
+        if (game::InLevel() && (ground || shooter::Active()) && !tour::Pending() && CheckCreatures()) { state = 4; Log("check: done"); }
+        return;
+    }
+    if (std::getenv("SCIT_CHECK_EYES") && (ground || id == 0) && state == 2) {   // the first-person view with the original rules
+        if (!game::InLevel() || tour::Pending()) return;
+        if (since == 0) { since = now; step = 0; Cfg().first_person = true; core::presets::NormalizeMasters(Cfg()); }
+        const double t = now - since;
+        struct Shot { double at; const wchar_t* name; };
+        static const Shot kShots[] = { { 0.8, L"start" }, { 1.5, L"still" }, { 2.2, L"stand" }, { 3.3, L"run1" }, { 3.42, L"run2" }, { 3.54, L"run3" }, { 3.95, L"jump" }, { 4.3, L"fall" }, { 5.6, L"down" }, { 6.6, L"up" },
+                                       { 7.6, L"pit" }, { 8.6, L"pit" }, { 9.6, L"pit" }, { 11.0, L"again" }, { 13.0, L"again" } };
+        g_testAhead = t > 2.6 && t < 4.7;
+        g_testPad = t > 3.7 && t < 3.85 ? XINPUT_GAMEPAD_A : 0;
+        if (t > 4.9 && t < 5.4) gameplay::LookMouse(6);
+        if (t > 5.8 && t < 6.5) gameplay::LookMouse(-10);
+        if (static bool pit = false; !pit && t > 6.9) {   // over the edge, and back from the checkpoint
+            pit = true;
+            game::Vec3 at{};
+            uint8_t* p = game::Player();
+            if (p && game::ReadF(p + game::kPlayerPos, at.x) && game::ReadF(p + game::kPlayerPos + 4, at.y) && game::ReadF(p + game::kPlayerPos + 8, at.z)) { at.y += 1.f; at.z += 45.f; game::Teleport(at); }
+        }
+        if (step < int(std::size(kShots)) && t >= kShots[step].at) {
+            tour::Request(std::wstring(L"check-eyes") + std::to_wstring(step + 1) + L"-" + kShots[step].name);
+            if (++step == int(std::size(kShots))) { g_testPad = -1; g_testAhead = false; state = 4; Log("check: done"); }
+        }
+        return;
+    }
+    if (ground) return;
     if (!shooter::Active() || tour::Pending()) return;
     if (since == 0) since = now;
     // Optional developer inspection. Each line of SCIT_CHECK_VIEWS is x y z yaw pitch dark.
@@ -3615,8 +3998,12 @@ void RunMenuCheck() {
     ++at;
 }
 
+#include "menu/definitive_check.inc"
+
 void RunTour() {
-    RunCheck();
+    RossoTexts();
+    if (core::kDefinitive) RunDefinitiveCheck();
+    else RunCheck();
     RunMenuCheck();
     if (RunPadTest()) return;
     static bool wasF9 = false;
@@ -3695,6 +4082,7 @@ void Install(bool native_window) {
         } else Log("The chapter window's commands differ: it starts the original levels only");
     }
     if (!game::PatchCall(kRvaNumberCall, kRvaElemText, reinterpret_cast<void*>(&NumberThunk))) Log("The level number's call differs");
+    if (core::kDefinitive && !game::PatchCall(0x3DD15, kRvaElemText, reinterpret_cast<void*>(&NumberThunk))) Log("The level number's call after a level differs");
     for (uint32_t call : kRvaStartCalls)
         if (!game::PatchCall(call, kRvaGetText, reinterpret_cast<void*>(&StartNameThunk))) Log("A level start's name call differs: it says Hard there");
     for (uint32_t call : kRvaTitleCalls)
@@ -3749,15 +4137,8 @@ bool WeaponTracks(ViewTracks& t) {
     return t.mask!=0;
 }
 
-std::string Utf8(const std::wstring& w) {
-    if (w.empty()) return {};
-    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), int(w.size()), nullptr, 0, nullptr, nullptr);
-    std::string s(size_t(std::max(0, n)), '\0');
-    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w.c_str(), int(w.size()), s.data(), n, nullptr, nullptr);
-    return s;
-}
 bool ListWidgets(ListDraw& d) {
-    if (!g_open || !g_win || !Scrolls()) return false;
+    if (!g_open || !g_win || PlayPage() || !(Scrolls() || (core::kDefinitive && g_view == View::Page))) return false;
     Place p;
     if (!WindowPlace(p)) return false;
     d.ox = p.ox; d.oy = p.oy; d.sx = p.sx; d.sy = p.sy;
@@ -3768,7 +4149,7 @@ bool ListWidgets(ListDraw& d) {
     const int focus = FocusedElem() - kValue0;
     for (int i = 0; i < kNativeRows; ++i) {
         const Row* r = ShownAt(i);
-        if (!r) break;
+        if (!r) { if (i < RowShift()) continue; break; }
         ListDraw::Slot& s = d.slot[i];
         const Shape shape = ShapeOf(*r);
         s.shape = shape == Shape::Header ? ListDraw::Header : shape == Shape::Switch ? ListDraw::Switch : shape == Shape::Pills ? ListDraw::Pills : shape == Shape::Rail ? ListDraw::Rail : ListDraw::None;
@@ -3786,6 +4167,59 @@ bool ListWidgets(ListDraw& d) {
     return true;
 }
 
+// Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=cast<0-4>, games<0-3>, levels<0-3> (of the third game's number in the
+// order of the banners) or start<0-4>, the one with the focus; lobby<0-2>.
+bool PlayPreview(PlayDraw& d) {
+    static const std::string which = [] { char b[32]{}; GetEnvironmentVariableA("SCIT_UI_PREVIEW", b, sizeof b); return std::string(b); }();
+    if (which.rfind("cast", 0) && which.rfind("games", 0) && which.rfind("levels", 0) && which.rfind("start", 0) && which.rfind("lobby", 0)) return false;
+    static PlayDraw s_shown;
+    if (!s_shown.screen) {
+        const int f = which.back() - '0', set = Cfg().chapter_levels;
+        if (which[0] == 'c') { RefreshCast(); if (f >= 0 && f < kCast) g_play.cast[f].focused = true; }
+        else if (which[0] == 'g') { FillGames(); for (int i = 0; i < kCards; ++i) { auto& k = g_play.card[i]; k.focused = i == f; k.here = true; k.done = 3 * i; k.line = "3 of 20 levels finished"; } }
+        else if (which[1] == 'o') {   // lobby0 alone, 1 together and leading, 2 together and waiting
+            FillLobby();
+            g_play.seat[0].name = "Nicholas";
+            if (f) { g_play.seat[1] = { "Rosalind", f == 1 ? "Ready" : "Leads: picks the level", 3, f == 2 }; g_play.seat[0].lead = f == 1; g_play.seat[0].line = f == 1 ? "You lead: you pick the level" : "Ready"; }
+            else { g_play.seat[0].line = "Ready"; g_play.seat[1] = { "Nobody yet", "Invite a friend, or let one join you", -1, false }; }
+            g_play.goText = f == 1 ? "Choose a Level" : f ? "Waiting for Rosalind" : "Invite a Friend"; g_play.goOff = f == 2; g_play.go = true;
+        }
+        else if (which[0] == 'l') { FillLevels(set); g_play.level[f & 3].focused = true; g_play.level[0].done = true; g_play.level[0].line = "2:07"; }
+        else {   // start0-5: the hero, his version, the settings; start9: Start
+            OpenPreviewPlay();
+            FillPick();
+            g_play.go = f == 9; g_play.hero.focused = f == 0; g_play.hero.versionFocused = f == 1;
+            if (f >= 2 && f < 6) g_play.option[f - 2].focused = true;
+            PickStory(g_play, f == 9 ? kGo : kPick0 + f);
+        }
+        s_shown = g_play;
+        s_shown.sx = 1.f / 1366.f; s_shown.sy = 1.f / 768.f;
+        s_shown.ox = 189.f * s_shown.sx; s_shown.oy = 52.f * s_shown.sy;
+    }
+    d = s_shown;
+    return true;
+}
+bool PlayScreen(PlayDraw& d) {
+    if (core::kDefinitive && PlayPreview(d)) return true;
+    if (!core::kDefinitive || !g_open || !g_win || !PlayViews() || !g_play.screen) return false;
+    Place p;
+    if (!WindowPlace(p)) return false;
+    d = g_play;
+    d.ox = p.ox; d.oy = p.oy; d.sx = p.sx; d.sy = p.sy;
+    const int f = FocusedElem();
+    for (int i = 0; i < kCards; ++i) d.card[i].focused = f == kCard0 + i;
+    for (int i = 0; i < kCast; ++i) d.cast[i].focused = f == kCast0 + i;
+    if (d.screen == 4) {
+        d.hero.focused = f == kPick0;
+        d.hero.versionFocused = f == kPick0 + 1;
+        for (int i = 0; i < kPlayRows; ++i) d.option[i].focused = f == kOpt0 + i;
+        PickStory(d, f);
+    }
+    d.go = f == kGo;
+    for (int i = 0; i < kChapterRows; ++i) d.chapter[i].focused = f == kChap0 + i;
+    for (int i = 0; i < kLevelCards; ++i) d.level[i].focused = f == kLvl0 + i;
+    return true;
+}
 static void DragWeaponView(){
     static bool held=false;
     const bool down=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
@@ -3886,8 +4320,11 @@ void FeedKeys(const uint8_t* raw) {
     g_holdKeys.Read(((raw[0x01] | raw[0xC5]) & 0x80) != 0, Now());   // Esc, Pause
     g_keyUp = (raw[0xC8] & 0x80) != 0;     // v91: the arrow keys, for a long page (DIK_UP, DIK_DOWN)
     g_keyDown = (raw[0xD0] & 0x80) != 0;
+    g_keyLeft = (raw[0xCB] & 0x80) != 0;
+    g_keyRight = (raw[0xCD] & 0x80) != 0;
 }
-void FeedStick(SHORT left_y) { g_stickY = left_y; }
+void FeedStick(SHORT left_y, SHORT left_x) { g_stickY = left_y; g_stickX = left_x; }
+bool TestAhead() { return g_testAhead.load(); }
 bool TestPad(WORD& buttons) {
     const int b = g_testPad.load();
     if (b < 0) return false;
@@ -3910,9 +4347,26 @@ bool RequestRestartLevel() {
 
 void MenuSound(int id) { PlayMenuSound(id); }
 
+// Its game becomes the one chosen in Play, so that what follows the level is the same for both.
+bool StartShared(int episode, int level, int extra) {
+    namespace rc = gameplay::random_chapter;
+    if (!core::kDefinitive || !game::Desk()) return false;
+    if (g_open) Close(true);   // waiting in the lobby, or anywhere else in the menu
+    if (extra > gameplay::coop::kOldMark) { UseLevels(7); return StartOld(extra - gameplay::coop::kOldMark); }
+    if (episode == rc::kEpisode) {
+        if (!scit::random::IsRosso(extra) || !rc::StartHard(extra)) return false;   // (it says why on the screen)
+        UseLevels(6);
+    } else if (Cfg().chapter_levels != 8 || episode == 1 || episode == 4) UseLevels(0);
+    return StartLevel(episode, level);
+}
+int OldPlaying() { return OldLevelNow(); }
+int CastNow() { return core::kDefinitive ? PickNow() : 0; }
+
 bool StartLevel(int episode, int level) {
     if (!g_realCmd || !game::Desk() || episode < 1 || episode > 255 || level < 1 || level > 255) return false;
+    if (g_open) Close(true);   // a partner in co-op, taken along from the menu
     g_fromSets = false;
+    gameplay::heroes::Asked(episode);
     __try { g_realCmd(game::Desk(), nullptr, 0, 0x0E, (episode << 8) | level); return true; }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
@@ -4055,10 +4509,12 @@ void OnFrame() {
         if (fire && list && FocusedElem() == focusBefore) StepList(dir);
         focusBefore = g_open ? FocusedElem() : -1;
     }
+    if (core::kDefinitive) PlayKeys();
+    CoopTick();
     RunTour();
 }
 
-int LevelSet(int row) { static constexpr int k[kSetRows] = { 0, 2, 1, 3, 5, 4, 6 }; return k[std::clamp(row, 0, kSetRows - 1)]; }   // Original, Remixes, Towers, Journeys, Machinations, Homeward (the ending chapter); 6 = the Long Night mode, not a set of levels
+int LevelSet(int row) { static constexpr int k[kSetRows] = { 0, 2, 1, 3, 5, 4, 6 }; return k[std::clamp(row, 0, kSetRows - 1)]; }   // Original, Remixes, Towers, Journeys, Machinations, Homeward (the ending chapter), Rosso Rabbit
 void UseLevels(int which) {
     Cfg().chapter_levels = which;
     if (which) Cfg().hard_new = which != 2;
@@ -4102,10 +4558,28 @@ std::vector<MenuText> AllTexts() {
     }
     list(HubList());
     Cfg() = saved;
+    if (core::kDefinitive) {
+        for (int set : kGameSets) {
+            Cfg().chapter_levels = set;
+            out.push_back({ MenuText::Title, SetName(set) });
+            out.push_back({ MenuText::Help, SetInfo(set) });
+            for (int c = 0; c < ChaptersOf(set); ++c) {
+                out.push_back({ MenuText::Title, ChapterName(set, c) });
+                out.push_back({ MenuText::Help, ChapterStory(set, c) });
+                for (int l = 0; l < LevelsOf(set, c); ++l) {
+                    out.push_back({ MenuText::Title, LevelName(set, c, l) });
+                    out.push_back({ MenuText::Title, ChapterName(set, c) + L": " + LevelName(set, c, l) });
+                    out.push_back({ MenuText::Help, LevelStory(set, c, l) });
+                }
+            }
+        }
+        out.push_back({ MenuText::Help, L"Not imported yet: run definitive-import.exe with your copy of Rosso Rabbit in Trouble." });
+        Cfg() = saved;
+    }
     for (int i = 0; i < kSetRows; ++i) { out.push_back({ MenuText::List, SetName(i) }); out.push_back({ MenuText::Title, SetName(i) }); out.push_back({ MenuText::Help, SetInfo(i) }); }
     out.push_back({ MenuText::Title, kMerryChristmas });
     out.push_back({ MenuText::List, ChapterRow(0) });
-    for (int id : { 1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 31, 32, 33, 34, 35, 51, 52, 53, 54, 55 }) {
+    for (int id : { 1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 31, 32, 33, 34, 35, 51, 52, 53, 54, 55, 71, 72, 73, 74, 75, 76 }) {
         if (!scit::random::HardExists(id)) continue;
         out.push_back({ MenuText::List, gameplay::random_chapter::HardChapterName(id) + L" (failed)" });
         for (int l = 1; l <= 4; ++l) {
@@ -4138,7 +4612,7 @@ std::vector<MenuText> AllTexts() {
             out.push_back({ MenuText::Title, PageTitle(c, Pages()[size_t(pi)], 2, int(c.pages.size())) });
     }
     for (bool pad : { false, true })
-        for (Hint h : { Hint::Sets, Hint::List, Hint::First, Hint::Page, Hint::Pages }) out.push_back({ MenuText::Note, HintText(pad, h) });
+        for (Hint h : { Hint::Sets, Hint::List, Hint::First, Hint::Page, Hint::Pages, Hint::Levels }) out.push_back({ MenuText::Note, HintText(pad, h) });
     out.push_back({ MenuText::Value, L"Paused in co-op" });   // v38
     out.push_back({ MenuText::Help, L"Playing together, creatures keep to their original paths." });
     out.push_back({ MenuText::Help, L"Paused while you play together: it is the Original Game for both of you." });

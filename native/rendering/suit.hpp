@@ -12,5 +12,6 @@ constexpr int kColours = 5;                  // 0 original, 1 green, 2 blue, 3 g
 void OnFrame(IDirect3DDevice9* dev, const core::ModConfig& cfg);   // once per frame: loads and uploads
 void BeforeDraw(IDirect3DDevice9* dev, UINT numVertices, UINT primCount);
 void AfterDraw(IDirect3DDevice9* dev);       // puts the game's texture back
+void OnDeviceGone();
 
 } // namespace scit::rendering::suit

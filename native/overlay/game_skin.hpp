@@ -17,6 +17,9 @@ enum Sprite : int {
     kSantaIcon = 1, kPresentPurple = 2, kPresentYellow = 3, kPresentRainbow = 4, kWhiteDot = 5,
     kHolly = 6, kCandyCane = 19, kCheck = 22, kArrow = 27, kDangerSign = 28, kSantaWalk = 29,
     kLogo = 30, kLock = 34,
+    kCarrot = 38, kTurnip = 39, kCabbage = 40,   // the Definitive edition: Rosso's vegetables, put into an empty corner of the atlas
+    kRossoTitle = 41,                            // and the title of his game
+    kEggs = 42,                                  // to 44: his Easter eggs
 };
 
 struct UvRect { float u0, v0, u1, v1; float w, h; };   // texture coordinates (0..1) and size in atlas px
@@ -44,6 +47,9 @@ void StartLoad(const std::wstring& game_dir);
 // The decoded atlas once loading has finished successfully; null while loading or after a failure.
 const Image* Loaded();
 bool Failed();
+bool HaveRossoTitle();
+bool HaveVegetables();
+bool HaveEggs();   // Rosso's icons were there
 // Frees the CPU copy after the renderer has uploaded it.
 void ReleaseCpuCopy();
 

@@ -240,6 +240,37 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR lpCmdLine, int nCmdShow
     D3DPERF_BeginEvent(0xFFFFFFFF, L"HarnessFrame");
     D3DPERF_EndEvent();
 
+    // --leave: a window that shows (outside the screen, without the focus) is off the screen once the device is gone (0; else 31).
+    if (lpCmdLine && std::strstr(lpCmdLine, "--leave")) {
+        SetWindowPos(hwnd, HWND_BOTTOM, -4000, -4000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        for (int i = 0; i < 30; ++i) {
+            if (SUCCEEDED(dev->BeginScene())) dev->EndScene();
+            dev->Present(nullptr, nullptr, nullptr, nullptr);
+            Sleep(16);
+        }
+        const bool shown = IsWindowVisible(hwnd) != FALSE;
+        dev->Release();
+        const bool hidden = !IsWindowVisible(hwnd);
+        d3d->Release();
+        const bool alive = IsWindow(hwnd) != FALSE;
+        DestroyWindow(hwnd);
+        return !shown ? 32 : hidden && alive ? 0 : 31;
+    }
+
+    // --hang draw | quit: stops for good while it draws, or after the device is gone. The watchdog has to end it (its exit code is
+    // the watchdog's; 30 = it was still there after a minute).
+    if (const char* hang = lpCmdLine ? std::strstr(lpCmdLine, "--hang ") : nullptr) {
+        for (int i = 0; i < 60; ++i) {
+            if (SUCCEEDED(dev->BeginScene())) dev->EndScene();
+            dev->Present(nullptr, nullptr, nullptr, nullptr);
+            Sleep(16);
+        }
+        if (!std::strncmp(hang + 7, "quit", 4)) { dev->Release(); d3d->Release(); }
+        Sleep(60000);
+        TerminateProcess(GetCurrentProcess(), 30);
+    }
+
     // --ui-shot <file.bmp>: 60 frames of the fake scene with the HUD (set SCIT_UI_PREVIEW), then one shot.
     if (lpCmdLine && std::strstr(lpCmdLine, "--ui-shot ")) {
         std::string file = std::strstr(lpCmdLine, "--ui-shot ") + 10;

@@ -1541,6 +1541,7 @@ bool HardExists(int id) { return id > 0 && id < kHardIds && HardVersionOf(id) !=
 
 int HardVersionOf(int id) {
     if (id >= 1 && id <= 5) return kHardVersion;
+    if (IsRosso(id)) return kRossoVersion;
     static const std::array<int, kHardIds> versions = [] {
         std::array<int, kHardIds> v{};
         for (int i = kNewHard + 1; i < kHardIds; ++i) {
@@ -1568,12 +1569,20 @@ std::string HardChapterTitle(int id) {
                                              { "Dusk Over Town", "Midnight Below", "Whiteout Ridge", "Silent Workshop", "First Light" } };
     static const char* const machines[] = { "Chimney Row", "Clock Faces", "Candy Works", "Bell Towers", "Final Drive" };
     if (IsMachinations(id)) return machines[HardChapterOf(id) - 1];
+    static const char* const rosso[6] = { "Carrot Meadows", "Misty Pines", "Giant Woods", "Old Walls", "Beanstalk Heights", "Easter Garden" };   // ours: his game had none
+    if (IsRosso(id)) return rosso[std::clamp(id - kRosso - 1, 0, 5)];
     if (IsNight(id)) return HardExists(id) ? "Long Night" : "";
     return IsNewHard(id) && HardExists(id) ? names[IsHome(id) ? 2 : IsHard2(id) ? 1 : 0][HardChapterOf(id) - 1] : "";
 }
 
 std::string HardLevelNames(int id) {
     std::string names;
+    if (IsRosso(id)) {   // by the four places of a chapter; "-": none there (FirstLevelOf)
+        static const char* const rosso[6] = { "First Carrots, The Spiky Path, Fallen Logs, Hedgehog Hill", "Into the Pines, The Stake Field, The Giant Carrots, Timber Trail",
+                                              "Between Giants, Up the Trunk, The Forest Wall, Toadstool Hill", "Crumbling Steps, Under the Wall, The Snowy Pass, First Vines",
+                                              "-, -, Climbing Vines, Flower Crowns", "-, Egg Hunt, Egg Bridges, Mushroom Meadow" };
+        return rosso[std::clamp(id - kRosso - 1, 0, 5)];
+    }
     std::istringstream in(IsNewHard(id) ? BlueprintOf(id) : std::string());
     for (std::string line; std::getline(in, line);) {
         if (line.rfind("level ", 0) != 0) continue;

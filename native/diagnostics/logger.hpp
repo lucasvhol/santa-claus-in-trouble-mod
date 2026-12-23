@@ -28,6 +28,7 @@ public:
     std::vector<std::string> GetRecentErrors(size_t max_count = 32) const;
     bool ExportDiagnosticReport(const std::wstring& out_path, const std::string& extra_summary) const;
     void Shutdown();
+    void LastWords(const char* text);   // at the process's end: never waits for a thread that is gone
     double TakeWriteMs();   // v43: the time spent writing lines since the last call
 
 private:

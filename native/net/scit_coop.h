@@ -49,7 +49,7 @@ struct ScCmd {
 
 struct ScStatus {
     uint32_t state;          // 0 idle, 1 inviting, 2 joining, 3 connected
-    uint8_t leader, partner_known, partner_in_level;
+    uint8_t leader, partner_known, partner_in_level, partner_tag;   // tag: the last byte of the pose they sent, 255 none
     ScWhere partner_at;
     uint64_t partner;
     ScVec3 partner_pos;

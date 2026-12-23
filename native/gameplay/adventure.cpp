@@ -67,7 +67,7 @@ int HitsOf(const uint8_t* elem) {
     void* type = nullptr;
     uint32_t id = 0;
     if (!game::ReadPtr(elem + game::kElemType, type) || !type || !game::ReadU32(static_cast<uint8_t*>(type) + game::kTypeId, id)) return 1;
-    return brain::Hits(id, On(), core::ResolveCreatures(core::PluginMain::Instance().GetConfig(), coop::Active()).tough);
+    return brain::Hits(brain::KindOf(id), On(), core::ResolveCreatures(core::PluginMain::Instance().GetConfig(), coop::Active()).tough);
 }
 
 void Scan() {

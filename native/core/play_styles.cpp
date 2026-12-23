@@ -29,7 +29,7 @@ std::vector<const wchar_t*> Other(const ModConfig& c, int i) {
         x.creature_where = 0;
     }
     auto d = presets::Differences(x, p.preset);
-    if (i > 1) d.erase(std::remove_if(d.begin(), d.end(), [](const wchar_t* w) { return !std::wcscmp(w, L"Animations"); }), d.end());
+    if (i > 1) d.erase(std::remove_if(d.begin(), d.end(), [](const wchar_t* w) { return !std::wcscmp(w, L"Animations") || !std::wcscmp(w, L"View"); }), d.end());
     if (c.game_mode != p.mode) d.push_back(L"Game mode");
     return d;
 }

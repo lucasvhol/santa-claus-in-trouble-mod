@@ -21,14 +21,14 @@ constexpr float kPi = 3.14159265f, kScale = 1.5f;   // character.txt VisualScali
 constexpr float kSole = -0.007f;                   // the boots' soles in the idle pose
 
 struct Vert { float p[3], n[3], u, v; float w[4]; uint8_t b[4]; };
-struct Model { std::vector<Vert> v; std::vector<uint32_t> ix; std::vector<std::array<float, 16>> inv; };
+struct Model { std::vector<Vert> v; std::vector<uint32_t> ix; std::vector<std::array<float, 16>> inv; size_t first = 0; };   // first: indexes of its first part
 struct Assets {
     std::vector<Bone> bones;
     Clip idle, walk, jump, fall;
     Model model;
     bool tailored=false;
-    std::vector<uint8_t> tex;
-    uint32_t tw = 0, th = 0;
+    std::vector<uint8_t> tex, eyes;   // eyes: the HD Santa's are his model's first part, with a picture of their own
+    uint32_t tw = 0, th = 0, ew = 0, eh = 0;
 };
 template <class T> T At(const std::string& d, size_t p) { T v{}; if (p + sizeof v <= d.size()) memcpy(&v, d.data() + p, sizeof v); return v; }
 
@@ -55,6 +55,7 @@ bool LoadModel(const std::string& d, Model& m) {
                 m.v.push_back(v);
             }
             p = skin + size_t(nv) * 8;
+            if (!k) m.first = m.ix.size();
             found = true;
             break;
         }
@@ -68,7 +69,22 @@ bool LoadModel(const std::string& d, Model& m) {
     }
     return !m.inv.empty();
 }
+// HERO=<folder with assets and textures>;<model>;<clip prefix>;<texture>: another character than the shipped Santa.
+bool LoadHero(const std::string& spec, Assets& a) {
+    std::vector<std::string> f(1);
+    for (char c : spec) if (c == ';') f.emplace_back(); else f.back() += c;
+    if (f.size() < 4) return false;
+    const auto file = [&](const std::string& n) { std::ifstream in(f[0] + "/" + n, std::ios::binary); return std::string(std::istreambuf_iterator<char>(in), {}); };
+    std::string err, d = file("assets/" + f[1]);
+    if (!ReadSkeleton(d, a.bones, err) || !LoadModel(d, a.model)) { printf("hero: %s\n", err.c_str()); return false; }
+    const struct { const char* n; Clip* c; } clips[] = { { "idle_loop_01", &a.idle }, { "walk_loop_01", &a.walk }, { "jump_loop_01", &a.jump }, { "falling_loop_01", &a.fall } };
+    for (auto& k : clips) if (!Decode(file("assets/" + f[2] + k.n + ".caf"), *k.c, err)) { printf("hero clip %s: %s\n", k.n, err.c_str()); return false; }
+    scit::overlay::skin::DecodeDds(file("textures/" + f[3] + ".dds"), a.tex, a.tw, a.th);
+    printf("hero: %zu bones, %zu vertices, %zu triangles\n", a.bones.size(), a.model.v.size(), a.model.ix.size() / 3);
+    return true;
+}
 bool Load(const std::wstring& dir, Assets& a) {
+    if (const char* hero = getenv("HERO")) return LoadHero(hero, a);
     std::string d, err;
     const std::wstring pak = dir + L"\\data_assets_win32.pak", tpak = dir + L"\\data_textures_win32.pak";
     if (!scit::menu::PakReadFile(pak, "assets/santa_claus_01.crf", d) || !ReadSkeleton(d, a.bones, err) || !LoadModel(d, a.model)) return false;
@@ -77,6 +93,7 @@ bool Load(const std::wstring& dir, Assets& a) {
     if (!scit::menu::PakReadFile(pak, "assets/santa_claus_jump_loop_01.caf", d) || !Decode(d, a.jump, err)) return false;
     if (!scit::menu::PakReadFile(pak, "assets/santa_claus_falling_loop_01.caf", d) || !Decode(d, a.fall, err)) return false;
     if (scit::menu::PakReadFile(tpak, "textures/santa_claus_01_c.dds", d)) scit::overlay::skin::DecodeDds(d, a.tex, a.tw, a.th);
+    if (scit::menu::PakReadFile(tpak, "textures/eyes_01_c.dds", d)) scit::overlay::skin::DecodeDds(d, a.eyes, a.ew, a.eh);
     if(getenv("SCIT_PLUS_VIEW")){
         a.tailored=true;
         scit::rendering::FinishSuit(a.tex,a.tw,a.th);
@@ -142,6 +159,8 @@ bool MakeShot(const Assets& a, const std::string& spec, Shot& s) {
     } else if (kind.rfind("ledge", 0) == 0) {   // ledge0 .. ledge5: LedgeClip
         s.clip = MakeLedge(a.walk, a.idle, a.bones, atoi(kind.c_str() + 5));
         s.mps = 0.f;
+    } else if (kind == "somersault" || kind=="plussomersault") {
+        s.clip = MakeSomersault(a.walk, a.idle, a.bones,kind=="plussomersault");
     } else if (kind == "arc" || kind=="plusarc") {
         s.clip = MakeJump(a.walk, a.idle, a.bones,kind=="plusarc");
         s.mps = 0.f;
@@ -157,6 +176,11 @@ bool MakeShot(const Assets& a, const std::string& spec, Shot& s) {
     } else if (kind == "ready") {
         s.clip = MakeMove(rest == "guard" ? kMvGuard : kMvReady, a.idle, a.bones);
         s.still = true;
+        s.mps = 0.f;
+    } else if (kind == "clip") {   // clip:<file.caf>
+        std::ifstream in(rest, std::ios::binary);
+        std::string e;
+        if (!Decode(std::string(std::istreambuf_iterator<char>(in), {}), s.clip, e)) return false;
         s.mps = 0.f;
     } else if (kind == "idle") {
         s.clip = a.idle;
@@ -317,10 +341,13 @@ void Draw(const Assets& a, const Shot& s, float phase, float moved, View view, I
                 uint8_t* o = &im.rgb[(size_t(y) * im.w + x) * 3];
                 const float light = wa * A[5] + wb * B[5] + wc * C[5];
                 float rgb[3] = { 200, 60, 50 };
-                if (a.tw) {
+                const bool isEye = a.ew && t < a.model.first;
+                const std::vector<uint8_t>& tex = isEye ? a.eyes : a.tex;
+                const uint32_t tw = isEye ? a.ew : a.tw, th = isEye ? a.eh : a.th;
+                if (tw) {
                     const float u = (wa * A[3] + wb * B[3] + wc * C[3]) / 65534.f + 0.5f, v = (wa * A[4] + wb * B[4] + wc * C[4]) / 65534.f + 0.5f;
-                    const int tx2 = int((u - std::floor(u)) * float(a.tw)) % int(a.tw), ty2 = int((v - std::floor(v)) * float(a.th)) % int(a.th);
-                    const uint8_t* q = &a.tex[(size_t(ty2) * a.tw + size_t(tx2)) * 4];
+                    const int tx2 = int((u - std::floor(u)) * float(tw)) % int(tw), ty2 = int((v - std::floor(v)) * float(th)) % int(th);
+                    const uint8_t* q = &tex[(size_t(ty2) * tw + size_t(tx2)) * 4];
                     for (int k = 0; k < 3; ++k) rgb[k] = q[k];
                 }
                 for (int k = 0; k < 3; ++k) o[k] = uint8_t(std::clamp(rgb[k] * light * 1.15f, 0.f, 255.f));

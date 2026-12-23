@@ -3,6 +3,7 @@
 #include "diagnostics/logger.hpp"
 #include "game/game_api.hpp"
 #include "gameplay/analog_move.hpp"
+#include "gameplay/first_person.hpp"
 #include "gameplay/moves.hpp"
 #include "gameplay/ride.hpp"
 #include "night/night.hpp"
@@ -10,7 +11,9 @@
 #include "menu/native_menu.hpp"
 
 #include <windows.h>
+#include <Xinput.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -41,6 +44,58 @@ double g_lastTime = 0.0;
 uint8_t* g_swapPlayer = nullptr;
 float g_real[5] = {};        // x, y, z, yaw, air time put back after the update
 
+// ---- looking up and down (option): degrees on top of the game's own angle, + looks down ----
+constexpr float kLookUp = -24.f, kLookDown = 26.f, kLookStick = 80.f, kLookMouse = 0.14f, kLookBack = 80.f;
+constexpr uint32_t kCamPitch = 0x08, kPlayerLook = 0x154C;   // the camera's angle now; the player's share of the wanted one
+float g_look = 0.f, g_realLook = 0.f;
+std::atomic<long> g_mouseY{ 0 };
+bool g_lookSwapped = false;
+uint8_t* g_lookPlayer = nullptr;
+
+void Look(const core::ModConfig& cfg, uint8_t* pl, const float* at, float yawNow) {
+    static double last = 0, input = -10;
+    static float yawWas = 0.f;
+    const double now = [] { LARGE_INTEGER f, t; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t); return double(t.QuadPart) / double(f.QuadPart); }();
+    float dt = float(now - last);
+    last = now;
+    if (!(dt > 0.f && dt < 0.1f)) dt = 1.f / 60.f;
+    static float wasX = 0.f, wasZ = 0.f, speed = 0.f;
+    const float moved = std::hypot(at[0] - wasX, at[2] - wasZ);
+    wasX = at[0]; wasZ = at[2];
+    speed += ((moved > 1.5f ? 0.f : moved / dt) - speed) * (1.f - std::exp(-8.f * dt));
+    const long mouse = g_mouseY.exchange(0);
+    const float was = g_look;
+    const bool eyes = first_person::Active();   // through his own eyes: further up and down, and it stays where it was put
+    if ((!cfg.camera_look && !eyes) || shooter::Active() || night::Active() || !game::InLevel()) g_look = 0.f;
+    else if (!menu::IsOpen() && !game::Paused()) {
+        const XINPUT_GAMEPAD pad = moves::PadRaw();
+        const float rx = float(pad.sThumbRX) / 32767.f, ry = float(pad.sThumbRY) / 32767.f, dead = std::fmax(0.12f, cfg.right_stick_deadzone);
+        // A stick pushed sideways with a little up or down in it only turns.
+        const float push = std::fabs(ry) > dead && std::fabs(ry) > 0.45f * std::fabs(rx) ? std::copysign((std::fabs(ry) - dead) / (1.f - dead), ry) : 0.f;
+        const float inv = cfg.controls_enabled && cfg.invert_camera_y ? -1.f : 1.f;
+        if (push != 0.f || mouse) {
+            g_look += inv * (-push * kLookStick * (cfg.controls_enabled ? cfg.right_stick_sensitivity : 1.f) * dt + float(mouse) * kLookMouse * (cfg.controls_enabled ? cfg.mouse_sensitivity : 1.f));
+            g_look = std::fmin(eyes ? 70.f : kLookDown, std::fmax(eyes ? -60.f : kLookUp, g_look));
+            input = now;
+        } else if (std::fabs(rx) > 0.3f || std::fabs(yawNow - yawWas) > 0.2f) input = std::fmax(input, now - 0.3);   // still looking about
+        const bool behind = (pad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB) != 0 || (GetAsyncKeyState(VK_MBUTTON) & 0x8000) != 0;
+        const float run = std::fmin(1.f, speed / game::MoveSpeed());
+        const float back = behind ? 240.f : !eyes && now - input > 0.6 && run > 0.3f ? kLookBack * cfg.camera_follow * run : 0.f;   // level again while he runs on
+        if (back > 0.f && !push && !mouse) g_look = std::copysign(std::fmax(0.f, std::fabs(g_look) - back * dt * std::fmin(1.f, 0.25f + std::fabs(g_look) / 12.f)), g_look);
+    }
+    yawWas = yawNow;
+    g_lookSwapped = false;
+    if (eyes || (g_look == 0.f && was == 0.f)) return;
+    // The camera only goes after a new angle at 30 degrees a second, so the step is given to it at once; the game's own (in long falls) stays slow.
+    void* cam = nullptr;
+    float pitch = 0.f;
+    auto* world = static_cast<uint8_t*>(game::World());
+    if (!world || !game::ReadPtr(world + game::kWorldCamera, cam) || !cam || !game::ReadF(static_cast<uint8_t*>(cam) + kCamPitch, pitch) || !game::ReadF(pl + kPlayerLook, g_realLook)) return;
+    game::WriteF(static_cast<uint8_t*>(cam) + kCamPitch, pitch + g_look - was);
+    game::WriteF(pl + kPlayerLook, g_realLook + g_look);
+    g_lookSwapped = true;
+}
+
 float WrapDeg(float a) {
     while (a > 180.f) a -= 360.f;
     while (a < -180.f) a += 360.f;
@@ -48,6 +103,10 @@ float WrapDeg(float a) {
 }
 
 } // namespace
+
+void LookMouse(long dy) { g_mouseY += dy; }
+void LookLevel() { g_look = 0.f; }
+float LookNow() { return g_look; }
 
 extern "C" void* g_scitCameraUpdate = nullptr;
 
@@ -65,6 +124,8 @@ extern "C" void __cdecl ScitCameraBefore() {
     // 3D analog movement: the camera looks along the mod's camera yaw, not Santa's facing.
     float camYaw = p[3];
     const bool analogCam = analog::CameraYaw(camYaw);
+    g_lookPlayer = pl;
+    Look(cfg, pl, p, camYaw);
     const bool smoothing = cfg.camera_smoothing > 0.01f;
     memcpy(g_real, p, sizeof p);
     const bool riding = ride::Active();          // v42: on a moving platform it follows him where he is drawn
@@ -125,6 +186,8 @@ extern "C" void __cdecl ScitCameraBefore() {
 }
 
 extern "C" void __cdecl ScitCameraAfter() {
+    if (g_lookSwapped && g_lookPlayer) game::WriteF(g_lookPlayer + kPlayerLook, g_realLook);
+    g_lookSwapped = false;
     uint8_t* pl = g_swapPlayer;
     if (pl) {
         g_swapPlayer = nullptr;
@@ -138,6 +201,11 @@ extern "C" void __cdecl ScitCameraAfter() {
         auto* world = static_cast<uint8_t*>(game::World());
         void* cam = nullptr;
         if (world && game::ReadPtr(world + game::kWorldCamera, cam) && cam) shooter::Camera(static_cast<uint8_t*>(cam));
+    }
+    if (first_person::Active()) {
+        auto* world = static_cast<uint8_t*>(game::World());
+        void* cam = nullptr;
+        if (world && game::ReadPtr(world + game::kWorldCamera, cam) && cam) first_person::Camera(static_cast<uint8_t*>(cam));
     }
     if (night::Active()) {   // v60 Long Night: high above him
         auto* world = static_cast<uint8_t*>(game::World());
@@ -238,10 +306,10 @@ void CameraControl::UpdateFrame(const core::ModConfig& cfg) {
         settings_ = s;
     }
     const bool changed = std::fabs(cfg.fov_degrees - 100.f) > 0.1f || std::fabs(cfg.camera_distance - 1.f) > 0.01f ||
-                         std::fabs(cfg.camera_height - 1.f) > 0.01f;
+                         std::fabs(cfg.camera_height - 1.f) > 0.01f || first_person::Active();
     if (!changed && !written_ && !shooter::Active()) return;
     // The menu's "100" is the game's own value, whatever global.txt says.
-    const float fov = shooter::Fov(std::fabs(cfg.fov_degrees - 100.f) > 0.1f ? cfg.fov_degrees : vanilla_fov_);   // v62: the scope
+    const float fov = first_person::Fov(shooter::Fov(std::fabs(cfg.fov_degrees - 100.f) > 0.1f ? cfg.fov_degrees : vanilla_fov_));   // v62: the scope
     const float off[3] = { vanilla_offset_[0], vanilla_offset_[1] * cfg.camera_height, vanilla_offset_[2] * cfg.camera_distance };
     float cur = 0.f;
     if (game::ReadF(s + fov_at_, cur) && std::fabs(cur - fov) > 0.01f) game::WriteF(s + fov_at_, fov);

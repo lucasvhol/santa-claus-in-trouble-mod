@@ -33,7 +33,10 @@ enum Source : int {
     kCarols = 6,         // Starlight Carols (tools/make_carols.py)
     kWinter = 7,         // Nocturne Carols (tools/make_laments.py)
     kFireside = 8,       // Fireside Carols (tools/make_fireside.py)
-    kSourceCount
+    kSourceCount,
+    // The Definitive edition. There kGame is each game's own music: the HD game's, the tune of 2002 in its levels, Rosso's in his.
+    kRosso = kSourceCount,  // Rosso's music (scit-music\rosso)
+    kHdGame                 // the HD game's everywhere
 };
 
 inline bool IsCuratedCarol(int source) { return source == kCarols || source == kWinter || source == kFireside; }

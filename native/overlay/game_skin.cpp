@@ -2,6 +2,7 @@
 #include "overlay/game_font.hpp"
 #include "overlay/hud_art.hpp"
 
+#include "core/config.hpp"
 #include "diagnostics/logger.hpp"
 #include "menu/menu_files.hpp"
 
@@ -10,6 +11,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <thread>
 
 namespace scit::overlay::skin {
@@ -29,9 +32,13 @@ const Rect16 kSprites[] = {
     {1116, 588, 1582, 926}, {0, 1538, 1392, 2048},  {438, 1188, 864, 888},  {1728, 1091, 1856, 1195},
     {1529, 1112, 1722, 1183}, {189, 714, 307, 854}, {864, 1188, 438, 888},  {864, 888, 438, 1188},
     {1400, 18, 1682, 38},
+    {1380, 1420, 1554, 1600}, {1580, 1420, 1770, 1558}, {1796, 1420, 2010, 1588},
+    {1404, 1700, 2044, 1940},
+    {1404, 1946, 1500, 2042}, {1510, 1946, 1606, 2042}, {1616, 1946, 1712, 2042},
 };
 constexpr int kNumSprites = int(sizeof kSprites / sizeof kSprites[0]);
 
+std::atomic<bool> g_vegetables{ false }, g_title{ false }, g_eggs{ false };
 std::atomic<int> g_state{ 0 };   // 0 idle, 1 loading, 2 loaded, 3 failed
 Image g_image;
 
@@ -40,6 +47,63 @@ void Rgb565(uint16_t c, uint8_t o[4]) {
     o[1] = uint8_t(((c >> 5) & 63) * 255 / 63);
     o[2] = uint8_t((c & 31) * 255 / 31);
     o[3] = 255;
+}
+
+// The importer's copy of the atlas has them where the presents are; they move to where this one is empty.
+void AddVegetables(const std::wstring& dir, std::vector<uint8_t>& rgba, uint32_t w, uint32_t h) {
+    std::ifstream f(dir + L"\\bin_win32\\textures\\ui\\rr_ui_main_2.dds", std::ios::binary);
+    const std::string dds{ std::istreambuf_iterator<char>(f), {} };
+    std::vector<uint8_t> from;
+    uint32_t fw = 0, fh = 0;
+    if (w != 2048 || h != 2048 || !DecodeDds(dds, from, fw, fh) || fw != w || fh != h) return;
+    for (int i = 0; i < 3; ++i) {
+        const Rect16 &a = kSprites[kPresentPurple + i], &b = kSprites[kCarrot + i];
+        for (int y = 0; y < a.y1 - a.y0; ++y) memcpy(&rgba[(size_t(b.y0 + y) * w + b.x0) * 4], &from[(size_t(a.y0 + y) * w + a.x0) * 4], size_t(a.x1 - a.x0) * 4);
+    }
+    g_vegetables = true;
+}
+
+// A part of one picture into a place of another, by the mean of what each pixel covers.
+void Shrink(const std::vector<uint8_t>& from, uint32_t fw, uint32_t ax, uint32_t ay, uint32_t aw, uint32_t ah, std::vector<uint8_t>& rgba, uint32_t w, const Rect16& r) {
+    const int tw = r.x1 - r.x0, th = r.y1 - r.y0;
+    for (int y = 0; y < th; ++y) for (int x = 0; x < tw; ++x) {
+        const uint32_t x0 = ax + uint32_t(x) * aw / uint32_t(tw), x1 = std::max(x0 + 1, ax + uint32_t(x + 1) * aw / uint32_t(tw)), y0 = ay + uint32_t(y) * ah / uint32_t(th), y1 = std::max(y0 + 1, ay + uint32_t(y + 1) * ah / uint32_t(th));
+        uint32_t sum[4]{}, n = 0;
+        for (uint32_t v = y0; v < y1; ++v) for (uint32_t u = x0; u < x1; ++u, ++n) {
+            const uint8_t* p = &from[(size_t(v) * fw + u) * 4];
+            for (int c = 0; c < 3; ++c) sum[c] += uint32_t(p[c]) * p[3];
+            sum[3] += p[3];
+        }
+        uint8_t* o = &rgba[(size_t(r.y0 + y) * w + size_t(r.x0 + x)) * 4];
+        for (int c = 0; c < 3; ++c) o[c] = uint8_t(sum[3] ? sum[c] / sum[3] : 0);
+        o[3] = uint8_t(sum[3] / n);
+    }
+}
+
+// His Easter eggs, from their copy of the atlas: smaller, in the last free corner.
+void AddEggs(const std::wstring& dir, std::vector<uint8_t>& rgba, uint32_t w, uint32_t h) {
+    std::ifstream f(dir + L"\\bin_win32\\textures\\ui\\rr_ui_main_4.dds", std::ios::binary);
+    const std::string dds{ std::istreambuf_iterator<char>(f), {} };
+    std::vector<uint8_t> from;
+    uint32_t fw = 0, fh = 0;
+    if (w != 2048 || h != 2048 || !DecodeDds(dds, from, fw, fh) || fw != w || fh != h) return;
+    for (int i = 0; i < 3; ++i) {   // a square round the middle of the present's place
+        const Rect16& a = kSprites[kPresentPurple + i];
+        const uint32_t side = uint32_t(std::min(a.x1 - a.x0, a.y1 - a.y0));
+        Shrink(from, fw, uint32_t(a.x0 + a.x1) / 2 - side / 2, uint32_t(a.y0 + a.y1) / 2 - side / 2, side, side, rgba, w, kSprites[kEggs + i]);
+    }
+    g_eggs = true;
+}
+
+// The title of Rosso's own game (the importer's too) goes beside the HD game's title at the bottom of the atlas, empty there.
+void AddTitle(const std::wstring& dir, std::vector<uint8_t>& rgba, uint32_t w, uint32_t h) {
+    std::ifstream f(dir + L"\\bin_win32\\textures\\ui\\rr_title.dds", std::ios::binary);
+    const std::string dds{ std::istreambuf_iterator<char>(f), {} };
+    std::vector<uint8_t> from;
+    uint32_t fw = 0, fh = 0;
+    if (w != 2048 || h != 2048 || !DecodeDds(dds, from, fw, fh) || fw < 64 || fh < 24) return;
+    Shrink(from, fw, 0, 0, fw, fh, rgba, w, kSprites[kRossoTitle]);
+    g_title = true;
 }
 
 void LoadThread(std::wstring gameDir) {
@@ -69,6 +133,7 @@ void LoadThread(std::wstring gameDir) {
         return;
     }
     if (!hudart::Build(rgba, w, h)) log.Log(diagnostics::LogLevel::Warn, "skin", "no art for the counters; the plain ones stay");
+    if (core::kDefinitive) { AddVegetables(pak.substr(0, pak.find_last_of(L"\\/")), rgba, w, h); AddEggs(pak.substr(0, pak.find_last_of(L"\\/")), rgba, w, h); AddTitle(pak.substr(0, pak.find_last_of(L"\\/")), rgba, w, h); }
     g_image = BuildMips(rgba, w, h);
     log.Log(diagnostics::LogLevel::Info, "skin", "game menu atlas decoded (%ux%u, %zu levels, %.0f ms)", w, h,
             g_image.levels.size(), double(GetTickCount64()) - t0);
@@ -76,6 +141,10 @@ void LoadThread(std::wstring gameDir) {
 }
 
 } // namespace
+
+bool HaveVegetables() { return g_vegetables; }
+bool HaveEggs() { return g_eggs; }
+bool HaveRossoTitle() { return g_title; }
 
 bool SpriteUv(int id, UvRect& out) {
     if (id <= 0 || id >= kNumSprites) return false;

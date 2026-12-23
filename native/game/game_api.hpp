@@ -138,6 +138,7 @@ uint8_t* Player();               // also non-null behind the main menu (the fron
 uint8_t* CharSettings();
 void*    Level();
 bool InLevel();                  // a level is being played (desk mode 2)
+bool LevelShown();   // InLevel, and still in the window after a level (the desk is back in its first mode there)
 bool WindowVisible(uint32_t desk_offset);   // a desk window (main / pause / game over) is shown
 bool Paused();                   // pause menu or game over on screen
 bool SessionLevel(int& episode, int& level);

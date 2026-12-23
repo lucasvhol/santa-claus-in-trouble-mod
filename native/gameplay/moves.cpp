@@ -20,6 +20,8 @@
 #include "gameplay/strafe.hpp"
 #include "gameplay/gameplay_qol.hpp"
 #include "gameplay/lock_math.hpp"
+#include "gameplay/collectibles.hpp"
+#include "gameplay/heroes.hpp"
 #include "gameplay/lock_on.hpp"
 #include "gameplay/ledge.hpp"
 #include "gameplay/coop.hpp"
@@ -498,6 +500,7 @@ void FinderUpdate() {
         return;
     }
     v.fade = float(std::fmin(1.0, std::fmin((g_finderUntil - now) / 0.4, 1.0)));
+    v.garden = collectibles::Now();
     if (g_finderNone) {
         v.visible = true;
         v.none_left = true;
@@ -2275,10 +2278,10 @@ void FinderAsk(bool hiddenFirst) {
     FinderPress();
 }
 FinderView Finder() {
-    // Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=finder shows a sample finder.
+    // Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=finder shows a sample finder, finder0 .. finder2 one of Rosso's vegetables.
     static const int preview = [] {
         char buf[32]{};
-        return GetEnvironmentVariableA("SCIT_UI_PREVIEW", buf, sizeof buf) && strstr(buf, "finder") ? 1 : 0;
+        return GetEnvironmentVariableA("SCIT_UI_PREVIEW", buf, sizeof buf) && strstr(buf, "finder") ? strstr(buf, "finder")[6] >= '0' ? 2 + strstr(buf, "finder")[6] - '0' : 1 : 0;
     }();
     if (preview) {
         FinderView v;
@@ -2289,7 +2292,8 @@ FinderView Finder() {
         v.height = 4.f;
         v.hidden = true;
         v.left = 9;
-        v.variant = 2;
+        v.variant = preview > 1 ? std::min(preview - 2, 2) : 2;
+        v.garden = preview > 1 ? 1 : 0;
         return v;
     }
     return g_view;
