@@ -578,7 +578,7 @@ bool StartHard(int c) {
     if (scit::random::IsRosso(c)) {
         LookForRosso();   // put there while the game runs?
         if (g_hardReady[c] && !core::kDefinitive) Notify(HardName(c) + " is there now: start the game again to play it", 8.0);   // (its pieces are read when the game starts)
-        else Notify(HardName(c) + (core::kDefinitive ? " is not here yet: Extras, Add Your Old Games" : " is not here yet: run scit-rosso.exe with your copy of Rosso Rabbit in Trouble"), 8.0);
+        else Notify(HardName(c) + (core::kDefinitive ? " is not here yet: Extras, Add Your Old Games" : std::string(core::BlizzardOnly(core::PluginMain::Instance().GetConfig()) ? " is not here yet: run scit-rosso.exe with your copy of Rosso Rabbit in Trouble" : " is not here yet: New Game, His Own Levels brings it in from your copy")), 8.0);
         g_hardReady[c] = false;
         return false;
     }

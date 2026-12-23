@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <algorithm>
+#include <vector>
 namespace fs = std::filesystem;
 using namespace scit::importer;
 
@@ -40,8 +42,7 @@ fs::path AskFolder(const wchar_t* title = L"Where is Rosso Rabbit in Trouble? Ch
     return chosen;
 }
 
-int Run(const fs::path& game, const fs::path& old, const fs::path& out, int only, const std::vector<LookJob>& looks = {}) {
-    const LogFn log = [](const std::string& s) { std::cout << s << std::endl; };
+int Run(const fs::path& game, const fs::path& old, const fs::path& out, int only, const std::vector<LookJob>& looks = {}, const LogFn& log = [](const std::string& s) { std::cout << s << std::endl; }) {
     std::error_code ec;
     Files files;
     const bool ok = ImportAll(game.wstring(), FindOldGames(old.wstring()), only, files, log, looks, !kLevelsOnly && looks.empty() && only < 0);
@@ -57,8 +58,15 @@ int Run(const fs::path& game, const fs::path& old, const fs::path& out, int only
         files[kImportList] = list;
     }
     if (files.empty()) return 1;
+    // First the list of what is written, so that it can be taken out again whatever happens; then what nothing asks for yet, the lists of the
+    // game's pieces, and at the very end the notes by which the game knows that the levels are there.
+    std::vector<Files::value_type*> order;
+    for (auto& f : files) order.push_back(&f);
+    const auto when = [](const std::string& n) { return n == kImportList ? 0 : n.ends_with("chapter.txt") ? 3 : n.rfind("settings/", 0) == 0 || n.ends_with("sound_sets.txt") ? 2 : 1; };
+    std::stable_sort(order.begin(), order.end(), [&](const auto* a, const auto* b) { return when(a->first) < when(b->first); });
     size_t bytes = 0;
-    for (auto& [name, data] : files) {
+    for (const auto* one : order) {
+        const auto& [name, data] = *one;
         const fs::path p = out / name;
         fs::create_directories(p.parent_path(), ec);
         std::ofstream f(p, std::ios::binary | std::ios::trunc);
@@ -93,7 +101,28 @@ int Add(int which, fs::path chosen) {
     return int(r);
 }
 
+// The same for scit-rosso.exe: Rosso's levels only, started from his card in the game. Its note is scit-rosso-import.txt.
+int AddRosso(fs::path chosen) {
+    wchar_t me[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, me, MAX_PATH);
+    const fs::path game = fs::path(me).parent_path(), note = game / L"scit-rosso-import.txt";
+    if (!fs::exists(game / L"SantaClausInTrouble.exe")) return int(Added::Failed);
+    if (chosen.empty()) chosen = AskFolder(L"Where is Rosso Rabbit in Trouble (2004)? Choose its folder");
+    if (chosen.empty()) return int(Added::NoFolder);
+    if (FindOldGames(chosen.wstring()).rosso.empty()) return int(Added::NotThere);
+    std::string said;
+    double done = 0;
+    const auto tell = [&] { std::ofstream(note, std::ios::binary | std::ios::trunc) << int(done * 100) << "\r\n" << said; };
+    tell();
+    const int r = Run(game, chosen, game / "bin_win32", -1, {}, [&](const std::string& s) { said += s + "\r\n"; done += (0.97 - done) * 0.04; tell(); });
+    said += "ended with " + std::to_string(r) + "\r\n";
+    if (!r) done = 1;
+    tell();
+    return r ? int(Added::Failed) : int(Added::Done);
+}
+
 int wmain(int argc, wchar_t** argv) {
+    if (kLevelsOnly && (argc == 2 || argc == 3) && !wcscmp(argv[1], L"--add")) return AddRosso(argc > 2 ? argv[2] : L"");   // (with the folder: without asking)
     if (!kLevelsOnly && (argc == 3 || argc == 4) && !wcscmp(argv[1], L"--add")) return Add(_wtoi(argv[2]), argc > 3 ? argv[3] : L"");   // (with the folder: without asking)
     if (kLevelsOnly && argc == 1) {
         wchar_t me[MAX_PATH]{};

@@ -106,10 +106,12 @@ void ListFrontSets() {
     g_fSets = { 0 };
     if (!Fps()) g_fSets.push_back(kClassic);
     if (Cfg().extra_levels) g_fSets.insert(g_fSets.end(), { kAdventSet, 4 });
-    if (g_shotRosso || FrontReady(6, 0)) g_fSets.push_back(6);
+    if (!Fps() || g_shotRosso || FrontReady(6, 0)) g_fSets.push_back(6);   // Rewrapped: his card is always there, and brings them in
 }
 int FrontGroup(int set) { return !FrontOwn(set) ? 0 : set == 6 ? 2 : 1; }
 int CardOfSet(int set) { for (int i = 0; i < int(g_fSets.size()); ++i) if (g_fSets[size_t(i)] == set) return i; return 0; }
+
+#include "menu/front_rosso.inc"
 
 // The leaderboards in one line: whether scores count, and what is in the way. set: the levels it is about; -1: not known.
 void FillBoard(fr::View& p, int set) {
@@ -184,6 +186,7 @@ void FillFront() {
             k.day = set == 4 || set == 6;
             k.group = FrontGroup(set);
             for (int c = 0; c < FrontChapters(set); ++c) { k.done += FrontDone(set, c); k.total += FrontLevels(set, c); }
+            if (set == 6 && !g_shotRosso && !FrontReady(6, 0)) { k.wait = rosso::Says(); k.done = std::max(0, rosso::g_add.percent); k.total = rosso::g_add.percent < 0 ? 0 : 100; }
         }
         return;
     }
@@ -389,8 +392,10 @@ void FrontBack() {
 void FrontPress(int f, int part = -1) {
     if (g_front == fr::kPause) { PressPause(f); return; }
     if (f >= fr::kSet0 && f < fr::kSet0 + int(g_fSets.size())) {
+        const int set = g_fSets[size_t(f - fr::kSet0)];
+        if (set == 6 && !FrontReady(6, 0)) { rosso::Press(); FillFront(); return; }
         PlayMenuSound(0);
-        ChooseFrontSet(g_fSets[size_t(f - fr::kSet0)]);
+        ChooseFrontSet(set);
     } else if (f >= fr::kChapter0 && f < fr::kChapter0 + g_view3.chapters) {
         PlayMenuSound(0);
         ChooseFrontChapter(f - fr::kChapter0);
@@ -648,6 +653,7 @@ bool FrontPreview() {
     ch::SetGraphics(c, GetEnvironmentVariableA("SCIT_UI_LOOK", nullptr, 0) > 0);
     c.extra_levels = !GetEnvironmentVariableA("SCIT_UI_STEAM", nullptr, 0);   // only the game's own levels installed
     g_shotRosso = GetEnvironmentVariableA("SCIT_UI_ROSSO", nullptr, 0) > 0;
+    if (char add[8]{}; GetEnvironmentVariableA("SCIT_UI_ADD", add, sizeof add)) { rosso::g_add.percent = std::atoi(add); rosso::g_add.said = rosso::kWork; }
     if (GetEnvironmentVariableA("SCIT_UI_ORIGINAL", nullptr, 0)) ch::SetAllOriginal(c);
     char suit[4]{};
     c.suit_colour = GetEnvironmentVariableA("SCIT_UI_SUIT", suit, sizeof suit) ? std::clamp(atoi(suit), 0, 8) : 0;

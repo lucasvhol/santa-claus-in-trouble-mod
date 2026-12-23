@@ -4742,7 +4742,7 @@ void OnFrame() {
     PlayKeys();
     if (!BookPreview()) { WatchAdding(); OpenPausePage(); BookFrame(); NoteLevel(); DressMain(); }
 #else
-    if (FrontMode() && !FrontPreview()) { FrontFrame(); NoteLevel(); DressMain(); }
+    if (FrontMode() && !FrontPreview()) { rosso::Watch(); FrontFrame(); NoteLevel(); DressMain(); }
 #endif
     CoopTick();
     RunTour();

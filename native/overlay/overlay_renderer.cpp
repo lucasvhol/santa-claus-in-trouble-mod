@@ -24,6 +24,7 @@
 #include "gameplay/adventure_math.hpp"
 #include "gameplay/fun.hpp"
 #include "gameplay/hazards.hpp"
+#include "shooter/attack_art.hpp"
 #include "gameplay/lock_on.hpp"
 #include "gameplay/team.hpp"
 #include "gameplay/pit_rescue.hpp"
@@ -2366,7 +2367,7 @@ void OverlayRenderer::DrawHearts(float, float H) {
 void OverlayRenderer::DrawHazards(float W, float H) {
     shooter::ZoneView zs[24];
     const int n = gameplay::hazards::Views(zs, 24);
-    if (n <= 0) return;
+    if (n <= 0 || (gameplay::hazards::rendered && shooter::afx::Ready())) return;   // (its pictures have their marks with them)
     const float hk = game::HudScale(H);
     const auto size = [&](const shooter::math::V3& at, float metres, float& x, float& y, float& px) {
         float tx = 0.f, ty = 0.f;

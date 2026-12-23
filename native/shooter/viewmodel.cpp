@@ -315,11 +315,11 @@ void AttackSheet(IDirect3DDevice9* dev) {
     afx::Placed(ok);
     Log(ok ? "the attacks are drawn with the game's own effect pictures" : "the attacks' pictures can't be put on the graphics card: the plain ones are used");
 }
-void BuildAttacks(bool terms, float aspect, float tanHalf) {
+void BuildAttacks(bool terms, float aspect, float tanHalf, bool platform) {
     for (vm::Drawn& d : g_fight) { d.v.clear(); d.ix.clear(); d.batches.clear(); }
     g_soft.Clear();
     static std::vector<afx::Shot> shots;
-    shooter::Attacks(shots);
+    if (platform) gameplay::hazards::Pictures(shots); else shooter::Attacks(shots);
     if (shots.empty()) return;
     afx::View view = shooter::OwnView();
     float m[3][4];
@@ -331,7 +331,7 @@ void BuildAttacks(bool terms, float aspect, float tanHalf) {
             if (lot + 1 == kLots) break;
             vm::Finish(g_fight[lot++]);   // (before the next begins: what is added is gathered in one place until then)
         }
-        afx::Build(s, view, s.much >= 0.f ? s.much : shooter::FxAmount(), g_fight[lot], g_soft);
+        afx::Build(s, view, s.much >= 0.f ? s.much : platform ? 1.f : shooter::FxAmount(), g_fight[lot], g_soft);
     }
     vm::Finish(g_fight[lot]);
     g_soft.Finish();
@@ -452,6 +452,7 @@ void Draw(IDirect3DDevice9* dev) {
     if (!dev || g_failed) return;
     const bool platform = !(preview || shooter::Active() || shooter::Preview());
     const auto now = GetTickCount64();
+    if (platform && game::InLevel() && gameplay::hazards::Wanted()) AttackSheet(dev);   // read ahead, before the first of them attacks
     if (platform && ((!gameplay::hazards::HasViews() && gameplay::snow::expires.load() <= now) || !game::InLevel() || game::Paused())) return;
     const Hud hud = shooter::GetHud();
     if (!platform && !preview && !hud.show) return;
@@ -520,7 +521,8 @@ void Draw(IDirect3DDevice9* dev) {
         float yaw = 0.f, pitch = 0.f;
         if (!rendering::world_camera::Angles(yaw,pitch,verticalFov)) return;
         shooter::ZoneView zones[24];
-        const int n = gameplay::hazards::Views(zones,24);
+        const bool pictured = afx::Ready() && gameplay::hazards::HasViews();
+        const int n = pictured ? 0 : gameplay::hazards::Views(zones,24);
         for (int i=0; i<n; ++i) {
             gameplay::hazards::Models(zones[i], [&](math::V3 p,int mesh,float size,float age,float spin) {
                 if (count >= 160) { complete = false; return; }
@@ -534,7 +536,7 @@ void Draw(IDirect3DDevice9* dev) {
                                   {p.x,p.y,p.z}, mesh, size, spin};
             });
         }
-        if (!count) return;
+        if (!count && !pictured) return;
     }   // v66: nothing of the world over a menu
     g_world.v.clear();
     g_world2.v.clear(); g_world2.ix.clear(); g_world2.batches.clear();
@@ -591,7 +593,7 @@ void Draw(IDirect3DDevice9* dev) {
         } else vm::BuildBox(it.kind, at, world);
     }
     vm::Finish(second ? g_world2 : g_world);
-    if (!platform && !preview && !hud.menu && afx::Ready()) BuildAttacks(terms, pw / ph, tanHalf);
+    if (platform ? afx::Ready() && gameplay::hazards::HasViews() : !preview && !hud.menu && afx::Ready()) BuildAttacks(terms, pw / ph, tanHalf, platform);
     else { for (vm::Drawn& d : g_fight) d.ix.clear(); g_soft.Clear(); }
     const bool fight = !g_fight[0].ix.empty() || !g_soft.ix.empty();
     const bool weapon = preview ? cfg.blizzard_weapon != 2 : !platform && shooter::WeaponShown() && anim.raise > 0.001f;

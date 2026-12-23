@@ -567,6 +567,18 @@ void Quills(const Stage& s, const Shot& q) {
 }
 // v106: where it has rolled its quills stand in a hole they have broken in the snow, a glow under them. They shoot up, the
 // middle first, and shake; at the end they go down again. The bank ends where the danger ends.
+// Before it burns: a warm ring as large as the fire will be, a second one that closes in on it, and the ground going dark.
+void Heat(const Stage& s, const Shot& q) {
+    const float k = std::clamp(q.k, 0.f, 1.f), in = Sm(0.f, .12f, k);
+    s.Flat(q.at, q.size * (.35f + .6f * k), Of(Pic::Scorch), kWhite, .75f * k, 1.f, 25.f, .03f, q.ground);
+    s.Flat(q.at, q.size * 1.05f, Of(Pic::Soft), { 1.f, .38f, .10f }, .45f * in * (.4f + .6f * k), 0.f, 0.f, .04f, q.ground);
+    s.Flat(q.at, q.size / kRing, Of(Pic::Warn), { 1.f, .50f, .16f }, in, .55f, 14.f * q.age, .05f, q.ground);
+    s.Flat(q.at, q.size * (1.f - .85f * k) / kRing, Of(Pic::Warn), { 1.f, .84f, .42f }, .85f * in, .3f, -26.f * q.age, .06f, q.ground);
+    for (int j = 0, n = s.Some(4.f + 12.f * k); j < n; ++j) {
+        const float a = H(j, 41) * kTurn, d = q.size * H(j, 42, .15f, .9f), ph = Fract(q.age * 1.3f + H(j, 43));
+        s.Glint(q.at + V3{ std::cos(a) * d, .08f + 1.1f * ph, std::sin(a) * d }, H(j, 44, .05f, .11f), float(j) * 50.f, std::sin(kPi * ph));
+    }
+}
 void Patch(const Stage& s, const Shot& q) {
     const float R = q.size, t = q.age, left = q.k, up = Sm(0.f, .11f, t) * Sm(0.f, .42f, left), beat = .84f + .16f * std::sin(t * 4.2f + float(q.seed));   // k: s it still lies there
     s.Flat(q.at, R * 1.42f, Of(Pic::Shade), kNight, .80f * up, 1.f, 0.f, .02f, q.ground);
@@ -794,6 +806,7 @@ void Build(const Shot& q, const View& view, float density, vm::Drawn& solid, Sof
     case Is::Skid: Skid(s, q); break;
     case Is::Speed: Speed(s, q); break;
     case Is::Clash: Clash(s, q); break;
+    case Is::Heat: Heat(s, q); break;
     case Is::Count: break;
     case Is::Spark: s.Glint(q.at, q.size * 1.6f, q.spin, 1.f - q.k * q.k); break;
     case Is::Snow:

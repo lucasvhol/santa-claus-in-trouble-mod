@@ -147,7 +147,7 @@ void RemoveEmptyFolders(const fs::path& dir);
 std::vector<fs::path> OwnFiles(const fs::path& dir, bool mine) {
     std::vector<fs::path> out;
     auto add = [&](const fs::path& p) { if (Exists(dir / p)) out.push_back(dir / p); };
-    for (const wchar_t* n : { L"scit-levels.exe", L"scit-rosso.exe", L"scit-random.exe", L"scit-enhanced.log", L"scit-enhanced.2.log", L"scit-shaders.bin", L"scit-enhanced-diag.txt", L"scit-shots" }) add(n);
+    for (const wchar_t* n : { L"scit-levels.exe", L"scit-rosso.exe", L"scit-random.exe", L"scit-rosso-import.txt", L"scit-enhanced.log", L"scit-enhanced.2.log", L"scit-shaders.bin", L"scit-enhanced-diag.txt", L"scit-shots" }) add(n);
     if (Exists(dir / kProxy) && IsOurProxy(dir / kProxy)) add(kProxy);
     for (const wchar_t* n : { kProxy, L"scit-levels.exe", L"scit-rosso.exe" }) { add(std::wstring(n) + kNew); add(std::wstring(n) + kOld); }
     for (const std::wstring& n : Music()) { add(n); add(n + kNew); add(n + kOld); }   // by name: the player may have put something next to them

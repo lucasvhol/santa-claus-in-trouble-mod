@@ -28,6 +28,7 @@ enum class Is : int {
     Flash, Trail, Dent, Met, Bits,                    // v104, his own (shot_fx.inc): the muzzle, a shot's line, its mark, what it breaks off the level, off a creature
     Skid, Speed,                                      // the snow of a slide, the streaks of a dash
     Clash,                                            // v105: a parry that met something: size, k: 0 .. 1, what: 0 pushed off, 1 parried, 2 perfect, 3 thrown down
+    Heat,                                             // the ground is about to burn (the platform game): k: 0 .. 1 until it does
     Count
 };
 struct Shot {

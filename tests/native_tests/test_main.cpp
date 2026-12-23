@@ -3012,6 +3012,30 @@ int TestCreatures() {
             });
             CHECK(validModels && models > 0);
         }
+        {   // Blizzard's pictures of the same attacks: as large as what hurts, from the warning to the end, and each is drawn.
+            namespace afx = scit::shooter::afx;
+            struct Case { int kind; float radius, warn, life, grow; afx::Is first, then; };
+            for (const Case& c : { Case{ 0, 2.3f, 1.4f, 1.4f + hazards::kLanded, 0.f, afx::Is::Icicles, afx::Is::Shatter }, Case{ 4, 1.4f, 1.3f, 1.3f + hazards::kLanded, 0.f, afx::Is::Icicles, afx::Is::Shatter },
+                                   Case{ 1, 1.8f, 1.2f, 5.2f, 0.f, afx::Is::Heat, afx::Is::Fire }, Case{ 2, 10.f, .42f, 3.f, 6.f, afx::Is::Wave, afx::Is::Wave }, Case{ 3, .75f, 0.f, 5.f, 0.f, afx::Is::Patch, afx::Is::Patch } }) {
+                bool cued = false;
+                int seen = 0;
+                for (float age = 0.01f; age < c.life - .01f; age += .05f) {
+                    afx::Shot s;
+                    const bool warns = age < c.warn, falls = c.kind == 0 || c.kind == 4;
+                    if (!hazards::PictureOf({ { 1.f, 0.f, 8.f }, c.kind, c.radius, age, c.warn, c.life, c.grow, falls && !warns, 1.f }, s)) { CHECK(c.kind == 2 && (warns || c.grow * (age - c.warn) > c.radius - .4f || c.grow * (age - c.warn) < .06f)); continue; }
+                    ++seen;
+                    cued = cued || s.cued;
+                    CHECK(s.is == (warns ? c.first : c.then) && std::fabs(s.size - (c.kind == 2 ? c.grow * (age - c.warn) : c.radius)) < 1e-3f);
+                    scit::shooter::vm::Drawn solid;
+                    afx::Soft soft;
+                    afx::Build(s, afx::ViewFrom({ 0.f, 3.f, 0.f }, 0.f, -12.f), 1.f, solid, soft);
+                    scit::shooter::vm::Finish(solid);
+                    soft.Finish();
+                    CHECK(!solid.ix.empty() || !soft.ix.empty());
+                }
+                CHECK(seen > 20 && cued == (c.kind == 0 || c.kind == 4 || c.kind == 2));
+            }
+        }
         namespace snow = scit::gameplay::snow;
         snow::Pool pool;
         pool.Emit({}, snow::Event::Pound, 1000);

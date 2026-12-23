@@ -215,9 +215,10 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
             const std::string& line = k.wait.empty() ? k.line : k.wait;
             words(shrink(21.f * u, room, line), x, b.y + (big ? 94.f : 65.f) * u, line, 0xfffff4da);
             UseTex(atlas_);
+            if (k.total <= 0) continue;   // (nothing of it is here yet)
             RoundRect(x - 1.5f * u, by - bh * 0.5f - 1.5f * u, bw + 3.f * u, bh + 3.f * u, bh * 0.5f + 1.5f * u, 0xb00b1022);
-            if (k.done > 0 && k.total > 0) RoundRect(x, by - bh * 0.5f, std::max(bh, bw * float(std::min(k.done, k.total)) / float(k.total)), bh, bh * 0.5f, 0xffffe08a, 0xffe8a835);
-            words(18.f * u, x + bw + 14.f * u, by, std::to_string(k.done) + " of " + std::to_string(k.total), 0xfffff4da);
+            if (k.done > 0) RoundRect(x, by - bh * 0.5f, std::max(bh, bw * float(std::min(k.done, k.total)) / float(k.total)), bh, bh * 0.5f, 0xffffe08a, 0xffe8a835);
+            words(18.f * u, x + bw + 14.f * u, by, k.wait.empty() ? std::to_string(k.done) + " of " + std::to_string(k.total) : std::to_string(k.done) + "%", 0xfffff4da);
             UseTex(atlas_);
         }
         return;

@@ -12,6 +12,7 @@
 #include "game/scene_ray.hpp"
 #include "gameplay/creature_ai.hpp"
 #include "gameplay/gameplay_qol.hpp"
+#include "gameplay/hazards.hpp"
 #include "gameplay/moves.hpp"
 #include "menu/native_menu.hpp"
 #include "shooter/attack_art.hpp"
@@ -3907,10 +3908,19 @@ int MarksNow(MarkAt (&out)[3]) {
 }
 
 // v102: the same things as in Items below, for the pictures and models of attack_fx.cpp: a whole attack each, not its pieces.
-afx::View OwnView() { return afx::ViewFrom(g_camEye, g_camView.yaw, g_camView.pitch); }
+bool FromAbove() { static const bool is = [] { const char* e = std::getenv("SCIT_ATTACKS"); return e && *e == '2'; }(); return is && Preview(); }   // for the pictures
+afx::View OwnView() { return FromAbove() ? afx::ViewFrom({ 0.f, 5.2f, 0.f }, 0.f, -27.f) : afx::ViewFrom(g_camEye, g_camView.yaw, g_camView.pitch); }
 float FxAmount() { return CreatureFx(); }
 void Attacks(std::vector<afx::Shot>& out) {
     out.clear();
+    if (FromAbove()) {                                     // what the creatures of the platform game do, early and late, on the ground before him
+        struct One { float x, z; int kind; float radius, age, warn, life, grow; bool hit; };
+        static constexpr One kOnes[] = { { -6.5f, 13.f, 1, 1.8f, .35f, 1.2f, 5.2f, 0.f, false }, { -2.2f, 13.f, 1, 1.8f, 1.05f, 1.2f, 5.2f, 0.f, false }, { 2.2f, 13.f, 1, 1.8f, 2.6f, 1.2f, 5.2f, 0.f, false },
+                                         { 7.f, 14.f, 2, 10.f, .92f, .42f, 3.f, 6.f, false }, { -5.4f, 8.f, 0, 2.3f, .95f, 1.4f, 2.35f, 0.f, false }, { -1.4f, 7.f, 4, 1.4f, 1.2f, 1.3f, 2.25f, 0.f, false },
+                                         { 1.6f, 7.f, 4, 1.4f, 1.45f, 1.3f, 2.25f, 0.f, true }, { 4.2f, 8.f, 3, .75f, 1.f, 0.f, 5.f, 0.f, false } };
+        for (const One& o : kOnes) if (afx::Shot s; gameplay::hazards::PictureOf({ { o.x, 0.f, o.z }, o.kind, o.radius, o.age, o.warn, o.life, o.grow, o.hit, o.kind == 2 ? 3.6f : 0.f }, s)) out.push_back(s);
+        return;
+    }
     if (Preview() && std::getenv("SCIT_ATTACKS")) {        // for the pictures: one of every kind, in rows ahead of him
         for (int i = 0; i < int(afx::Is::Count); ++i) {
             out.push_back({});
