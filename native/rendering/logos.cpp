@@ -10,6 +10,7 @@
 #include "picture_title.h"
 #include "picture_original.h"
 #include "picture_rewrapped.h"
+#include "picture_blizzard.h"
 #endif
 namespace scit::rendering::logos {
 namespace {
@@ -19,7 +20,7 @@ std::wstring File(int title) {
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring dir = exe;
     dir.resize(dir.find_last_of(L"\\/") + 1);
-    static const wchar_t* const name[kTitles] = { L"ct_title", L"ag_title", L"look_0", L"look_1", L"look_2", L"", L"", L"" };
+    static const wchar_t* const name[kTitles] = { L"ct_title", L"ag_title", L"look_0", L"look_1", L"look_2", L"", L"", L"", L"" };
     return dir + L"bin_win32\\textures\\ui\\" + name[title] + L".dds";
 }
 std::string Bytes(int title) {
@@ -28,6 +29,7 @@ std::string Bytes(int title) {
     if (title == kRewrapped) return of(kPictureTitle);
     if (title == kGraphicsOriginal) return of(kPictureOriginal);
     if (title == kGraphicsRewrapped) return of(kPictureRewrapped);
+    if (title == kBlizzard) return of(kPictureBlizzard);
 #endif
     if (title >= kRewrapped) return {};
     std::ifstream f(File(title), std::ios::binary);

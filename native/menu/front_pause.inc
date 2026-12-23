@@ -20,7 +20,7 @@ void EmptyPauseWindow() {
 void OpenPause() {
     if (!PauseShows()) { g_pauseSeen = false; return; }
     EmptyPauseWindow();
-    if (g_open || shooter::Active() || night::Active()) return;
+    if (g_open || (shooter::Active() && !Fps()) || night::Active()) return;
     if (g_pauseSeen && Now() - g_pauseLeft < 1.5) return;   // it is on its way out
     g_pauseSeen = true;
     g_leaveAsk = false;
@@ -105,15 +105,31 @@ void FillPause(fr::View& p) {
     }
     for (int i = 0; i < 3; ++i) p.colour[i] = { v.colour_found[i], v.colour_total[i] };
 
+    if (Fps()) {   // the time stands first, and the fourth medal is for Hard
+        const std::string on = Utf8(ch::fps::At(ch::fps::kDifficulty).option[ChoiceNow(ch::fps::kDifficulty)].name);
+        int down = 0, all = 0;
+        const float time = shooter::LevelTime(down, all);
+        p.fact[0] = { "Time", Utf8(Clock(int(time))), m.best > 0 ? "best on " + on + " " + Utf8(Clock(int(m.best + 0.5))) : m.won & md::kFinished ? "" : "not finished yet", (m.won & md::kFinished) != 0 };
+        p.fact[2] = { "Creatures", all ? of(down, all) : "none here", "", (m.won & md::kCreatures) != 0 };
+        p.fact[3] = { "Hard or Nightmare", m.won & md::kInTime ? "won" : "not yet", "", (m.won & md::kInTime) != 0 };
+    }
+
     std::string how;
-    for (int i = 0; i < ch::kCount; ++i) { const int o = ch::Get(c, i); how += (i ? " \xC2\xB7 " : "") + (o < 0 ? "Own " + Utf8(ch::At(i).label) : Utf8(ch::At(i).option[o].name)); }
-    p.how[0] = ch::NotOriginal(c).empty() ? "Everything original" : how;
+    for (int i = 0; i < fr::kChoiceRows; ++i) {
+        if (Fps() && i == ch::fps::kExtra && ChoiceNow(i) == 0) continue;
+        const int o = ChoiceNow(i);
+        const std::string label = Utf8(ChoiceAt(i).label), name = o < 0 ? "Own" : Utf8(ChoiceAt(i).option[o].name);
+        how += (how.empty() ? "" : " \xC2\xB7 ") + (Fps() ? i == ch::fps::kExtra ? name + " extra creatures" : i == ch::fps::kQuick ? name + " moves" : name : o < 0 ? "Own " + label : name);
+    }
+    p.how[0] = !Fps() && ch::NotOriginal(c).empty() ? "Everything original" : how;
     const int g = ch::GetGraphics(c);
     static const char* const camera[3] = { "Original camera", "Free camera", "First Person" };
-    p.how[1] = std::string(g == 1 ? "Rewrapped graphics" : g == 0 ? "Original graphics" : "Own graphics") + " \xC2\xB7 " + camera[CameraNow3()];
+    static const char* const weapons[3] = { "Detailed weapons", "Simple weapons", "Minimal weapons" };
+    if (Fps()) p.how[1] = std::string(ch::fps::GetGraphics(c) ? "Blizzard graphics" : "Original graphics") + " \xC2\xB7 " + weapons[ch::fps::GetWeapons(c)];
+    else p.how[1] = std::string(g == 1 ? "Rewrapped graphics" : g == 0 ? "Original graphics" : "Own graphics") + " \xC2\xB7 " + camera[CameraNow3()];
 
     const int b = p.focus - fr::kPause0;
-    p.hint = b == fr::kCheckpoint ? "Costs a life, as a fall does." : b == fr::kRestart ? "Begins this level again." : b == fr::kLeave ? run ? "The run ends: the next one begins with the first level." : "What you found in this level is lost."
+    p.hint = b == fr::kCheckpoint ? Fps() ? "As after a fall. What you found stays found." : "Costs a life, as a fall does." : b == fr::kRestart ? "Begins this level again." : b == fr::kLeave ? run ? "The run ends: the next one begins with the first level." : "What you found in this level is lost."
            : p.pad ? "A: choose     B: back to the game" : "Enter: choose     Esc: back to the game";
     FillBoard(p, known ? set : kClassic);
 }
@@ -121,6 +137,15 @@ void ShotPause() {                       // the developer's picture, where there
     fr::View& p = g_view3;
     FillFrontLevel(p.card, 0, 0, 1);
     p.cardLine = "Original \xC2\xB7 Prologue";
+    if (Fps()) {
+        p.fact[0] = { "Time", "1:26", "best on Normal 1:58", true };
+        p.fact[1] = { "Presents", "31 of 48", "", false };
+        p.fact[2] = { "Creatures", "14 of 23", "", false };
+        p.fact[3] = { "Hard or Nightmare", "not yet", "", false };
+        p.colour[0] = { 24, 30 }; p.colour[1] = { 6, 15 }; p.colour[2] = { 1, 3 };
+        FillBoard(p, 0);
+        return;
+    }
     p.fact[0] = { "Finished", "won", "", true };
     p.fact[1] = { "Presents", "31 of 48", "", false };
     p.fact[2] = { "Creatures", "4 of 9", "", false };

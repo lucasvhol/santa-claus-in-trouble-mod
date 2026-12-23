@@ -684,6 +684,16 @@ int TestMenuFiles() {
             const std::string word("C\0o\0n\0t\0i\0n\0u\0e\0", 16);
             CHECK(c3.find(word)!=std::string::npos);
             CHECK(front["IngameMenu"].size()==windows(u3)["IngameMenu"].size() && !front["IngameMenu"].empty());
+            // Blizzard alone: the same without Co-op, the others closed up.
+            std::string c7,u7;
+            CHECK(scit::menu::BuildMenuFiles(ctx,cui,c7,u7,7).ok);
+            std::vector<El> own;
+            for(const auto& e:windows(u7)["MainMenu"]) if(e.name!="TitleLogo" && e.name!="GoOnInfo" && std::find(more.begin(),more.end(),e.name)==more.end()) own.push_back(e);
+            std::sort(own.begin(),own.end(),[](const El& a,const El& b){return a.y<b.y;});
+            const std::vector<std::string> alone={"GoOn","NewGame","Options","Extras","QuitGame"};
+            CHECK(own.size()==alone.size());
+            for(size_t k=0;k<own.size() && k<alone.size();++k) CHECK(own[k].name==alone[k] && (!k || own[k].y==rows[k].y) && own[k].x==rows[0].x);
+            CHECK(windows(u7)["MainMenu"].size()+1==all.size() && windows(u7)["IngameMenu"].size()==front["IngameMenu"].size() && c7==c3);
         }
         CHECK(fps["MainMenu"].size()==6);
         for(const auto& e:fps["MainMenu"]){
@@ -758,10 +768,11 @@ int TestSettingsScreen() {
     using R = fr::View::Row;
     int bad = 0;
     const auto want = [&](bool ok, const char* what) { if (!ok) { ++bad; std::printf("Settings screen: %s\n", what); } };
-    for (int cards = 0; cards < 2; ++cards) for (int count = 1; count <= (cards ? 7 : 40); ++count) for (int hero = 0; hero < 2 - cards; ++hero) {
+    for (int cards = 0; cards < 2; ++cards) for (int count = 1; count <= (cards ? 7 : 40); ++count) for (int hero = 0; hero < (cards ? 1 : 3); ++hero) {
         fr::View v;
         v.screen = fr::kSettings;
-        v.hero = hero != 0;
+        v.heroBeside = hero == 1;
+        v.beside = hero == 2 ? fr::kWeaponBeside : fr::kNothing;   // Blizzard: the weapon beside a narrower list
         v.cats.assign(9, "x");
         v.cat = 3;
         for (int i = 0; i < count; ++i) {
@@ -784,7 +795,7 @@ int TestSettingsScreen() {
             want(b.w > 0.f && b.y >= all.y && b.y + b.h <= all.y + all.h, "the row with the focus shows whole");
             const bool card = v.rows[size_t(i)].kind == R::Cards;
             want((card || k.x > b.x + 100.f) && k.x + k.w <= b.x + b.w && k.y >= b.y && k.y + k.h <= b.y + b.h, "its value stands inside it");
-            want(!hero || b.x + b.w < fr::kSetHero.x, "the rows end before Santa");
+            want(!hero || b.x + b.w < (hero == 2 ? fr::kShow.x : fr::kSetHero.x), "the rows end before Santa");
             want(b.y + b.h <= fr::StoryBox(v).y, "the rows end above the words");
             if (card) for (int n = 0; n < 2; ++n) { const fr::Box q = fr::CardBox(v, i, n); int at = -1; want(q.x >= b.x && q.x + q.w <= b.x + b.w + 0.1f && fr::At(v, q.x + q.w * 0.5f, q.y + q.h * 0.5f, at) == f && at == n, "the pointer finds each picture"); }
             want(v.top >= 0 && v.top <= fr::LastTop(v), "the list does not go past its end");
@@ -878,6 +889,27 @@ int TestChoices() {
         CHECK(back.classic_row && back.last_set == 7 && back.last_chapter == 2 && back.last_level == 1);
         CHECK(!back.extra_levels && back.santa_sky == 1 && ModConfig{}.extra_levels);
     }
+    {   // Blizzard's four: each sets its own and nothing else, and stays in the file.
+        namespace bz = ch::fps;
+        ModConfig k;
+        for (int i = 0; i < bz::kCount; ++i) for (int o = 0; o < bz::At(i).options; ++o) {
+            int was[bz::kCount];
+            for (int j = 0; j < bz::kCount; ++j) was[j] = bz::Get(k, j);
+            bz::Set(k, i, o);
+            const auto back = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(k)).config;
+            for (int j = 0; j < bz::kCount; ++j) CHECK(bz::Get(k, j) == (j == i ? o : was[j]) && bz::Get(back, j) == bz::Get(k, j));
+            CHECK(bz::At(i).option[o].name[0] && bz::At(i).option[o].line[0] && bz::At(i).option[o].about[0]);
+        }
+        k.blizzard_slide = !k.blizzard_slide;
+        CHECK(bz::Get(k, bz::kQuick) == ch::kOwn);
+        bz::SetStandard(k);
+        const ModConfig as_it_comes;
+        for (int i = 0; i < bz::kCount; ++i) CHECK(bz::Get(k, i) == bz::Get(as_it_comes, i));
+        for (int o = 0; o < 3; ++o) { bz::SetWeapons(k, o); CHECK(bz::GetWeapons(k) == o); }
+        k.world_enabled = 2; bz::SetGraphics(k, 1); CHECK(k.world_enabled == 2 && bz::GetGraphics(k) == 1);
+        bz::SetGraphics(k, 0); CHECK(bz::GetGraphics(k) == 0);
+        bz::SetGraphics(k, 1); CHECK(k.world_enabled == 1);
+    }
     {   // What was set before the choices were there.
         ModConfig k;
         k.game_mode = 0;
@@ -944,6 +976,14 @@ int TestChoices() {
     fr::View go;
     go.screen = fr::kGo;
     for (auto& c : go.choice) c.name.assign(3, "x");
+    for (int side = 0; side < 2; ++side) for (int n : { 2, 3 }) {   // the two rows under Santa have as many options as they are given
+        go.side[side].name.assign(size_t(n), "x");
+        for (int o = 0; o < n; ++o) {
+            const auto b = fr::Part(side ? fr::kCamBox : fr::kGraphicsBox, n, o);
+            CHECK(fr::At(go, b.x + b.w * 0.5f, b.y + b.h * 0.5f, part) == (side ? int(fr::kCam) : int(fr::kGraphics)) && part == o);
+        }
+    }
+    CHECK(fr::WeaponPlace(go).y >= fr::kHero.y && fr::WeaponPlace(go).y + fr::WeaponPlace(go).h <= fr::kHero.y + fr::kHero.h - fr::kFoot);
     for (int o = 0; o < 3; ++o) {
         const auto b = fr::Part(fr::ChoiceBox(2), 3, o);
         CHECK(fr::At(go, b.x + b.w * 0.5f, b.y + b.h * 0.5f, part) == fr::kChoice0 + 2 && part == o);
@@ -5248,6 +5288,23 @@ static int TestNight() {
 
 // v54 Blizzard: the shooter mode's rules.
 static int TestShooter() {
+    {   // Blizzard's medals: from the best times there are, and the two that are written beside them.
+        wchar_t exe[MAX_PATH]{};
+        GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        std::wstring ini = exe;
+        ini = ini.substr(0, ini.find_last_of(L"\\/") + 1) + L"scit-blizzard.ini";
+        DeleteFileW(ini.c_str());
+        const auto put = [&](const wchar_t* section, const wchar_t* key, const wchar_t* v) { WritePrivateProfileStringW(section, key, v, ini.c_str()); };
+        put(L"best_ms", L"1-2-1", L"83500"); put(L"best_ms", L"1-2-3", L"101000"); put(L"experimental_ms", L"2-1-0", L"90000"); put(L"best_ms", L"161-3-2", L"61000");
+        put(L"won", L"1-2", L"3"); put(L"won", L"161-3", L"2");
+        using scit::shooter::BestsOf;
+        const auto a = BestsOf(1, 2), b = BestsOf(2, 1), c = BestsOf(161, 3), none = BestsOf(1, 1);
+        CHECK(a.finished && a.hard && a.presents && a.creatures && a.best > 83.4f && a.best < 83.6f);   // Normal is set
+        CHECK(b.finished && !b.hard && !b.presents && b.best == 0.f);
+        CHECK(c.finished && c.hard && !c.presents && c.creatures && c.best == 0.f);
+        CHECK(!none.finished && !none.hard && !none.presents && !none.creatures && none.best == 0.f);
+        DeleteFileW(ini.c_str());
+    }
     namespace sm = scit::shooter::math;
     namespace vm = scit::shooter::vm;
     const sm::Tune t;

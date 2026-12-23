@@ -144,6 +144,10 @@ struct Summary {
     bool record = false;
 };
 Summary GetSummary();
+// What is known of a level (scit-blizzard.ini). key: the game's chapter (1-5), or 100 + the number of one of the mod's.
+struct Bests { bool finished = false, hard = false, presents = false, creatures = false; float best = 0.f; };   // hard: on Hard or Nightmare; best: on the difficulty that is set
+Bests BestsOf(int key, int level);
+float LevelTime(int& down, int& creatures);   // of the level being played: s, creatures shot, and how many there were
 // Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=blizzard<weapon 0..7> shows a sample HUD and the weapon,
 // blizzardend the summary. 0: no preview.
 int Preview();

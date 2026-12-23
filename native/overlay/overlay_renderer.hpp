@@ -136,6 +136,7 @@ private:
     void Shadow(float x, float y, float w, float h, float r, float blur, uint8_t alpha);
     void Circle(float cx, float cy, float radius, D3DCOLOR c);
     void Tri(float x0, float y0, float x1, float y1, float x2, float y2, D3DCOLOR c);
+    void DrawCross(const core::ModConfig& c, float x, float y, float cone, float H);
     void CleanLine(float px, float x, float cy, const std::string& s, D3DCOLOR c);   // overlay_guides.inc: the Definitive edition's guides in a level
     void PaperTag(float x, float y, float w, float h, float u, bool garden);
     void SmoothTri(float x0, float y0, float x1, float y1, float x2, float y2, D3DCOLOR c);

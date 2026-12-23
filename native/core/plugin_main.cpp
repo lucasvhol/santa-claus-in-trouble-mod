@@ -154,6 +154,8 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         config_.chapter_tone = false;
         config_.practice_mode = config_.present_tracker = config_.quick_restart_enabled = config_.ranks = false;
         if (config_.fps_limit <= 0) config_.fps_limit = 144;   // as in the other mods: there is no "off" any more
+        config_.world_sky = config_.world_solid = config_.world_bases = config_.world_mist_surface = config_.world_valley = true;   // the scenery's repairs: no rows for them either
+        config_.world_dark_mist = false;
         presets::NormalizeMasters(config_);
         diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "core", "Blizzard only: the platform game plays as the original");
     }
@@ -219,7 +221,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
             else log.Log(there ? diagnostics::LogLevel::Info : diagnostics::LogLevel::Warn, "pieces", "Pieces of our own: %s", note.c_str());
             gameplay::random_chapter::OwnPieces(there);
         }
-        const auto menuFiles = menu::EnsureMenuFiles(gameDir, config_.fpsShell?3:config_.edition==1?(kDefinitive?4:6):5);
+        const auto menuFiles = menu::EnsureMenuFiles(gameDir, config_.fpsShell?7:config_.edition==1?(kDefinitive?4:6):5);
         menu::Install(menuFiles.ok && menuFiles.native_window);
         gameplay::GameplayQol::Instance().InstallHooks();
         gameplay::CameraControl::Instance().InstallHook();

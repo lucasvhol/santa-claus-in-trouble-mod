@@ -1,8 +1,14 @@
 // The way into a level (front.hpp), included in native_menu.cpp: what the three screens say, and their keys, pad and mouse. The platform mod
-// started alone has them (FrontMode); Blizzard, both mods together and the Definitive edition keep their own.
+// and Blizzard have them, each started alone (FrontMode); both mods together and the Definitive edition keep their own.
 namespace fr = front;
 namespace ch = core::choices;
 namespace md = gameplay::modes;
+
+bool Fps() { return Cfg().fpsShell; }    // Blizzard: the same screens with its own four choices, medals and settings
+const ch::Choice& ChoiceAt(int i) { return Fps() ? ch::fps::At(i) : ch::At(i); }
+int ChoiceNow(int i) { return Fps() ? ch::fps::Get(Cfg(), i) : ch::Get(Cfg(), i); }
+void ChoiceSet(int i, int option) { if (Fps()) ch::fps::Set(Cfg(), i, option); else ch::Set(Cfg(), i, option); }
+static_assert(int(ch::kCount) == fr::kChoiceRows && int(ch::fps::kCount) == fr::kChoiceRows);
 
 fr::View g_view3;                        // what the overlay draws
 int g_front = fr::kNone;
@@ -71,6 +77,14 @@ int FrontScene(int set, int c) {
     return scenes[set == 6][std::clamp(c, 0, 5)];
 }
 md::Medals FrontMedals(int set, int c, int l) {
+    if (Fps()) {   // Blizzard's own: the fourth is for Hard or Nightmare
+        const int id = set ? FrontId(set, c) : CutId(c + 1);
+        const auto b = shooter::BestsOf(id ? 100 + id : c + 1, set ? FrontPlace(set, c, l) : l + 1);
+        md::Medals m;
+        m.won = (b.finished ? md::kFinished : 0) | (b.presents ? md::kPresents : 0) | (b.creatures ? md::kCreatures : 0) | (b.hard ? md::kInTime : 0);
+        m.best = b.best;
+        return m;
+    }
     md::Medals m = set == kClassic ? md::MedalsOf(0, 0, c * 4 + l + 1) : md::MedalsOf(FrontId(set, c), c + 1, FrontPlace(set, c, l));
     if (!set || set == kClassic) if (const int s = BestSeconds(set, c, l)) {   // the game's own save knows it too
         m.won |= md::kFinished;
@@ -89,7 +103,8 @@ int FrontDone(int set, int c) {
 bool g_shotRosso = false;               // the developer's picture: as if his levels were here
 // The sets that are here: the game's own, the mod's (when they were installed), and Rosso's once they were imported.
 void ListFrontSets() {
-    g_fSets = { 0, kClassic };
+    g_fSets = { 0 };
+    if (!Fps()) g_fSets.push_back(kClassic);
     if (Cfg().extra_levels) g_fSets.insert(g_fSets.end(), { kAdventSet, 4 });
     if (g_shotRosso || FrontReady(6, 0)) g_fSets.push_back(6);
 }
@@ -99,6 +114,8 @@ int CardOfSet(int set) { for (int i = 0; i < int(g_fSets.size()); ++i) if (g_fSe
 // The leaderboards in one line: whether scores count, and what is in the way. set: the levels it is about; -1: not known.
 void FillBoard(fr::View& p, int set) {
     const auto& c = Cfg();
+    p.boardOk = true;
+    if (Fps()) { p.board.clear(); p.boardWhy.clear(); return; }   // (its times are its own)
     const std::string changed = ch::NotOriginal(c);
     p.boardWhy = gameplay::coop::Active() ? "They do not count when you play together" : set >= 0 && FrontOwn(set) ? "They are for the game's own levels" : !changed.empty() ? "Not original: " + changed
                : core::score_guard::Tainted() ? "They count again after a new start of the game" : !core::EvaluateLeaderboardCompatibility(c).leaderboard_compatible ? "Not original: a detail in Settings" : "";
@@ -126,7 +143,7 @@ std::wstring StillToWin(const md::Medals& m) {
     if (!(m.won & md::kFinished)) return L"";
     if (!(m.won & md::kPresents)) v.push_back(L"all presents");
     if (!(m.won & md::kCreatures)) v.push_back(L"all creatures");
-    if (!(m.won & md::kInTime)) v.push_back(m.target > 0 ? L"under " + Clock(int(m.target)) : std::wstring(L"the fast time"));
+    if (!(m.won & md::kInTime)) v.push_back(Fps() ? std::wstring(L"Hard or Nightmare") : m.target > 0 ? L"under " + Clock(int(m.target)) : std::wstring(L"the fast time"));
     if (v.empty()) return L"All four medals won.";
     std::wstring s = L"Still to win: ";
     for (size_t i = 0; i < v.size(); ++i) s += (i == 0 ? L"" : i + 1 == v.size() ? L" and " : L", ") + v[i];
@@ -137,12 +154,14 @@ void FillBox(int l) {   // the level's story, and what is left to do there
     g_view3.boxTitle = Utf8(FrontLevel(g_fSet, g_fChapter, l));
     g_view3.box = Utf8(FrontStory(g_fSet, g_fChapter, l));
     g_view3.more = Utf8(StillToWin(m));
-    g_view3.limit = m.target > 0 ? "Under " + Utf8(Clock(int(m.target))) : "Under the time";
+    g_view3.limit = Fps() ? "On Hard or Nightmare" : m.target > 0 ? "Under " + Utf8(Clock(int(m.target))) : "Under the time";
 }
 // Makes the words of the screen that shows. Not every frame: when something changed, and twice a second for what is still being made.
 void FillFront() {
     fr::View& p = g_view3;
     p.screen = g_front;
+    p.fps = Fps();
+    p.beside = fr::kNothing;
     p.about.clear();
     p.more.clear();
     if (g_front == fr::kSets) {
@@ -151,7 +170,7 @@ void FillFront() {
                                              { rendering::banners::kRoofs, 7 }, { rendering::banners::kCity, 6 }, { rendering::banners::kMeadow, 2 }, { rendering::banners::kStumps, 9 }, { rendering::banners::kPines, 15 } };
         ListFrontSets();
         p.group[0] = "The Game";
-        p.group[1] = "Made for Rewrapped";
+        p.group[1] = Fps() ? "Extra Levels" : "Made for Rewrapped";
         p.group[2] = "Rosso Rabbit";
         p.sets = int(g_fSets.size());
         for (int i = 0; i < p.sets; ++i) {
@@ -198,11 +217,11 @@ void FillFront() {
     p.title = "Before You Go";
     const bool together = gameplay::coop::Active();
     for (int i = 0; i < fr::kChoiceRows; ++i) {
-        const auto& from = ch::At(i);
+        const auto& from = ChoiceAt(i);
         auto& k = p.choice[i];
         k = {};
         k.label = Utf8(from.label);
-        k.now = ch::Get(c, i);
+        k.now = ChoiceNow(i);
         for (int o = 0; o < from.options; ++o) { k.name.push_back(Utf8(from.option[o].name)); k.line.push_back(Utf8(from.option[o].line)); }
         if (p.focus != fr::kChoice0 + i) continue;
         p.boxTitle = k.label;
@@ -210,7 +229,24 @@ void FillFront() {
         if (together && i == ch::kCreatures) p.about = { { "Playing together, creatures keep to their path.", true } };
         else if (k.now == ch::kOwn) p.about.push_back({ "Own: you changed a detail of this in Settings.", true });
     }
-    if (p.focus == fr::kGraphics) {
+    if (Fps()) {
+        p.side[0] = { "Graphics", { "Original", "Blizzard" }, ch::fps::GetGraphics(c) };
+        p.side[1] = { "Weapons", { "Detailed", "Simple", "Minimal" }, ch::fps::GetWeapons(c) };
+        p.all = "Standard";
+    } else {
+        p.side[0] = { "Graphics", { "Original", "Rewrapped" }, ch::GetGraphics(c) };
+        p.side[1] = { "Camera", { "Original", "Free", "First Person" }, CameraNow3() };
+    }
+    if (Fps() && p.focus == fr::kGraphics) {
+        p.boxTitle = "Graphics";
+        p.about = { { "Original: the levels hang in the dark, as in the game.", p.side[0].now == 0 }, { "Blizzard: villages, a valley and mist round the levels, and a sky all the way round. Only the looks change.", p.side[0].now == 1 } };
+    } else if (Fps() && p.focus == fr::kCam) {
+        p.boxTitle = "Weapons";
+        p.about = { { "Detailed: painted panels, gold edges, fir and stars.", p.side[1].now == 0 }, { "Simple: the same weapons in plain wood and iron.", p.side[1].now == 1 }, { "Minimal: slim, with the shapes of real ones.", p.side[1].now == 2 } };
+    } else if (Fps() && p.focus == fr::kOriginal) {
+        p.boxTitle = "Standard";
+        p.about = { { "Sets the four choices as Blizzard comes: Normal, creatures on their path, no extra ones, and quick moves. Graphics and weapons stay as you set them.", true } };
+    } else if (p.focus == fr::kGraphics) {
         const int now = ch::GetGraphics(c);
         p.boxTitle = "Graphics";
         p.about = { { "Original: the game as it was released.", now == 0 }, { "Rewrapped: villages and mist round the levels, a finer Santa, and smoother movements. Only the looks change.", now == 1 } };
@@ -222,14 +258,19 @@ void FillFront() {
         p.boxTitle = "All Original";
         p.about = { { "Sets all four choices to Original, and switches off the assists: the game plays as it was released. Graphics and the camera stay as you set them.", true } };
     } else if (p.about.empty()) FillBox(g_fLevel);
-    p.graphics = ch::GetGraphics(c);
-    p.cam = CameraNow3();
+    if (Fps() && p.focus == fr::kCam) { p.beside = fr::kWeaponBeside; p.hero = shooter::math::Def(shooter::math::Gun(previewWeapon)).name; } else p.hero = "Santa";
     p.who = c.plusSuit ? rendering::portraits::kSantaPlus : rendering::portraits::kSantaHD;
     FillFrontLevel(p.card, g_fSet, g_fChapter, g_fLevel);
     p.cardLine = InARow(g_fSet) ? "Classic Mode \xC2\xB7 All ten in a row" : Utf8(std::wstring(FrontSetName(g_fSet)) + L" \u00B7 " + FrontChapter(g_fSet, g_fChapter));
     p.start = "Start";
     p.startOff = !p.card.here;
     FillBoard(p, g_fSet);
+    if (Fps()) {
+        const float best = FrontMedals(g_fSet, g_fChapter, g_fLevel).best;
+        const std::string on = Utf8(ch::fps::At(ch::fps::kDifficulty).option[ChoiceNow(ch::fps::kDifficulty)].name);
+        p.board = best > 0 ? "Best on " + on + ": " + Utf8(Clock(int(best + 0.5f))) : "Not finished on " + on + " yet";
+        if (g_fChapter + g_fLevel) p.boardWhy = "You start with the weapons of the levels before it";
+    }
 }
 void FrontFocus(int f, bool sound) {
     if (g_view3.focus == f) return;
@@ -285,12 +326,13 @@ bool FrontLaunch(int set, int c, int l) {
     if (id && !rc::StartHard(id)) { PlayMenuSound(4); return false; }
     Log("Play: %s", Narrow(std::wstring(FrontSetName(set)) + L", " + FrontChapter(set, c) + L", " + FrontLevel(set, c, l)).c_str());
     std::string how;
-    for (int i = 0; i < ch::kCount; ++i) { const int o = ch::Get(Cfg(), i); how += (i ? ", " : "") + Narrow(ch::At(i).label) + " " + (o < 0 ? std::string("Own") : Narrow(ch::At(i).option[o].name)); }
+    for (int i = 0; i < fr::kChoiceRows; ++i) { const int o = ChoiceNow(i); how += (i ? ", " : "") + Narrow(ChoiceAt(i).label) + " " + (o < 0 ? std::string("Own") : Narrow(ChoiceAt(i).option[o].name)); }
     Log("Play: %s", how.c_str());
     CloseFront(true);
     NormalizeMasters(Cfg());
     g_frontHold = true;
     PlayMenuSound(0);
+    if (Fps()) { g_playSet = set; g_playChapter = c; g_playLevel = l; LaunchBlizzard(); return true; }
     if (set == kClassic) {
         gameplay::heroes::Asked(1);
         if (InARow(set)) Command(kCmdClassic, 0);
@@ -303,7 +345,11 @@ bool FrontLaunch(int set, int c, int l) {
 }
 void FrontChange(int f, int dir, int to = -1) {   // a choice: the next option, or the one clicked on
     auto& c = Cfg();
-    if (f == fr::kGraphics) {
+    if (Fps() && (f == fr::kGraphics || f == fr::kCam)) {
+        const bool weapons = f == fr::kCam;
+        const int n = weapons ? 3 : 2, now = weapons ? ch::fps::GetWeapons(c) : ch::fps::GetGraphics(c), next = to >= 0 ? to : Wrap(now + dir, n);
+        if (weapons) ch::fps::SetWeapons(c, next); else ch::fps::SetGraphics(c, next);
+    } else if (f == fr::kGraphics) {
         const int now = ch::GetGraphics(c);
         ch::SetGraphics(c, to >= 0 ? to : now < 0 ? (dir > 0 ? 1 : 0) : 1 - now);
     } else if (f == fr::kCam) {
@@ -311,9 +357,9 @@ void FrontChange(int f, int dir, int to = -1) {   // a choice: the next option, 
         c.first_person = next == 2;
         if (next < 2) c.camera_free = next == 1;
     } else {
-        const int i = f - fr::kChoice0, n = ch::At(i).options, now = ch::Get(c, i);
+        const int i = f - fr::kChoice0, n = ChoiceAt(i).options, now = ChoiceNow(i);
         const int next = to >= 0 ? to : now < 0 ? (dir > 0 ? 0 : n - 1) : (now + dir + n) % n;
-        ch::Set(c, i, next);
+        ChoiceSet(i, next);
     }
     NormalizeMasters(c);
     PlayMenuSound(0);
@@ -334,7 +380,8 @@ extern bool g_setPause;
 void FrontBack() {
     PlayMenuSound(0);
     if (g_front == fr::kGo) ShowFront(fr::kLevels, fr::kLevel0 + g_fLevel);
-    else if (g_front == fr::kGo || g_front == fr::kLevels) { ListFrontSets(); ShowFront(fr::kSets, fr::kSet0 + CardOfSet(g_fSet)); }
+    else if (g_front == fr::kLevels && g_fSets.size() < 2) CloseFront(true);   // there was nothing to choose from
+    else if (g_front == fr::kLevels) { ListFrontSets(); ShowFront(fr::kSets, fr::kSet0 + CardOfSet(g_fSet)); }
     else if (g_front == fr::kPause) ResumeGame();
     else if (g_front == fr::kSettings && g_setPause) BackToPause();
     else CloseFront(true);
@@ -356,7 +403,7 @@ void FrontPress(int f, int part = -1) {
         PlayMenuSound(0);
         ShowFront(fr::kGo, fr::kStart);
     } else if (f == fr::kGraphics || f == fr::kCam || f >= fr::kChoice0 && f < fr::kChoice0 + fr::kChoiceRows) FrontChange(f, 1, part);
-    else if (f == fr::kOriginal) { ch::SetAllOriginal(Cfg()); NormalizeMasters(Cfg()); PlayMenuSound(0); FillFront(); }
+    else if (f == fr::kOriginal) { if (Fps()) ch::fps::SetStandard(Cfg()); else ch::SetAllOriginal(Cfg()); NormalizeMasters(Cfg()); PlayMenuSound(0); FillFront(); }
     else if (f == fr::kOrder) ChangeOrder(part >= 0 ? part : 1 - int(Cfg().classic_row));
     else if (f == fr::kStart) FrontLaunch(g_fSet, g_fChapter, g_fLevel);
     else if (f == fr::kBack || f == fr::kFootBack) FrontBack();
@@ -368,7 +415,7 @@ void FrontPress(int f, int part = -1) {
 void LastLevel(int& set, int& c, int& l) {
     const auto& k = Cfg();
     set = k.last_set; c = k.last_chapter; l = k.last_level;
-    if (c >= 0 && !InARow(set) && c < FrontChapters(set) && l < FrontLevels(set, c) && FrontReady(set, c) && (FrontGroup(set) != 1 || k.extra_levels)) return;
+    if (c >= 0 && !(Fps() && set == kClassic) && !InARow(set) && c < FrontChapters(set) && l < FrontLevels(set, c) && FrontReady(set, c) && (FrontGroup(set) != 1 || k.extra_levels)) return;
     set = c = l = 0;
     for (int i = 0; i < 20; ++i) if (!(FrontMedals(0, i / 4, i % 4).won & md::kFinished)) { c = i / 4; l = i % 4; return; }
 }
@@ -380,6 +427,7 @@ bool LevelHere(int& set, int& chapter, int& level) {
     if (e == 0) { set = kClassic; chapter = (n - 1) / 4; level = (n - 1) % 4; return true; }
     const int id = e == gameplay::random_chapter::kEpisode ? gameplay::random_chapter::CurrentHard() : 0;
     if ((e == gameplay::random_chapter::kEpisode && !id) || (!id && (e < 1 || e > 5))) return false;
+    if (rnd::IsCut(id)) { set = 0; chapter = id - rnd::kCut - 1; level = n - 1; return chapter >= 0 && chapter < 5 && level >= 0 && level <= 3; }
     set = !id ? 0 : rnd::IsAdvent(id) ? kAdventSet : rnd::IsRosso(id) ? 6 : 4;
     chapter = !id ? e - 1 : set == 6 ? id - rnd::kRosso - 1 : rnd::HardChapterOf(id) - 1;
     level = n - rnd::FirstLevelOf(id);
@@ -396,7 +444,7 @@ void NoteLevel() {   // a level began: that one is the last
     }
     static int was = -1;
     int set = 0, chapter = 0, level = 0;
-    if (shooter::Active() || night::Active() || !LevelHere(set, chapter, level) || InARow(set)) { was = -1; return; }   // a run can't be gone on with
+    if ((shooter::Active() && !Fps()) || night::Active() || !LevelHere(set, chapter, level) || InARow(set)) { was = -1; return; }   // a run can't be gone on with
     const int now = set * 100 + chapter * 10 + level;
     if (now == was) return;
     was = now;
@@ -419,7 +467,8 @@ void DressMain() {
     if (!desk || !game::WindowVisible(game::kDeskMainMenu) || !game::ReadPtr(desk + game::kDeskMainMenu, w) || !w || g_mainNames.empty()) return;
     auto* p = static_cast<uint8_t*>(w);
     const auto at = [](const char* name) { for (size_t i = 0; i < g_mainNames.size(); ++i) if (!strcmp(g_mainNames[i], name)) return int(i); return -1; };
-    static const std::vector<const char*> first = { "GoOn", "NewGame", "Coop", "Options", "Extras", "QuitGame" }, second = { "Leaderboards", "Help", "Credits", "ExtrasBack" };
+    static const std::vector<const char*> first = Fps() ? std::vector<const char*>{ "GoOn", "NewGame", "Options", "Extras", "QuitGame" }
+                                                        : std::vector<const char*>{ "GoOn", "NewGame", "Coop", "Options", "Extras", "QuitGame" }, second = { "Leaderboards", "Help", "Credits", "ExtrasBack" };
     if (at("Extras") < 0 || at("GoOnInfo") < 0) return;   // the menu's files are not the mod's
     static bool was = false;   // B and Esc: back from Extras
     const bool back = (g_pad.load() & XINPUT_GAMEPAD_B) || (GetAsyncKeyState(VK_ESCAPE) & 0x8000), fresh = back && !was;
@@ -453,7 +502,8 @@ bool OpenFront(int screen) {
     rendering::portraits::Warm();
     if (screen == fr::kSets) {
         ListFrontSets();
-        ShowFront(fr::kSets, fr::kSet0 + (Cfg().last_chapter >= 0 ? CardOfSet(Cfg().last_set) : 0));
+        if (g_fSets.size() < 2) ChooseFrontSet(g_fSets[0]);
+        else ShowFront(fr::kSets, fr::kSet0 + (Cfg().last_chapter >= 0 ? CardOfSet(Cfg().last_set) : 0));
     }
     return true;
 }
@@ -488,6 +538,7 @@ void FrontFrame() {
     if (openedAt != g_frontAt) { openedAt = g_frontAt; for (int i = 0; i < kButtons; ++i) was[i] = true; GetCursorPos(&last); }   // what opened it is still down
     bool hit[kButtons];
     for (int i = 0; i < kButtons; ++i) { hit[i] = now[i] && !was[i]; was[i] = now[i]; }
+    if (g_bindAction >= 0 || Now() - g_bindDone < 0.3) return;   // Settings waits for a key of Blizzard's (BindTick)
 
     // The pointer: what it moves over gets the focus.
     POINT pt{};
@@ -564,7 +615,7 @@ bool FrontCommand(int cmd) {
     // The menu behind it does nothing meanwhile, nor at the press that closed it (a level still starts: a partner's, or its own).
     if (g_front || g_frontHold) return cmd != kCmdPlayLevel && (game::WindowVisible(game::kDeskMainMenu) || (game::InLevel() && game::WindowVisible(game::kDeskPauseMenu)));
     if (cmd == kCmdModOptionsMain || cmd == kCmdModOptionsPause) return OpenSettings();
-    if (cmd == 0x44) return OpenSettings(kSetControls);   // Controls in the pause menu
+    if (cmd == 0x44) return OpenSettings(SetControls());   // Controls in the pause menu
     if (cmd == kCmdNewGame) return OpenFront(fr::kSets);
     if (cmd == kCmdExtras || cmd == kCmdExtrasBack) { ShowExtras(cmd == kCmdExtras); return true; }
     if (cmd == kCmdGoOn) {
@@ -626,6 +677,6 @@ bool FrontPreview() {
     static const char* const best[4] = { "Best 1:12", "Best 2:07", "Best 2:41", "Not finished yet" };
     if (g_front == fr::kLevels) for (int i = 0; i < g_view3.levels; ++i) if (g_view3.level[i].here) { g_view3.level[i].medals = medals[i]; g_view3.level[i].line = best[i]; }
     if (g_front == fr::kPause) ShotPause();
-    if (g_front == fr::kGo && g_view3.about.empty()) g_view3.more = "Still to win: all creatures and under 1:45.";
+    if (g_front == fr::kGo && g_view3.about.empty()) g_view3.more = Fps() ? "Still to win: all creatures and Hard or Nightmare." : "Still to win: all creatures and under 1:45.";
     return true;
 }

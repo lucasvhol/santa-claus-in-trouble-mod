@@ -171,4 +171,53 @@ void Translate(ModConfig& c) {
     c.choices_made = true;
 }
 
+namespace fps {
+const Choice kChoices[kCount] = {
+    { L"Difficulty", 4, { { L"Easy", L"two at a time", L"Two attack at a time. They warn longer, and their hits cost less." },
+                          { L"Normal", L"three at a time", L"Three attack at once. At low health every kill gives some back." },
+                          { L"Hard", L"fast, hits hurt", L"Faster, with hardly a warning. They rush from afar, and hits cost half as much again." },
+                          { L"Nightmare", L"six at a time", L"Six at once, mostly red attacks, and a hit costs double. Health only for a parry or a kill from close by." } } },
+    { L"Creatures", 2, { { L"On Their Path", L"they shoot back from afar", L"They fight from where they walk. A hard hit throws them over an edge, and every kill gives your dash back." },
+                         { L"Hunting", L"they come after you", L"They leave their path and hunt you through the whole level." } } },
+    { L"Extra Creatures", 3, { { L"None", L"each comes once", L"Only the creatures the level has." },
+                               { L"Some", L"a few come back", L"Some that you shot come back ahead of you, out of sight." },
+                               { L"Many", L"more, and sooner", L"More of them come back, and sooner." } } },
+    { L"Moves", 2, { { L"Original", L"run and double jump", L"You run and jump as in the original game." },
+                     { L"Quick", L"+ dash, slide, hops", L"Adds a dash, a slide, hops that keep your speed, and help at ledges." } } },
+};
+const Choice& At(int which) { return kChoices[std::clamp(which, 0, kCount - 1)]; }
+int Get(const ModConfig& c, int which) {
+    switch (which) {
+    case kDifficulty: return std::clamp(c.blizzard_level, 0, 3);
+    case kFight: return c.blizzard_paths ? 0 : 1;
+    case kExtra: return std::clamp(c.blizzard_extra, 0, 2);
+    case kQuick: {
+        const int on = int(c.blizzard_dash) + int(c.blizzard_slide) + int(c.blizzard_hop) + int(c.blizzard_ledge);
+        return on == 4 ? 1 : on == 0 ? 0 : kOwn;
+    }
+    default: return kOwn;
+    }
+}
+void Set(ModConfig& c, int which, int i) {
+    i = std::clamp(i, 0, At(which).options - 1);
+    switch (which) {
+    case kDifficulty: c.blizzard_level = i; break;
+    case kFight: c.blizzard_paths = i == 0; break;
+    case kExtra: c.blizzard_extra = i; break;
+    case kQuick: c.blizzard_dash = c.blizzard_slide = c.blizzard_hop = c.blizzard_ledge = i == 1; break;
+    default: break;
+    }
+}
+void SetStandard(ModConfig& c) {
+    Set(c, kDifficulty, 1);
+    Set(c, kFight, 0);
+    Set(c, kExtra, 0);
+    Set(c, kQuick, 1);
+}
+int GetGraphics(const ModConfig& c) { return c.world_enabled > 0 ? 1 : 0; }
+void SetGraphics(ModConfig& c, int option) { c.world_enabled = option ? std::max(1, c.world_enabled) : 0; }   // (2: in the platform mod beside it too)
+int GetWeapons(const ModConfig& c) { return c.blizzard_style == 1 ? 2 : c.blizzard_style == 3 ? 1 : 0; }
+void SetWeapons(ModConfig& c, int option) { c.blizzard_style = option == 2 ? 1 : option == 1 ? 3 : 2; }
+} // namespace fps
+
 } // namespace scit::core::choices

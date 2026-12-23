@@ -352,6 +352,8 @@ std::wstring RecordsPath() {
     return (cut == std::wstring::npos ? std::wstring() : p.substr(0, cut + 1)) + L"scit-blizzard.ini";
 }
 
+int g_recordsTurn = 0;        // goes up when something was written there
+
 bool Alive() {
     uint8_t* pl = game::Player();
     float death = -1.f;
@@ -2829,6 +2831,14 @@ void Frame(double dtIn) {
             swprintf_s(val, L"%d", int(s.time * 1000.f));
             WritePrivateProfileStringW(section, key, val, path.c_str());
         }
+        // The medals: all presents and all creatures of the level, whatever the difficulty (that it was finished is in its best times).
+        const int won = (s.presentsAll > 0 && s.presents >= s.presentsAll ? 1 : 0) | (s.down >= s.creatures ? 2 : 0);
+        swprintf_s(key, L"%d-%d", g_episode > 5 ? 100 + gameplay::random_chapter::CurrentHard() : g_episode, g_levelNo);
+        if (const int was = int(GetPrivateProfileIntW(L"won", key, 0, path.c_str())); (was | won) != was) {
+            swprintf_s(val, L"%d", was | won);
+            WritePrivateProfileStringW(L"won", key, val, path.c_str());
+        }
+        ++g_recordsTurn;
         g_summary = s;
         Log("level %d-%d done in %.1f s (best before %.1f): %d of %d creatures, %d%% of %u shots hit, %d of %d presents", g_episode, g_levelNo, double(s.time),
             double(s.best), s.down, s.creatures, s.accuracy, shots, s.presents, s.presentsAll);
@@ -3695,6 +3705,44 @@ Hud GetHud() {
     h.scope = std::clamp((0.75f - g_zoomK) / 0.25f, 0.f, 1.f);
     h.head = g_lastHitHead;
     return h;
+}
+
+float LevelTime(int& down, int& creatures) {
+    down = int(g_kills - g_lvl.kills);
+    creatures = std::max(g_lvl.creatures, down);
+    return g_lvl.time;
+}
+Bests BestsOf(int key, int level) {
+    // Read whole and kept: a menu asks for twenty levels at a time.
+    static std::unordered_map<std::wstring, int> all[3];
+    static int turn = -1;
+    static const wchar_t* const sections[3] = { L"best_ms", L"experimental_ms", L"won" };
+    if (turn != g_recordsTurn) {
+        turn = g_recordsTurn;
+        const std::wstring path = RecordsPath();
+        std::vector<wchar_t> text(32768);
+        for (int i = 0; i < 3; ++i) {
+            all[i].clear();
+            const DWORD n = GetPrivateProfileSectionW(sections[i], text.data(), DWORD(text.size()), path.c_str());
+            for (const wchar_t* p = text.data(); p < text.data() + n && *p; p += wcslen(p) + 1)
+                if (const wchar_t* eq = wcschr(p, L'=')) all[i][std::wstring(p, eq)] = _wtoi(eq + 1);
+        }
+    }
+    const auto& c = core::PluginMain::Instance().UserConfig();
+    const std::wstring at = std::to_wstring(key) + L"-" + std::to_wstring(level);
+    const auto of = [&](int section, const std::wstring& name) { const auto i = all[section].find(name); return i == all[section].end() ? 0 : i->second; };
+    Bests b;
+    for (int d = 0; d < 4; ++d) for (int s = 0; s < 2; ++s) {
+        const int ms = of(s, at + L"-" + std::to_wstring(d));
+        if (ms <= 0) continue;
+        b.finished = true;
+        b.hard = b.hard || d >= 2;
+        if (d == std::clamp(c.blizzard_level, 0, 3) && s == int(c.blizzard_balance == 1)) b.best = float(ms) / 1000.f;
+    }
+    const int won = of(2, at);
+    b.presents = won & 1;
+    b.creatures = won & 2;
+    return b;
 }
 
 Summary GetSummary() {

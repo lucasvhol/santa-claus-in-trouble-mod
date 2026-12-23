@@ -48,6 +48,9 @@ constexpr Box kSetStory = In(350, 612, 1018, 112), kSetHero = In(1060, 82, 308, 
 constexpr float kListTop = 78.f, kListH = 524.f, kHeadH = 48.f, kRowH = 58.f;
 // A page that begins with cards has its rows a little closer together, and all of them show.
 constexpr Box kCardStory = In(350, 640, 1018, 88);
+// Blizzard: the weapon as it is set, beside a narrower list; its crosshair stands there too.
+enum Beside { kNothing, kWeaponBeside, kCrossBeside };
+constexpr Box kShow = In(930, 82, 438, 255);
 constexpr float kCardsH = 294.f, kCardsList = 558.f, kCardsHead = 44.f, kCardsRow = 54.f, kCardGap = 18.f, kCardFoot = 70.f;
 
 struct View {
@@ -66,7 +69,10 @@ struct View {
     struct Choice { std::string label; std::vector<std::string> name, line; int now = 0; } choice[kChoiceRows];
     struct Line { std::string text; bool on; };
     std::vector<Line> about;           // the choice looked at, an option a line; empty: box
-    int graphics = 0, cam = 0, who = 0;
+    struct Side { std::string label; std::vector<std::string> name; int now = 0; } side[2];   // under him: kGraphics and kCam
+    std::string hero = "Santa", all = "All Original";
+    bool fps = false;                  // Blizzard: the fourth medal is for Hard, and a weapon or a crosshair can stand in a picture's place
+    int who = 0;
     Level card;
     std::string cardLine, start = "Start";
     std::string board, boardWhy;       // the leaderboards: whether scores count, and what is in the way
@@ -77,8 +83,9 @@ struct View {
     std::vector<std::string> cats;
     std::vector<Row> rows;
     int cat = 0, top = 0;              // top: the first row that shows
-    bool hero = false, peek = false, inLevel = false;   // Santa beside the list; the page is out of the way; over a paused level
-    std::string boxTag;
+    bool heroBeside = false, peek = false, inLevel = false;   // Santa beside the list; the page is out of the way; over a paused level
+    std::string boxTag, besideName;
+    int beside = 0;                    // Beside
     // The pause menu
     struct Fact { std::string label, value, note; bool won = false; } fact[4];   // in the medals' order
     struct Colour { int found = 0, total = 0; } colour[3];                       // the presents: purple, yellow, coloured
@@ -128,7 +135,7 @@ inline Box RowBox(const View& v, int i) {
     for (int k = v.top; k < i; ++k) y += RowHeight(v, k);
     if (y + RowHeight(v, i) > kListTop + ListH(v)) return {};
     if (v.rows[size_t(i)].kind == View::Row::Head && i + 1 < int(v.rows.size()) && y + RowHeight(v, i) + RowHeight(v, i + 1) > kListTop + ListH(v)) return {};   // no name at the end without a row under it
-    return In(350, y, v.hero ? 690.f : 1018.f, RowHeight(v, i) - 4.f);
+    return In(350, y, v.heroBeside ? 690.f : v.beside ? 560.f : 1018.f, RowHeight(v, i) - 4.f);
 }
 inline int LastTop(const View& v) {   // the furthest the list goes
     float h = 0;
@@ -150,7 +157,7 @@ inline Box ValueBox(const View& v, int i) {
     const auto& r = v.rows[size_t(i)];
     if (r.kind == View::Row::Cards) return b;
     const float most = b.w * 0.6f, n = float(r.names.size());
-    const float w = r.kind == View::Row::Switch ? 78.f : r.kind == View::Row::Swatches ? float(r.colours.size()) * 42.f + 8.f : r.kind == View::Row::Pills ? (n * 150.f < most ? n * 150.f : most) : r.kind == View::Row::Press ? 200.f : v.hero ? 330.f : 450.f;
+    const float w = r.kind == View::Row::Switch ? 78.f : r.kind == View::Row::Swatches ? float(r.colours.size()) * 42.f + 8.f : r.kind == View::Row::Pills ? (n * 150.f < most ? n * 150.f : most) : r.kind == View::Row::Press ? 200.f : v.heroBeside ? 330.f : v.beside ? 270.f : 450.f;
     return { b.x + b.w - 12.f - w, b.y + 5.f, w, b.h - 10.f };
 }
 inline Box CardBox(const View& v, int i, int n) {   // the pictures of a row of cards
@@ -204,8 +211,10 @@ inline int At(const View& v, float x, float y, int& part) {
         for (int k = 0; k < n; ++k) if (Part(ChoiceBox(i), n, k).Has(x, y)) part = k;
         return kChoice0 + i;
     }
-    if (kGraphicsBox.Has(x, y)) { part = Part(kGraphicsBox, 2, 0).Has(x, y) ? 0 : 1; return kGraphics; }
-    if (kCamBox.Has(x, y)) { for (int k = 0; k < 3; ++k) if (Part(kCamBox, 3, k).Has(x, y)) part = k; return kCam; }
+    for (int i = 0; i < 2; ++i) if (const Box& b = i ? kCamBox : kGraphicsBox; b.Has(x, y)) {
+        for (int n = int(v.side[i].name.size()), k = 0; k < n; ++k) if (Part(b, n, k).Has(x, y)) part = k;
+        return i ? kCam : kGraphics;
+    }
     return kBackBox.Has(x, y) ? int(kBack) : kOriginalBox.Has(x, y) ? int(kOriginal) : kStartBox.Has(x, y) ? int(kStart) : int(kNobody);
 }
 
@@ -272,6 +281,9 @@ inline int Step(const View& v, int f, int dx, int dy) {
     }
     return kStart;
 }
+
+// Where the weapon is drawn: beside Settings' list, or in Santa's frame on Before You Go.
+inline Box WeaponPlace(const View& v) { return v.screen == kGo ? Box{ kHero.x + 3.f, kHero.y + kHero.h - kFoot - 254.f, kHero.w - 6.f, 254.f } : kShow; }
 
 // Where the page stands on a screen of w x h.
 struct Fit { float scale, x, y; };

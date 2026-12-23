@@ -356,10 +356,12 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::Present(CONST RECT* pSourceRect, CO
             if (core::kDefinitive) { gameplay::heroes::Frame(); gameplay::collectibles::Frame(); }
             rendering::hud_icons::OnFrame();
         }
-        if (real_->TestCooperativeLevel() == D3D_OK) shooter::view::Draw(real_);   // v54 Blizzard: the weapon, under the HUD
+        const bool inPage = menu::WeaponInPage();   // Blizzard's Settings show it on their page: after the page
+        if (!inPage && real_->TestCooperativeLevel() == D3D_OK) shooter::view::Draw(real_);   // v54 Blizzard: the weapon, under the HUD
         if (overlayR.WantsToDraw(cfg, open) && real_->TestCooperativeLevel() == D3D_OK) {
             overlayR.Render(real_, cfg, open);
         }
+        if (inPage && real_->TestCooperativeLevel() == D3D_OK) shooter::view::Draw(real_);
         menu::tour::Capture(real_);   // v16: a requested menu screenshot (menu_tour)
     }
 

@@ -1469,7 +1469,7 @@ void OverlayRenderer::DrawHud(IDirect3DDevice9* device, core::ModConfig& cfg, fl
         if (fade > 0.0f) {
             alpha_mul_ = fade;
             const char* key = input::InputManager::HotkeyDisplayName(input::InputManager::Instance().GetHotkeyVk());
-            const char* msg = core::kDefinitive ? "Settings" : "Rewrapped settings";
+            const char* msg = core::kDefinitive ? "Settings" : core::PluginMain::Instance().UserConfig().fpsShell ? "Blizzard settings" : "Rewrapped settings";
             const float kw = Measure(FontId::Small, key) + S(12);
             const float w = pad + kw + S(8) + Measure(FontId::Body, msg) + pad;
             const float h = S(32);
@@ -1501,6 +1501,47 @@ void OverlayRenderer::DrawHud(IDirect3DDevice9* device, core::ModConfig& cfg, fl
     if (!overlay_open) DrawNight(W, H);     // v60
 }
 
+// v66: the crosshair as Settings have it, its middle at x, y. Sizes are pixels of a 1080-line picture; cone: how far it is open now.
+void OverlayRenderer::DrawCross(const core::ModConfig& c, float x, float y, float cone, float H) {
+    static constexpr int kRgb[6][3] = { { 255, 246, 230 }, { 255, 255, 255 }, { 255, 214, 96 }, { 120, 235, 110 }, { 245, 70, 60 }, { 110, 195, 255 } };
+    const int* rgb = kRgb[std::clamp(c.blizzard_cross_colour, 0, 5)];
+    const float alpha = std::clamp(c.blizzard_cross_alpha, 20.f, 100.f) / 100.f;
+    const D3DCOLOR col = Argb(int(255.f * alpha), rgb[0], rgb[1], rgb[2]), dark = Argb(int(170.f * alpha), 30, 12, 8);
+    const float k = H / 1080.f;
+    const float th = std::max(1.f, std::round(c.blizzard_cross_thick * k)), len = std::max(2.f, std::round(c.blizzard_cross_size * k));
+    const float still = c.blizzard_cross_gap * k;
+    const float gap = std::round(c.blizzard_cross_dynamic ? std::max(still, cone + 2.f * k) : still);
+    const bool edge = c.blizzard_cross_outline;
+    const auto bar = [&](float bx, float by, float w2, float h2) {
+        if (edge) Rect(bx - 1.f, by - 1.f, w2 + 2.f, h2 + 2.f, dark);
+        Rect(bx, by, w2, h2, col);
+    };
+    const auto ring = [&](float r, float w, D3DCOLOR cc) {
+        constexpr int kN = 40;
+        for (int i = 0; i < kN; ++i) {
+            const float a0 = float(i) / float(kN) * 6.2831853f, a1 = float(i + 1) / float(kN) * 6.2831853f;
+            const float x0 = std::cos(a0), y0 = std::sin(a0), x1 = std::cos(a1), y1 = std::sin(a1);
+            Tri(x + x0 * r, y + y0 * r, x + x1 * r, y + y1 * r, x + x1 * (r + w), y + y1 * (r + w), cc);
+            Tri(x + x0 * r, y + y0 * r, x + x1 * (r + w), y + y1 * (r + w), x + x0 * (r + w), y + y0 * (r + w), cc);
+        }
+    };
+    const int style = std::clamp(c.blizzard_cross_style, 0, 4);
+    if (style <= 1) {
+        bar(x - gap - len, y - th * 0.5f, len, th);
+        bar(x + gap, y - th * 0.5f, len, th);
+        bar(x - th * 0.5f, y - gap - len, th, len);
+        bar(x - th * 0.5f, y + gap, th, len);
+        if (style == 1) bar(x - th * 0.5f, y - th * 0.5f, th, th);
+    } else if (style == 2) {
+        const float d = std::max(2.f, std::round(len * 0.5f));
+        bar(x - d * 0.5f, y - d * 0.5f, d, d);
+    } else if (style == 3) {
+        const float r = c.blizzard_cross_dynamic ? std::max(len, cone + 2.f * k) : len;
+        if (edge) ring(r - 1.f, th + 2.f, dark);
+        ring(r, th, col);
+    }
+}
+
 // v54 Blizzard: the crosshair with its hit mark, the lines of the shots, health bottom left, weapon and ammo bottom right,
 // in the game's own digits and lettering.
 void OverlayRenderer::DrawShooter(float W, float H) {
@@ -1516,47 +1557,7 @@ void OverlayRenderer::DrawShooter(float W, float H) {
         GameTextOutlined(px, cx - GameMeasure(px, b) * 0.5f, H - 58.f * hk, b, s.record ? kGoldC : kCream, kLine);
         return;
     }
-    // v66: the crosshair as Mod Options > Blizzard > Crosshair has it. Sizes are pixels of a 1080-line picture.
-    const auto cross = [&](float x, float y, float cone) {
-        const core::ModConfig& c = core::PluginMain::Instance().GetConfig();
-        static constexpr int kRgb[6][3] = { { 255, 246, 230 }, { 255, 255, 255 }, { 255, 214, 96 }, { 120, 235, 110 }, { 245, 70, 60 }, { 110, 195, 255 } };
-        const int* rgb = kRgb[std::clamp(c.blizzard_cross_colour, 0, 5)];
-        const float alpha = std::clamp(c.blizzard_cross_alpha, 20.f, 100.f) / 100.f;
-        const D3DCOLOR col = Argb(int(255.f * alpha), rgb[0], rgb[1], rgb[2]), dark = Argb(int(170.f * alpha), 30, 12, 8);
-        const float k = H / 1080.f;
-        const float th = std::max(1.f, std::round(c.blizzard_cross_thick * k)), len = std::max(2.f, std::round(c.blizzard_cross_size * k));
-        const float still = c.blizzard_cross_gap * k;
-        const float gap = std::round(c.blizzard_cross_dynamic ? std::max(still, cone + 2.f * k) : still);
-        const bool edge = c.blizzard_cross_outline;
-        const auto bar = [&](float bx, float by, float w2, float h2) {
-            if (edge) Rect(bx - 1.f, by - 1.f, w2 + 2.f, h2 + 2.f, dark);
-            Rect(bx, by, w2, h2, col);
-        };
-        const auto ring = [&](float r, float w, D3DCOLOR cc) {
-            constexpr int kN = 40;
-            for (int i = 0; i < kN; ++i) {
-                const float a0 = float(i) / float(kN) * 6.2831853f, a1 = float(i + 1) / float(kN) * 6.2831853f;
-                const float x0 = std::cos(a0), y0 = std::sin(a0), x1 = std::cos(a1), y1 = std::sin(a1);
-                Tri(x + x0 * r, y + y0 * r, x + x1 * r, y + y1 * r, x + x1 * (r + w), y + y1 * (r + w), cc);
-                Tri(x + x0 * r, y + y0 * r, x + x1 * (r + w), y + y1 * (r + w), x + x0 * (r + w), y + y0 * (r + w), cc);
-            }
-        };
-        const int style = std::clamp(c.blizzard_cross_style, 0, 4);
-        if (style <= 1) {
-            bar(x - gap - len, y - th * 0.5f, len, th);
-            bar(x + gap, y - th * 0.5f, len, th);
-            bar(x - th * 0.5f, y - gap - len, th, len);
-            bar(x - th * 0.5f, y + gap, th, len);
-            if (style == 1) bar(x - th * 0.5f, y - th * 0.5f, th, th);
-        } else if (style == 2) {
-            const float d = std::max(2.f, std::round(len * 0.5f));
-            bar(x - d * 0.5f, y - d * 0.5f, d, d);
-        } else if (style == 3) {
-            const float r = c.blizzard_cross_dynamic ? std::max(len, cone + 2.f * k) : len;
-            if (edge) ring(r - 1.f, th + 2.f, dark);
-            ring(r, th, col);
-        }
-    };
+    const auto cross = [&](float x, float y, float cone) { DrawCross(ui, x, y, cone, H); };
     // "Try it" is running: how long is left.
     if (const float left = menu::TryLeft(); left > 0.f) {
         const std::string t = Fmt("Back to the settings in %d", int(std::ceil(left)));
@@ -2713,7 +2714,7 @@ void OverlayRenderer::DrawGames(float W, float H, bool behind) {
 
 // v34: bottom right, away from the game's buttons (left) and logo (top); v37: above the player's Steam name.
 void OverlayRenderer::DrawVersion(float W, float H) {
-    static const std::string text = core::kDefinitive ? std::string("Double Trouble Deluxe 0.2") : "Rewrapped " + core::VersionText();
+    static const std::string text = core::kDefinitive ? std::string("Double Trouble Deluxe 0.2") : (core::PluginMain::Instance().UserConfig().fpsShell ? "Blizzard " : "Rewrapped ") + core::VersionText();
     const float px = S(20), m = S(16);
     static bool logged = false;
     if (!logged) { logged = true; diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "hud", "title screen: %s", text.c_str()); }

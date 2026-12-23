@@ -56,7 +56,7 @@ struct SetItem {
     const wchar_t* part = nullptr;   // which option of a choice brings it
     bool info = false, press = false, cards = false;
 };
-struct SetCategory { const wchar_t* name; const wchar_t* about; std::vector<SetItem> items; bool hero = false; };
+struct SetCategory { const wchar_t* name; const wchar_t* about; std::vector<SetItem> items; bool hero = false; int beside = 0; };   // beside: fr::Beside
 std::vector<SetItem*> g_setShown;
 int g_setCat = 0;
 std::set<std::wstring> g_setTaken;   // the old pages' rows that are here
@@ -93,6 +93,10 @@ std::vector<SetCategory>& SetCategories() {
                     k.value = [names, pick = k.pick, old = r.value] { const int i = pick(); return i >= 0 && i < int(names.size()) ? names[size_t(i)] : old(); };
                 }
                 if (help) k = Help(std::move(k), help);
+                if (Fps() && (r.sliderValue || r.readRail)) k.value = [old = r.value] { const std::wstring s = old(); const size_t at = s.find_first_of(L"+-0123456789"); if (at == std::wstring::npos) return s;
+                    std::wstring n = s.substr(at);
+                    if (n.find(L'.') != std::wstring::npos && n.find_first_not_of(L"+-0123456789.") == std::wstring::npos) { while (n.back() == L'0') n.pop_back(); if (n.back() == L'.') n.pop_back(); }   // 7.00 -> 7
+                    return n; };
                 if (r.full) k.value = [full = r.full, skip = r.label.size()] { const std::wstring s = full(); return s.size() > skip + 2 ? s.substr(skip + 2) : s; };   // the number without its name
                 return put(std::move(k));
             }
@@ -102,6 +106,91 @@ std::vector<SetCategory>& SetCategories() {
         const auto shownWhen = [](SetItem& i, std::function<bool()> when) { i.row.visible = [when, was = i.row.visible] { return when() && (!was || was()); }; };
         const auto part = [](SetItem& i, const wchar_t* of) { i.part = of; };
         const auto info = [&](const wchar_t* label, const wchar_t* value, const wchar_t* help) { std::wstring s = value; put(Help(Row{ label, [s] { return s; }, [](int) {} }, help)).info = true; };
+
+        // Display and Sound are the same for both mods, but for a few rows.
+        const auto display = [&] {
+        category(L"Display", L"The picture, and what the mod shows on it.");
+        head(L"Picture");
+        take(L"Display", L"Window", L"Window mode");
+        Row size{ L"Resolution", [] { return std::to_wstring(opt::Get(0xA8)) + L" x " + std::to_wstring(opt::Get(0xAC)); }, [](int dir) { opt::Send(dir > 0 ? opt::kSizeUp : opt::kSizeDown); } };
+        // Borderless has the screen's own size, and a window may have one of its own, below.
+        size.visible = [&c] { return opt::Here() && c.window_mode != core::WindowMode::Borderless && !(c.window_mode == core::WindowMode::Windowed && c.width > 0); };
+        put(Help(std::move(size), L"Takes effect the next time the game starts."));
+        take(L"Display", L"Window size", L"Window size");
+        take(L"Display", L"Monitor", L"Monitor");
+        take(L"Display", L"Vertical sync", L"Vertical sync");
+        Row keep{ L"Keep these settings", [] { return Fmt(L"Keep (%.0f s)", std::max(0., displayUntil - Now())); }, [](int) { displayUntil = 0; }, [] { return displayUntil > 0; } };
+        put(Help(std::move(keep), L"Press this to keep it. Otherwise it goes back to how it was.")).press = true;
+        static const std::vector<int> fps = { 30, 60, 75, 90, 120, 144 };   // always one: without it the game heats the computer for nothing
+        put(Help(Choice(L"Frame rate limit", { L"30 fps", L"60 fps", L"75 fps", L"90 fps", L"120 fps", L"144 fps" }, [&c] { return IndexOf(fps, c.fps_limit); }, [&c](int i) { c.fps_limit = fps[size_t(i)]; }),
+                 L"The most frames per second the game draws."));
+        g_setTaken.insert(L"Display/Frame rate limit");
+        take(L"Display", L"Texture filtering", L"Texture filtering");
+        Row shadows{ L"Shadows", [] { return std::to_wstring(opt::Get(0xB8)); }, [](int dir) { opt::Send(dir > 0 ? opt::kShadowUp : opt::kShadowDown); } };
+        shadows.names = { L"Low", L"Good", L"Best" };
+        shadows.pick = [] { return int(opt::Get(0xB8)); };
+        shadows.value = [n = shadows.names] { const uint32_t i = opt::Get(0xB8); return i < 3 ? n[i] : std::wstring(); };
+        shadows.step = [](int dir) { const uint32_t i = opt::Get(0xB8); if (dir > 0 && i >= 2) { opt::Send(opt::kShadowDown); opt::Send(opt::kShadowDown); } else opt::Send(dir > 0 ? opt::kShadowUp : opt::kShadowDown); };
+        shadows.visible = opt::Here;
+        put(Help(std::move(shadows), L"How fine Santa's and the creatures' shadows are. Takes effect when you leave Settings."));
+        head(L"On-screen display");
+        if (Fps()) {
+            take(L"Interface", L"Scale", L"Size", {}, L"How large health, ammunition and the rest are drawn.");
+            take(L"Interface", L"Opacity", L"Opacity", {}, L"How solid they are drawn.");
+            take(L"Interface", L"Bar", L"Weapon list", {}, L"How long the list of weapons stays up after a change. 0: never shown.");
+            take(L"Interface", L"Damage direction", L"Damage direction", {}, L"Red marks round the middle show where a hit came from and which creature is about to attack.");
+            take(L"Interface", L"Hit markers", L"Hit markers", {}, L"A short mark in the middle when a shot hits.");
+            take(L"Interface", L"FPS counter", L"FPS counter");
+            take(L"Interface", L"Frame time graph", L"Frame time graph");
+            take(L"Interface", L"Mod info position", L"Display position");
+        } else {
+        take(L"On-screen info", L"Presents left", L"Presents left");
+        take(L"On-screen info", L"Level timer", L"Level timer");
+        take(L"On-screen info", L"Ranks", L"Rank at the exit", {}, L"S to D when a level is finished. Your best times and medals are kept either way.");
+        take(L"On-screen info", L"FPS counter", L"FPS counter");
+        take(L"On-screen info", L"Frame time graph", L"Frame time graph");
+        take(L"On-screen info", L"Mod info position", L"Display position");
+        }
+        head(L"Language");
+        Row language{ L"Game language", [] { return opt::Words(0x80 + opt::Language(), L"English"); }, [](int dir) { opt::NextLanguage(dir); } };
+        language.visible = [] { return opt::g_loaded; };
+        put(Help(std::move(language), L"The game's own texts. What the mod adds is in English. Takes effect when you leave Settings."));
+        };
+        const auto sound = [&] {
+        category(L"Sound", L"How loud everything is, and which music plays.");
+        head(L"Volume");
+        for (const auto& [row, label] : { std::pair{ L"Music", L"Music" }, { L"Effects", L"Effects" }, { L"Ambience", L"Ambience" }, { L"Voices", L"Voices" }, { L"Menu", L"Menu sounds" } }) {
+            SetItem& k = take(L"Volume", row, label, {}, L"Left and right for small steps, or drag it. A double click sets it back.");
+            k.row.value = [was = k.row.value] { const std::wstring s = was(); return s.empty() || s[0] != L'-' ? s : std::wstring(L"100%"); };   // -1: never touched
+        }
+        take(L"Volume", L"Mute music", L"Mute music", {}, L"Silences the music and keeps its volume for later.");
+        if (Fps()) {
+            head(L"Fighting");
+            take(L"Combat", L"Weapons", L"Weapons", {}, L"How loud your weapons are.");
+            take(L"Combat", L"Hits", L"Hits", {}, L"How loud it is when a shot hits.");
+            take(L"Combat", L"Pickups", L"Presents and boxes", {}, L"How loud it is when you take something.");
+            take(L"Combat", L"Sample", L"Listen to");
+            SetItem& play = take(L"Combat", L"Play sample", L"Play it");
+            play.press = true;
+        }
+        head(L"Music");
+        take(L"Soundtrack", L"Soundtrack", L"Soundtrack");
+        take(L"Soundtrack", L"Shuffle music", L"Shuffle");
+        take(L"Soundtrack", L"MIDI loudness", L"MIDI volume");
+        take(L"Soundtrack", L"Preview track", L"Preview track");
+        for (const auto& [row, label, word] : { std::tuple{ L"Stop preview", L"Stop preview", L"Stop" }, { L"Restart track", L"Restart track", L"Restart" } }) {
+            SetItem& k = take(L"Soundtrack", row, label);
+            k.press = true;
+            k.row.value = [w = std::wstring(word)] { return w; };
+        }
+        SetItem& playing = take(L"Soundtrack", L"Playing", L"Playing now");
+        playing.info = true;
+        playing.row.value = [] { return audio::music::TrackTitle(); };
+        };
+        if (Fps()) {
+#include "menu/front_settings_fps.inc"
+            return v;
+        }
 
         category(L"Play Style", L"The four choices, the same as before a level, and assists.");
         head(L"How you play");
@@ -232,62 +321,8 @@ std::vector<SetCategory>& SetCategories() {
         info(L"Present finder", L"Tab  /  LB", L"With Present Finder, under Play Style.");
         info(L"Checkpoint travel", L"E  /  Y", L"With Checkpoint Travel, under Play Style.");
 
-        category(L"Display", L"The picture, and what the mod shows on it.");
-        head(L"Picture");
-        take(L"Display", L"Window", L"Window mode");
-        Row size{ L"Resolution", [] { return std::to_wstring(opt::Get(0xA8)) + L" x " + std::to_wstring(opt::Get(0xAC)); }, [](int dir) { opt::Send(dir > 0 ? opt::kSizeUp : opt::kSizeDown); } };
-        // Borderless has the screen's own size, and a window may have one of its own, below.
-        size.visible = [&c] { return opt::Here() && c.window_mode != core::WindowMode::Borderless && !(c.window_mode == core::WindowMode::Windowed && c.width > 0); };
-        put(Help(std::move(size), L"Takes effect the next time the game starts."));
-        take(L"Display", L"Window size", L"Window size");
-        take(L"Display", L"Monitor", L"Monitor");
-        take(L"Display", L"Vertical sync", L"Vertical sync");
-        Row keep{ L"Keep these settings", [] { return Fmt(L"Keep (%.0f s)", std::max(0., displayUntil - Now())); }, [](int) { displayUntil = 0; }, [] { return displayUntil > 0; } };
-        put(Help(std::move(keep), L"Press this to keep it. Otherwise it goes back to how it was.")).press = true;
-        static const std::vector<int> fps = { 30, 60, 75, 90, 120, 144 };   // always one: without it the game heats the computer for nothing
-        put(Help(Choice(L"Frame rate limit", { L"30 fps", L"60 fps", L"75 fps", L"90 fps", L"120 fps", L"144 fps" }, [&c] { return IndexOf(fps, c.fps_limit); }, [&c](int i) { c.fps_limit = fps[size_t(i)]; }),
-                 L"The most frames per second the game draws."));
-        g_setTaken.insert(L"Display/Frame rate limit");
-        take(L"Display", L"Texture filtering", L"Texture filtering");
-        Row shadows{ L"Shadows", [] { return std::to_wstring(opt::Get(0xB8)); }, [](int dir) { opt::Send(dir > 0 ? opt::kShadowUp : opt::kShadowDown); } };
-        shadows.names = { L"Low", L"Good", L"Best" };
-        shadows.pick = [] { return int(opt::Get(0xB8)); };
-        shadows.value = [n = shadows.names] { const uint32_t i = opt::Get(0xB8); return i < 3 ? n[i] : std::wstring(); };
-        shadows.step = [](int dir) { const uint32_t i = opt::Get(0xB8); if (dir > 0 && i >= 2) { opt::Send(opt::kShadowDown); opt::Send(opt::kShadowDown); } else opt::Send(dir > 0 ? opt::kShadowUp : opt::kShadowDown); };
-        shadows.visible = opt::Here;
-        put(Help(std::move(shadows), L"How fine Santa's and the creatures' shadows are. Takes effect when you leave Settings."));
-        head(L"On-screen display");
-        take(L"On-screen info", L"Presents left", L"Presents left");
-        take(L"On-screen info", L"Level timer", L"Level timer");
-        take(L"On-screen info", L"Ranks", L"Rank at the exit", {}, L"S to D when a level is finished. Your best times and medals are kept either way.");
-        take(L"On-screen info", L"FPS counter", L"FPS counter");
-        take(L"On-screen info", L"Frame time graph", L"Frame time graph");
-        take(L"On-screen info", L"Mod info position", L"Display position");
-        head(L"Language");
-        Row language{ L"Game language", [] { return opt::Words(0x80 + opt::Language(), L"English"); }, [](int dir) { opt::NextLanguage(dir); } };
-        language.visible = [] { return opt::g_loaded; };
-        put(Help(std::move(language), L"The game's own texts. What the mod adds is in English. Takes effect when you leave Settings."));
-
-        category(L"Sound", L"How loud everything is, and which music plays.");
-        head(L"Volume");
-        for (const auto& [row, label] : { std::pair{ L"Music", L"Music" }, { L"Effects", L"Effects" }, { L"Ambience", L"Ambience" }, { L"Voices", L"Voices" }, { L"Menu", L"Menu sounds" } }) {
-            SetItem& k = take(L"Volume", row, label, {}, L"Left and right for small steps, or drag it. A double click sets it back.");
-            k.row.value = [was = k.row.value] { const std::wstring s = was(); return s.empty() || s[0] != L'-' ? s : std::wstring(L"100%"); };   // -1: never touched
-        }
-        take(L"Volume", L"Mute music", L"Mute music", {}, L"Silences the music and keeps its volume for later.");
-        head(L"Music");
-        take(L"Soundtrack", L"Soundtrack", L"Soundtrack");
-        take(L"Soundtrack", L"Shuffle music", L"Shuffle");
-        take(L"Soundtrack", L"MIDI loudness", L"MIDI volume");
-        take(L"Soundtrack", L"Preview track", L"Preview track");
-        for (const auto& [row, label, word] : { std::tuple{ L"Stop preview", L"Stop preview", L"Stop" }, { L"Restart track", L"Restart track", L"Restart" } }) {
-            SetItem& k = take(L"Soundtrack", row, label);
-            k.press = true;
-            k.row.value = [w = std::wstring(word)] { return w; };
-        }
-        SetItem& playing = take(L"Soundtrack", L"Playing", L"Playing now");
-        playing.info = true;
-        playing.row.value = [] { return audio::music::TrackTitle(); };
+        display();
+        sound();
         return v;
     }();
     return all;
@@ -301,7 +336,9 @@ void FillSettings(fr::View& p) {
     const SetItem* on = p.focus >= fr::kRow0 && p.focus - fr::kRow0 < int(g_setShown.size()) ? g_setShown[size_t(p.focus - fr::kRow0)] : nullptr;
     p.title = "Settings";
     p.cat = g_setCat;
-    p.hero = k.hero;
+    p.heroBeside = k.hero;
+    p.beside = k.beside;
+    p.besideName = p.beside == fr::kWeaponBeside ? shooter::math::Def(shooter::math::Gun(previewWeapon)).name : "";
     p.inLevel = game::InLevel();
     p.who = Cfg().plusSuit ? rendering::portraits::kSantaPlus : rendering::portraits::kSantaHD;
     p.cats.clear();
@@ -319,7 +356,7 @@ void FillSettings(fr::View& p) {
         d.now = r.pick ? r.pick() : -1;
         if (r.header) {
             d.kind = R::Head;
-            if (it.choice >= 0) { const int o = ch::Get(Cfg(), it.choice); d.value = o < 0 ? "Own" : Utf8(ch::At(it.choice).option[o].name); }
+            if (it.choice >= 0) { const int o = ChoiceNow(it.choice); d.value = o < 0 ? "Own" : Utf8(ChoiceAt(it.choice).option[o].name); }
         } else if (it.info) d.kind = R::Info;
         else if (it.cards) d.kind = R::Cards;
         else if (it.press || r.action || r.open) d.kind = R::Press;
@@ -423,7 +460,7 @@ bool OpenSettings(int category = -1) {
     g_setPause = game::InLevel();
     SetGameMenusEnabled(false);
     g_frontAt = Now();
-    PresetsBegin();
+    if (!Fps()) PresetsBegin();
     OneMixer();
     rendering::portraits::Warm();
     opt::Load();
@@ -436,7 +473,7 @@ bool OpenSettings(int category = -1) {
     Log("Settings opened (%s)", g_setPause ? "over a level" : "main menu");
     return true;
 }
-constexpr int kSetControls = 6;   // the Controls category
+int SetControls() { return Fps() ? 5 : 6; }   // the Controls category
 // The keys and the pointer in Settings; at: the pointer on the page. True: the frame is done.
 bool SettingsFrame(float px, float py, int over, int part, bool click, bool held, bool back, int turn) {
     static int drag = -1;
@@ -488,12 +525,14 @@ void CheckSettings() {
         L"Visuals & World/Effects", L"Visuals & World/Hit effects", L"Visuals & World/Shot trails", L"Visuals & World/Bullet holes", L"Visuals & World/Walls & items", L"Display/Keep changes",
         L"Visuals & World/Whole sky", L"Visuals & World/Mist tone", L"Visuals & World/Mist surface", L"Visuals & World/Valley floor", L"Visuals & World/Solid undersides", L"Visuals & World/Floating props", L"On-screen info/Chapter colours" };   // the last ones: always on (choices::KeepFixes)
     const auto& taken = g_setTaken;
+    const std::vector<std::wstring> own = { L"Scenery/World look", L"Scenery/Whole sky", L"Scenery/Mist tone", L"Scenery/Solid undersides", L"Scenery/Mist surface", L"Scenery/Valley floor", L"Scenery/Floating props",   // always as they should be
+                                            L"General/Original options", L"General/Startup menu", L"Combat/Creatures", L"Combat/Creatures fight", L"Combat/Extra creatures", L"Volume/Mute music" };
     int rows = 0;
     for (const auto& k : SetCategories()) for (const auto& i : k.items) rows += !i.row.header;
     for (const Page& p : Pages()) for (const Row& r : p.rows) {
         if (r.header) continue;
         const std::wstring at = std::wstring(p.name) + L"/" + r.label;
-        if (std::find(out.begin(), out.end(), p.name) != out.end() || std::find(out.begin(), out.end(), at) != out.end()) continue;
+        if (std::find(out.begin(), out.end(), p.name) != out.end() || std::find(out.begin(), out.end(), at) != out.end() || (Fps() && std::find(own.begin(), own.end(), at) != own.end())) continue;
         bool found = false;
         for (const auto& k : SetCategories()) for (const auto& i : k.items) found = found || (r.help && i.row.pick && r.pick && i.row.sliderValue == r.sliderValue && i.row.help && i.row.help() == r.help() && i.row.pick() == r.pick()) || (r.sliderValue && i.row.sliderValue == r.sliderValue);
         if (!found && !taken.count(at)) Log("Settings: not surely here: %s", Narrow(at).c_str());

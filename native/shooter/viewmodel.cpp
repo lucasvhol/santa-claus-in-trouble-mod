@@ -428,6 +428,13 @@ Crop PanelCrop() {
     return l.left ? Crop{ -1.f, 0.24f, -1.f, 0.29f } : Crop{ -0.24f, 1.f, -1.f, 0.29f };   // v97: as far as the muzzle (it was cut off at the middle)
 }
 bool PanelRect(float W, float H, Panel& p) {
+    if (menu::WeaponBox(W, H, p.x, p.y, p.w, p.h)) {   // inside a page: as large as its place allows, with the picture's own proportions
+        const Crop c = PanelCrop();
+        const float ratio = ((c.x1 - c.x0) * W) / ((c.y1 - c.y0) * H), w = std::min(p.w, p.h * ratio), h = w / ratio;
+        p = { std::floor(p.x + (p.w - w) * 0.5f), std::floor(p.y + (p.h - h) * 0.5f), std::floor(w), std::floor(h) };
+        return true;
+    }
+    if (menu::FrontScreen()) return false;   // behind such a page it is in his hands, as in play
     if (H < 1.f || (!menu::WeaponPanel() && (menu::BlizzardPage() <= 0 || !shooter::Active()))) return false;
     const Crop c = PanelCrop();
     const float edge = W * 0.5f + 0.472f * H, margin = 0.022f * H;
@@ -635,8 +642,10 @@ void Draw(IDirect3DDevice9* dev) {
         // Cool backdrop keeps pale cuffs and dark outlines legible.
         const LONG px = LONG(panel.x), py = LONG(panel.y), pw = LONG(panel.w), ph = LONG(panel.h), sky = ph * 46 / 100;
         const D3DRECT top{ px, py, px + pw, py + sky }, low{ px, py + sky, px + pw, py + ph };
-        dev->Clear(1, &top, D3DCLEAR_TARGET, D3DCOLOR_XRGB(31, 49, 87), 1.f, 0);
-        dev->Clear(1, &low, D3DCLEAR_TARGET, D3DCOLOR_XRGB(57, 86, 128), 1.f, 0);
+        if (!menu::WeaponInPage()) {   // (a page has drawn what is behind it)
+            dev->Clear(1, &top, D3DCLEAR_TARGET, D3DCOLOR_XRGB(31, 49, 87), 1.f, 0);
+            dev->Clear(1, &low, D3DCLEAR_TARGET, D3DCOLOR_XRGB(57, 86, 128), 1.f, 0);
+        }
         vp = D3DVIEWPORT9{ DWORD(px), DWORD(py), DWORD(pw), DWORD(ph), 0.f, 1.f };
         dev->SetViewport(&vp);
     }

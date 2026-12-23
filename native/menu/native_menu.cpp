@@ -788,7 +788,7 @@ std::wstring HelpersNow(const core::ModConfig& c) {
 enum class Branch { Root, Platform, Blizzard };
 Branch branch = Branch::Root;
 bool Combined() { return !Cfg().fpsShell && Cfg().edition==0 && core::HasBlizzard(Cfg()); }
-bool FrontMode() { return !core::kDefinitive && Cfg().edition == 1 && !Cfg().fpsShell; }   // the way into a level in front.inc
+bool FrontMode() { return !core::kDefinitive && (Cfg().edition == 1 || Cfg().fpsShell); }   // the way into a level in front.inc: Rewrapped alone, or Blizzard alone
 bool FrontCommand(int cmd);
 bool OpenFront(int screen);
 void CloseFront(bool save);
@@ -3492,6 +3492,7 @@ void AddButtonToFocusOrder() {
     if(Combined())sites[0].own={"Blizzard"};
     if (!core::HasBlizzard(Cfg()) && sites[0].own.size() == 2) sites[0].own.pop_back();   // v64: no such button
     if (FrontMode()) sites[0].own = { "Coop", "GoOn", "GoOnInfo", "Extras", "ExtrasBack" };
+    if (Cfg().fpsShell) sites[0].own.erase(sites[0].own.begin());   // Blizzard is played alone
     if (core::kDefinitive) sites[0].own = { "ModOptions", "Coop", "GoOn", "GoOnInfo", "Extras", "ExtrasBack", "AddGames", "ExtrasHead" };
     for (size_t i = 0; i < sites.size(); ++i) {
         const Site& s = sites[i];
@@ -4449,10 +4450,25 @@ static void DragWeaponView(){
 
 int PreviewWeapon() { return previewWeapon; }
 int PreviewMotion() { return Combined() && g_cat==14 && g_view==View::Page ? previewMotion : 0; }   // v91: one list, its Motion rows set it
+#ifndef SCIT_DEFINITIVE_BUILD
+bool WeaponInPage() { return g_front && g_view3.beside == front::kWeaponBeside && !g_view3.peek; }
+bool WeaponBox(float W, float H, float& x, float& y, float& w, float& h) {
+    if (!WeaponInPage()) return false;
+    const front::Fit f = front::FitTo(W, H);
+    const front::Box b = front::WeaponPlace(g_view3);
+    x = f.x + b.x * f.scale; y = f.y + b.y * f.scale; w = b.w * f.scale; h = b.h * f.scale;
+    return true;
+}
+#else
+bool WeaponInPage() { return false; }
+bool WeaponBox(float, float, float&, float&, float&, float&) { return false; }
+#endif
 bool WeaponPanel() {
+    if (WeaponInPage()) return true;
     return g_open && g_view == View::Page && (Cfg().fpsShell ? g_cat==3 : Combined() && g_cat==14);
 }
 int BlizzardPage() {
+    if (g_front && Cfg().fpsShell) return game::InLevel() ? 1 : 0;   // its weapon stays in the picture behind its own pages
     if (!g_open || g_view != View::Page || !g_fromPause || !game::InLevel()) return 0;
     const bool crosshair = wcscmp(Pages()[size_t(g_page)].name, L"Crosshair") == 0;
     if (Cfg().fpsShell) return g_cat == 2 || g_cat == 3 || g_cat == 4 ? (crosshair ? 2 : 1) : 0;
@@ -4580,8 +4596,14 @@ bool StartLevel(int episode, int level) {
 void BindTick() {
     if (g_bindAction < 0) return;
     namespace bk = core::bkeys;
+#ifndef SCIT_DEFINITIVE_BUILD
+    const bool front = g_front == front::kSettings;
+    const auto end = [front] { g_bindAction = -1; g_bindDone = Now(); g_helpFor = -2; if (front) FillFront(); else Refresh(); };
+#else
+    const bool front = false;
     const auto end = [] { g_bindAction = -1; g_bindDone = Now(); g_helpFor = -2; Refresh(); };
-    if (!g_open || g_view != View::Page) { g_bindAction = -1; return; }
+#endif
+    if (!front && (!g_open || g_view != View::Page)) { g_bindAction = -1; return; }
     int down = 0;
     for (int vk = 1; vk <= 0xFE && !down; ++vk) {
         if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) continue;   // the sided ones come after them
@@ -4617,13 +4639,19 @@ void OnFrame() {
         GetWindowThreadProcessId(GetForegroundWindow(),&owner);
         if(owner==GetCurrentProcessId()){
             for(int i=0;i<8;i++)if(GetAsyncKeyState('1'+i)&0x8000){
-                if(i!=previewWeapon){previewWeapon=i;Refresh();}
+                if(i!=previewWeapon){
+                    previewWeapon=i;
+#ifndef SCIT_DEFINITIVE_BUILD
+                    if(g_front)FillFront();else
+#endif
+                    Refresh();
+                }
                 break;
             }
         }
     }
     if(rehearsalPage>=0) {
-        if(!g_open || g_view!=View::Page || g_page!=rehearsalPage) { shooter::Rehearse(-1); rehearsalPage=-1; }
+        if(g_front ? g_front!=front::kSettings : !g_open || g_view!=View::Page || g_page!=rehearsalPage) { shooter::Rehearse(-1); rehearsalPage=-1; }
         else shooter::StepRehearsal();
     }
     // v11: a live page (Co-op) shows changes as they happen.

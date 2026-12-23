@@ -68,6 +68,8 @@ bool PlayScreen(PlayDraw& out);
 int PreviewWeapon();
 int PreviewMotion();
 bool WeaponPanel();
+bool WeaponInPage();                 // Blizzard's Settings and Before You Go show the weapon inside their page (front.hpp)
+bool WeaponBox(float W, float H, float& x, float& y, float& w, float& h);
 int BlizzardPage();
 // "Try it": the seconds left before the settings come back; 0 when none is running.
 float TryLeft();

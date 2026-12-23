@@ -236,7 +236,7 @@ static bool ReadChoice(ModConfig& c, const std::string& key, const std::string& 
     else if (key == "classic_row") c.classic_row = ParseBool(val, &ok);
     else if (key == "extra_levels") c.extra_levels = ParseBool(val, &ok);
     else if (key == "last_set") c.last_set = std::clamp(ParseInt(val, &ok), 0, 8);
-    else if (key == "last_chapter") c.last_chapter = std::clamp(ParseInt(val, &ok), -1, 5);
+    else if (key == "last_chapter") c.last_chapter = std::clamp(ParseInt(val, &ok), -1, 6);
     else if (key == "last_level") c.last_level = std::clamp(ParseInt(val, &ok), 0, 3);
     else if (key == "pit_rescue") c.pit_rescue = ParseBool(val, &ok);
     else return false;
@@ -280,7 +280,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             else if (key == "hero") res.config.hero = std::clamp(ParseInt(val, &ok), 0, 2);
             else if (key == "santa_look") res.config.santa_look = std::clamp(ParseInt(val, &ok), 0, 2);
             else if (key == "last_set") res.config.last_set = std::clamp(ParseInt(val, &ok), 0, 8);
-            else if (key == "last_chapter") res.config.last_chapter = std::clamp(ParseInt(val, &ok), -1, 5);
+            else if (key == "last_chapter") res.config.last_chapter = std::clamp(ParseInt(val, &ok), -1, 6);
             else if (key == "last_level") res.config.last_level = std::clamp(ParseInt(val, &ok), 0, 3);
             else if (key == "hd_levels") res.config.hd_levels = ParseBool(val, &ok);
             else if (key == "rosso_look") res.config.rosso_look = std::clamp(ParseInt(val, &ok), 0, 1);

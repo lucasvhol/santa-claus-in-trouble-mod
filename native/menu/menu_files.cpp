@@ -133,7 +133,8 @@ bool PatchStrings(const std::string& in, std::string& out, uint32_t& newId, uint
     if (!newId || !modeId) { note = "main.ctx: no free string id"; return false; }
 
     std::string header = in.substr(0, 16), table, data;
-    const uint32_t own = edition==6 ? 4 : core::kDefinitive && edition==4 ? 7 : 0;   // "Co-op" and the others of the mod's own main menu
+    const bool lone=edition==6 || edition==7;   // one of the two mods alone, with the main menu of front.inc
+    const uint32_t own = lone ? 4 : core::kDefinitive && edition==4 ? 7 : 0;   // "Co-op" and the others of the mod's own main menu
     PutU32(header, 4, per + (edition>=4?6+own:fps?4:2));
     if(fps) PutU32(header,8,maxId+(edition>=4?4+own:2));
     for (auto& l : langs) {
@@ -168,7 +169,7 @@ bool PatchStrings(const std::string& in, std::string& out, uint32_t& newId, uint
             unsigned id=maxId;
             const std::vector<std::u16string> words=core::kDefinitive
                 ?std::vector<std::u16string>{u"Restart Level",u"Controls",u"Play",u"Characters",u"Co-op",u"Continue",u"Start Game",u"Extras",u"Back",u"Add Your Old Games",u" "}
-                :std::vector<std::u16string>{edition==6?u"Restart Level":u"Restart level",u"Controls",edition==5?u"Play Platform":u"Play",edition==5?u"Platform setup":u"Game Modes",u"Co-op",u"Continue",u"Extras",u"Back"};
+                :std::vector<std::u16string>{lone?u"Restart Level":u"Restart level",u"Controls",edition==5?u"Play Platform":u"Play",edition==5?u"Platform setup":u"Game Modes",u"Co-op",u"Continue",u"Extras",u"Back"};
             for(const std::u16string& text:words){
                 if((edition==3 && id==maxId+2) || id==maxId+4+own)break;
                 data+=Le32(++id)+Le32(uint32_t(text.size()));
@@ -475,7 +476,7 @@ MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui
     const uint16_t pauseY = uint16_t(y(help) + 2 * 62);
     std::string mainBtn = CloneButton(cui, credits, "ModOptions", uint16_t(y(credits) + 64), r.string_id, kCmdModOptionsMain);
     uint32_t mainAdded = 1;
-    if (edition != 1 && edition!=4 && edition!=6) {   // v54: one more row, for the shooter mode, right under New Game. Eight buttons 56 apart take the place of seven 64 apart.
+    if (edition != 1 && edition!=4 && edition!=6 && edition!=7) {   // v54: one more row, for the shooter mode, right under New Game. Eight buttons 56 apart take the place of seven 64 apart.
         Button start, boards, options, mainHelp, mainQuit;
         const bool all = FindButton(cui, mainW, "NewGame", start) && FindButton(cui, mainW, "Leaderboards", boards) &&
                          FindButton(cui, mainW, "Options", options) && FindButton(cui, mainW, "Help", mainHelp) &&
@@ -519,7 +520,7 @@ MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui
             const bool both=core::kDefinitive && edition==4;
             // The mod's own main menu: Continue with the last level under it, then the others (Rewrapped's 64 apart, the Definitive edition's
             // six 57 apart); Extras has a page of its own in the same place.
-            const bool front=edition==6;
+            const bool front=edition==6 || edition==7, together=edition==6;   // Blizzard (7) has no Co-op
             const auto id=U32(ctx,8)-(front?4:both?7:0);
             const int down=both?56:0;
             if(!patch("MainMenu","NewGame",front?279:both?268:164,both?id+3:front?0:id-1,0) ||
@@ -543,20 +544,20 @@ MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui
             if(!FindButton(cui,FindWindow(cui,"MainMenu"),"Credits",credit))return r;
             PutU16(cui,credit.after+4,uint16_t(444+down));
             if(front){
-                static constexpr struct { const char* name; int y; } rows[]={{"Options",407},{"Leaderboards",200},{"Help",272},{"Credits",344},{"QuitGame",535}};
+                static constexpr struct { const char* name; int y; } rows[]={{"Options",0},{"Leaderboards",200},{"Help",272},{"Credits",344},{"QuitGame",1}};
                 const auto main=FindWindow(cui,"MainMenu");
                 for(const auto& row:rows){
                     Button b;
                     if(!FindButton(cui,main,row.name,b))return r;
-                    PutU16(cui,b.after+4,uint16_t(row.y));
+                    PutU16(cui,b.after+4,uint16_t(row.y>1?row.y:(row.y?471:343)+(together?64:0)));   // 0, 1: below Co-op, when it is there
                 }
                 Button last;
                 if(!FindButton(cui,main,"Credits",last))return r;
                 const uint16_t x=U16(cui,last.after+2),w=U16(cui,last.after+6);
-                cui.insert(last.end,CloneButton(cui,last,"Coop",343,id+1,kCmdCoopMain)+CloneButton(cui,last,"GoOn",154,id+2,kCmdGoOn)+
-                    CloneButton(cui,last,"Extras",471,id+3,kCmdExtras)+CloneButton(cui,last,"ExtrasBack",416,id+4,kCmdExtrasBack)+
+                cui.insert(last.end,(together?CloneButton(cui,last,"Coop",343,id+1,kCmdCoopMain):std::string())+CloneButton(cui,last,"GoOn",154,id+2,kCmdGoOn)+
+                    CloneButton(cui,last,"Extras",together?471:407,id+3,kCmdExtras)+CloneButton(cui,last,"ExtrasBack",416,id+4,kCmdExtrasBack)+
                     Element(2,0x01,10,1,3,"GoOnInfo",x,206,w,26,kRandomNameId,0,0xFFFFFFFF,0));
-                PutU32(cui,main,U32(cui,main)+5);
+                PutU32(cui,main,U32(cui,main)+(together?5:4));
             }
             if(both){
                 static constexpr struct { const char* name; int y; } rows[]={{"ModOptions",382},{"Options",439},{"Leaderboards",196},{"Help",262},{"Credits",328},{"QuitGame",553}};

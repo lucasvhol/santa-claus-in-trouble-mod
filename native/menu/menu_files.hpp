@@ -78,7 +78,7 @@ struct MenuFilesResult {
 };
 
 // Pure data transform (unit-tested): original ctx + cui in, edited copies out.
-// edition (v64, core::ModConfig): 1 has no Blizzard button in the main menu. 6: the platform mod alone, with Continue and Co-op (front.inc).
+// edition (v64, core::ModConfig): 1 has no Blizzard button in the main menu. 6: the platform mod alone, with Continue and Co-op (front.inc); 7: Blizzard alone, the same without Co-op.
 MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui_in, std::string& ctx_out, std::string& cui_out, int edition = 0);
 
 // Reads one file out of a PKBE archive without loading the whole archive.

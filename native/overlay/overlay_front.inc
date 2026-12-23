@@ -75,6 +75,16 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
         if (kind == 0) { R(-7, -10, 2.2f, 20); R(-4, -9, 8, 10); T(3.9f, -9, 11, -9, 3.9f, 1); T(3.9f, -4, 11, 1, 3.9f, 1); }
         else if (kind == 1) { R(-9, -4, 8, 4); R(1, -4, 8, 4); R(-8, 1, 7, 9); R(1, 1, 7, 9); C(-3.6f, -7, 3.2f, ink); C(3.6f, -7, 3.2f, ink); C(-3.6f, -7, 1.3f, hole); C(3.6f, -7, 1.3f, hole); }
         else if (kind == 2) { C(-7.5f, -1, 2.7f, ink); C(-2.8f, -6.4f, 2.9f, ink); C(2.8f, -6.4f, 2.9f, ink); C(7.5f, -1, 2.7f, ink); C(-2.4f, 5, 4.2f, ink); C(2.4f, 5, 4.2f, ink); C(0, 2.4f, 3.8f, ink); }
+        else if (v.fps) for (int i = 0; i < 3; ++i) {   // a snowflake
+            const float a = 1.0472f * float(i) + 0.5236f, x = std::cos(a), y = std::sin(a), t = 1.3f;
+            T(x * 10 - y * t, y * 10 + x * t, x * 10 + y * t, y * 10 - x * t, -x * 10 - y * t, -y * 10 + x * t);
+            T(x * 10 + y * t, y * 10 - x * t, -x * 10 + y * t, -y * 10 - x * t, -x * 10 - y * t, -y * 10 + x * t);
+            for (const float e : { 1.f, -1.f }) for (const float q : { 1.f, -1.f }) {   // the two short arms near each end
+                const float fx = x * 5.2f * e, fy = y * 5.2f * e, gx = std::cos(a + 0.86f * q) * 4.4f * e, gy = std::sin(a + 0.86f * q) * 4.4f * e, nx = -gy * 0.24f, ny = gx * 0.24f;
+                T(fx + nx, fy + ny, fx - nx, fy - ny, fx + gx + nx, fy + gy + ny);
+                T(fx - nx, fy - ny, fx + gx - nx, fy + gy - ny, fx + gx + nx, fy + gy + ny);
+            }
+        }
         else { C(0, 0, 10, ink); C(0, 0, 7.2f, hole); R(-1.1f, -5.5f, 2.2f, 7); R(-1.1f, -0.6f, 5.6f, 2.2f); }
         UseTex(atlas_);
     };
@@ -120,6 +130,7 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
 
     // A dot and whether scores count, and what is in the way below it. right: against the right side of its place.
     const auto board = [&](const fr::Box& at, bool right) {
+        if (v.board.empty()) return;
         const auto b = place(at);
         const float px = shrink(21.f * u, b.w - 32.f * u, v.board), low = shrink(18.f * u, b.w - 32.f * u, v.boardWhy), r = 7.5f * u;
         const float w = std::max(wide(px, v.board), v.boardWhy.empty() ? 0.f : wide(low, v.boardWhy)) + 30.f * u;
@@ -390,7 +401,25 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
             RoundRect(b.x, b.y, b.w, b.h, b.w * 0.5f, 0x60b8a48f);
             RoundRect(b.x, y, b.w, thumb, b.w * 0.5f, kRed);
         }
-        if (v.hero) {   // Santa as these settings make him
+        if (v.beside) {   // the weapon (shooter/viewmodel.cpp draws it over this frame) or the crosshair
+            const auto b = place(fr::kShow);
+            const float r = 16.f * u;
+            edge(b, false, r);
+            RoundRect(b.x, b.y, b.w, b.h, r, 0xff1f3157, 0xff395680);
+            if (v.beside == fr::kCrossBeside) {
+                if (IDirect3DTexture9* t = rendering::banners::Get(device, rendering::banners::kWoods, -6, false, int(b.w), int(b.h), r)) {
+                    UseTex(t);
+                    QuadRaw(b.x, b.y, b.x + b.w, b.y + b.h, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
+                    UseTex(atlas_);
+                }
+                DrawCross(cfg, std::round(b.x + b.w * 0.5f), std::round(b.y + b.h * 0.5f), (0.5f + 0.5f * std::sin(float(Now()) * 2.4f)) * 16.f * H / 1080.f, H);
+            } else {
+                middle(24.f * u, b.x + b.w * 0.5f, b.y + b.h + 28.f * u, v.besideName, kInk);
+                middle(19.f * u, b.x + b.w * 0.5f, b.y + b.h + 56.f * u, "1 to 8: another weapon", kSoft);
+                UseTex(atlas_);
+            }
+        }
+        if (v.heroBeside) {   // Santa as these settings make him
             const auto b = place(fr::kSetHero);
             const float r = 16.f * u, floor = b.y + b.h - 34.f * u, side = 470.f * u, cx = b.x + b.w * 0.5f;
             edge(b, false, r);
@@ -493,8 +522,9 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
             UseTex(atlas_);
         } else RoundRect(b.x, b.y, b.w, b.h, r, 0xff17284e, 0xff35507e);
         const float side = 398.f * u, cx = b.x + b.w * 0.5f;
-        RoundRect(cx - side * 0.2f, floor - 18.f * u, side * 0.4f, 16.f * u, 8.f * u, 0x50202028);
-        if (IDirect3DTexture9* p = rendering::portraits::Get(device, v.who, true, cfg)) {
+        const bool weapon = v.beside == fr::kWeaponBeside;   // drawn over this frame afterwards
+        if (!weapon) RoundRect(cx - side * 0.2f, floor - 18.f * u, side * 0.4f, 16.f * u, 8.f * u, 0x50202028);
+        if (IDirect3DTexture9* p = weapon ? nullptr : rendering::portraits::Get(device, v.who, true, cfg)) {
             UseTex(p);
             QuadRaw(cx - side * 0.5f, floor - side + 46.f * u, cx + side * 0.5f, floor + 46.f * u, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
             UseTex(atlas_);
@@ -502,15 +532,15 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
         RoundRect(b.x, floor, b.w, foot, r, kOlive, kOliveDeep);
         Rect(b.x, floor, b.w, r, kOlive);
         Rect(b.x, floor, b.w, 3.f * u, kOliveDeep);
-        middle(30.f * u, cx, floor + foot * 0.53f, "Santa", kCream);
+        middle(30.f * u, cx, floor + foot * 0.53f, v.hero, kCream);
         UseTex(atlas_);
     }
-    for (const auto& [box, id, label] : { std::tuple{ fr::kGraphicsBox, int(fr::kGraphics), "Graphics" }, { fr::kCamBox, int(fr::kCam), "Camera" } }) {
+    for (const auto& [box, id, label] : { std::tuple{ fr::kGraphicsBox, int(fr::kGraphics), v.side[0].label }, { fr::kCamBox, int(fr::kCam), v.side[1].label } }) {
         const auto b = place(box);
         left(23.f * u, place(fr::kHero).x + 2.f * u, b.y + b.h * 0.5f, label, v.focus == id ? kRed : kInk);
     }
-    options(fr::kGraphicsBox, { "Original", "Rewrapped" }, nullptr, v.graphics, v.focus == fr::kGraphics);
-    options(fr::kCamBox, { "Original", "Free", "First Person" }, nullptr, v.cam, v.focus == fr::kCam);
+    options(fr::kGraphicsBox, v.side[0].name, nullptr, v.side[0].now, v.focus == fr::kGraphics);
+    options(fr::kCamBox, v.side[1].name, nullptr, v.side[1].now, v.focus == fr::kCam);
     {
         const auto b = place(fr::kCard);
         banner(b, v.card.scene, v.card.seed, v.card.day, false, v.card.here, 14.f * u);
@@ -526,7 +556,7 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
         const auto b = place(fr::ChoiceLabel(i));
         const bool on = v.focus == fr::kChoice0 + i;
         const float cy = b.y + b.h * (k.now < 0 ? 0.36f : 0.5f);
-        left(30.f * u, b.x, cy, k.label, on ? kRed : kInk);
+        left(shrink(30.f * u, b.w - 10.f * u, k.label), b.x, cy, k.label, on ? kRed : kInk);
         if (k.now < 0) left(20.f * u, b.x, b.y + b.h * 0.74f, "Own", kOliveDeep);
         UseTex(atlas_);
         options(fr::ChoiceBox(i), k.name, &k.line, k.now, on);
@@ -555,7 +585,7 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
         UseTex(atlas_);
     }
     button(fr::kBackBox, "Back", v.focus == fr::kBack, false, false, 27.f);
-    button(fr::kOriginalBox, "All Original", v.focus == fr::kOriginal, false, false, 27.f);
+    button(fr::kOriginalBox, v.all, v.focus == fr::kOriginal, false, false, 27.f);
     {
         const auto b = place(fr::kStartBox);
         const bool on = v.focus == fr::kStart, off = v.startOff;
@@ -572,7 +602,7 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
 // The mod's own title in the place of the game's, in the main menu.
 void OverlayRenderer::DrawOwnTitle(IDirect3DDevice9* device, float H) {
     float aspect = 1.f;
-    IDirect3DTexture9* t = rendering::logos::Get(device, rendering::logos::kRewrapped, aspect);
+    IDirect3DTexture9* t = rendering::logos::Get(device, core::PluginMain::Instance().UserConfig().fpsShell ? rendering::logos::kBlizzard : rendering::logos::kRewrapped, aspect);
     if (!t) return;
     const float k = H / 1080.f, x = std::round(18.f * k), y = std::round(12.f * k), w = std::round(820.f * k), h = std::round(w / aspect);
     UseTex(t);

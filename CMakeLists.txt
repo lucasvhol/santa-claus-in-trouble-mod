@@ -11,11 +11,17 @@ if(SCIT_DEFINITIVE)
 endif()
 # v69: ON builds Blizzard's own project: the first-person mod alone, with its own settings file and log.
 option(SCIT_BLIZZARD "Build the first-person mod alone" OFF)
+if(SCIT_BLIZZARD)   # it counts its own versions too
+    set(SCIT_VERSION "0.1.0-beta.2")
+endif()
 set(SCIT_VERSION_NUMS "1,0,0,1")
 set(SCIT_RC_PRODUCT "Santa Claus in Trouble: Rewrapped")
 if(SCIT_DEFINITIVE)
     set(SCIT_VERSION_NUMS "0,2,0,1")
     set(SCIT_RC_PRODUCT "Double Trouble Deluxe")
+elseif(SCIT_BLIZZARD)
+    set(SCIT_VERSION_NUMS "0,1,0,2")
+    set(SCIT_RC_PRODUCT "Santa Claus in Trouble: Blizzard")
 endif()
 
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
@@ -77,6 +83,7 @@ scit_embed_binary(${CMAKE_CURRENT_SOURCE_DIR}/third_party/inika/Inika-Bold.ttf k
 scit_embed_binary(${CMAKE_CURRENT_SOURCE_DIR}/native/resources/pictures/title.dds kPictureTitle ${SCIT_GEN_DIR}/picture_title.h)
 scit_embed_binary(${CMAKE_CURRENT_SOURCE_DIR}/native/resources/pictures/graphics_original.dds kPictureOriginal ${SCIT_GEN_DIR}/picture_original.h)
 scit_embed_binary(${CMAKE_CURRENT_SOURCE_DIR}/native/resources/pictures/graphics_rewrapped.dds kPictureRewrapped ${SCIT_GEN_DIR}/picture_rewrapped.h)
+scit_embed_binary(${CMAKE_CURRENT_SOURCE_DIR}/native/resources/pictures/title_blizzard.dds kPictureBlizzard ${SCIT_GEN_DIR}/picture_blizzard.h)
 
 # v9 Random chapter: level files, walk graph, generator, mesh reader, occlusion baker (no game access).
 add_library(scit_random STATIC
