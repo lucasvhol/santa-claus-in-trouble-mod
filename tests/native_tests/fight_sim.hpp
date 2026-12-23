@@ -68,7 +68,8 @@ static Fight3 FightThree(int level, int style, int before, int fights, Kind3 kin
     Fight3 all;
     constexpr float kSees = 0.36f;
     struct Foe : SimFoe { gd::Temper temper; int hp = 0; float pushed = -9.f, second = -1.f; bool down = false; float signAt = -9.f; bool tried = false; float soundAt = -9.f; bool been = false; br::V was{}; };
-    struct Ball { sm::V3 pos, vel; float age = 0.f; int cost = 16; };
+    struct Ball { sm::V3 pos, vel; float age = 0.f; int cost = 16; bool red = false, tried = false; };
+    unsigned thrown = 0;                 // v120
     for (int n = 0; n < fights; ++n) {
         Foe foe[3];
         for (int i = 0; i < 3; ++i) {
@@ -135,7 +136,7 @@ static Fight3 FightThree(int level, int style, int before, int fights, Kind3 kin
                     if (role == en::Role::Rusher) r.rushFrom = 14.f;
                     r.stride = r.weave = 0.f;
                     if (role == en::Role::Leaper && f.temper.Angry()) { static constexpr float kWas[4] = { 0.f, 6.f, 8.5f, 11.f }; r.rushFrom = kWas[level]; r.rushTurn = 0.8f; }
-                } else { arrive.Tell(&f, r, level); r.hush = !turns.May(); }
+                } else { arrive.Tell(&f, r, level); r.hush = !turns.May() || !arrive.Free(&f, gd::BallIn(at, level), gd::kApart[level]); }
                 if (before == 2) { r.lead = r.press = 0.f; r.fix = br::kFixTime; }
                 if (angry && !f.temper.Angry() && r.attackers > 1) --r.attackers;
                 r.deferAttack = gap > 0.f;
@@ -175,7 +176,13 @@ static Fight3 FightThree(int level, int style, int before, int fights, Kind3 kin
                     const float dx = to.x - from.x, dz = to.z - from.z, l = std::max(0.5f, std::hypot(dx, dz)), tt = l / v;
                     for (int k = fan ? -1 : 0; k <= (fan ? 1 : 0); ++k) {
                         const float c = std::cos(float(k) * 0.227f), sn = std::sin(float(k) * 0.227f);
-                        balls.push_back({ from, { (dx * c - dz * sn) / l * v, (to.y - from.y) / tt + 1.5f * tt, (dx * sn + dz * c) / l * v }, 0.f, fan ? 12 : role == en::Role::Brute ? (before ? 30 : 22) : role == en::Role::Leaper ? 14 : 16 });
+                        balls.push_back({ from, { (dx * c - dz * sn) / l * v, (to.y - from.y) / tt + 1.5f * tt, (dx * sn + dz * c) / l * v }, 0.f,
+                            before ? (fan ? 12 : role == en::Role::Brute ? 30 : role == en::Role::Leaper ? 14 : 16)
+                                   : fan ? gd::kBallFan : role == en::Role::Brute ? gd::kBallBig : role == en::Role::Leaper ? gd::kBallSmall : gd::kBall });
+                        if (!before && k <= (fan ? -1 : 0)) {
+                            balls.back().red = role == en::Role::Brute || (!fan && gd::RedBall(level, ++thrown));
+                            if (!again) arrive.Add(reinterpret_cast<const void*>(uintptr_t(1 + (thrown & 63u))), tt);
+                        }
                     }
                 }
                 f.GameStep(dt);
@@ -200,6 +207,14 @@ static Fight3 FightThree(int level, int style, int before, int fights, Kind3 kin
                 b.vel.y -= 3.f * dt; b.age += dt;
                 b.pos = sm::Add(b.pos, sm::Mul(b.vel, dt));
                 bool gone = b.age > 5.f || b.pos.y < 0.f;
+                if (style == 2 && !before && !b.tried) {   // v120: heard half a second before it is there: he parries a blue one, two of three, and dashes out of a red one's way
+                    const gd::Pass on = gd::Passing({ b.pos.x - me.x, 0.f, b.pos.z - me.z }, { b.vel.x - vel.x, 0.f, b.vel.z - vel.z });
+                    if (on.miss < gd::kBallNear && on.in < gd::kBallHeard - 0.3f) {
+                        b.tried = true;
+                        if (!b.red) gone = roll() < 0.65f;
+                        else if (dash < 0.f && dashRest <= 0.f) { dash = 0.f; dashRest = 0.9f; safe = 0.2f; dashWay = { 0.f, 0.f, me.z > 0.f ? -1.f : 1.f }; }
+                    }
+                }
                 for (float h : { 0.45f, 1.2f }) if (!gone && sm::Len(sm::Sub(b.pos, { me.x, high + h, me.z })) < 0.64f + 0.12f) {
                     gone = true;
                     if (protect <= 0.f && safe <= 0.f) { ++all.balls; const int cost = en::TouchAt(b.cost, level); all.damage += cost; health -= float(cost); protect = sm::kProtect; }

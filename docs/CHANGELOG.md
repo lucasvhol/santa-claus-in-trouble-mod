@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.0-beta.7: Rewrapped
+
+- **Restart works again** (pause menu). It had done nothing for a long time: the game undid the start of the level at once.
+- **Wall jumps look right** (Moves: Reindeer). Santa slides down a wall with a pose of his own, turns away from it in one smooth movement when he
+  jumps off, and stays turned: the stick, which still points at the wall, used to turn him back in the next picture. Running along a wall he keeps his
+  own run and leans off it, once for each wall until he lands. Climbing up a ledge no longer ends with a landing.
+- **Naughty creatures are fairer, and what they do counts**:
+  - A hit by one of their attacks on the ground (a troll's ring of snow, icicles, fire, quills, a rolling snowball, a raven's dive) now costs a bell or a
+    life, as their touch does. It only pushed Santa back.
+  - They look at him for a moment first, there are at least four and a half seconds between two such attacks, and nobody else strikes meanwhile. The one
+    that made it stands still afterwards: your turn.
+  - A troll's ring shows for twice as long, is slower and does not reach as far. Snowballs lie there before they roll, three thrown in a row come one by one,
+    and a charge is never there sooner than a second after its first sign.
+  - A raven stops aiming earlier, with a sound, and its body no longer hits him on the way down.
+  - On a moving platform, and just after it, they leave him alone and make room where he steps off.
+  - A hit costs one bell, not two: the creature that made it steps back before its touch counts again.
+- **No more flicker** where snowy walls and castle pieces of the scenery lay in the same place, and where scenery stood behind smoke or glow.
+
 ## 1.0.0-beta.6: Rewrapped
 
 - The mod is called **Rewrapped** now (it was SCIT HD Enhanced). Its files and settings keep their names, so nothing has to be set again.

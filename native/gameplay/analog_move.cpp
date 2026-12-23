@@ -185,6 +185,12 @@ void Frame() {
         g_forward = g_sx * wallX + g_sz * wallZ > 0.5f;
         return;
     }
+    // v120: a wall has his facing (moves.cpp turns him): the stick only says whether he goes on. The camera waits.
+    float faceX = 0.f, faceZ = 0.f;
+    if (moves::FaceHeld(faceX, faceZ)) {
+        g_forward = m > 0.2f && ((faceX == 0.f && faceZ == 0.f) || g_sx * faceX + g_sz * faceZ > 0.15f);
+        return;
+    }
     if (m > 0.2f) {
         const float target = g_camYaw + std::atan2(lx, ly) / kDeg;
         const float diff = Wrap(target - yaw);

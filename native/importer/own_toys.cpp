@@ -712,6 +712,9 @@ std::string CastleWall() {   // 9 m of wall along x, 2 m thick; 0 = its walk, 30
         m.Flat({ x - s * 0.55f, -4.2f, s * 1.03f }, { x + s * 0.55f, -4.2f, s * 1.03f }, { x + s * 0.55f, -6.4f, s * 1.03f }, { x - s * 0.55f, -6.4f, s * 1.03f }, At(kWindow), { 0, 0, s });
         m.Box({ x - 0.66f, -6.55f, s * 1.1f - 0.16f }, { x + 0.66f, -6.4f, s * 1.1f + 0.16f }, 0.03f, At(kSnow), At(kSnow), At(kSnow));
     }
+    // v120: walls in a row stand 8 m apart and overlap by a metre, in one plane: their stones flickered through each other. Now a wall is
+    // 5 cm thinner and 3 cm lower at its far end, so that of two that overlap one always lies behind the other.
+    for (Shaper* s : { &wall, &m }) for (auto& v : s->part.v) { const float t = (v.p.x + 4.5f) / 9.f; v.p.z *= 1.f - 0.026f * t; if (v.p.y > -29.f) v.p.y -= 0.03f * t; }
     return Save({ std::move(wall), std::move(m) });
 }
 std::string Parapet() {   // stands at a tile's edge on its -z side, as the game's fence does: 0.6 m with two teeth to 1.3 m

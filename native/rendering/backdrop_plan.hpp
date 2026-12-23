@@ -1028,8 +1028,36 @@ inline void Rings(std::vector<Corner>& out, float cx, float cz, int sides, const
         out.push_back(b); out.push_back(c); out.push_back(d);
     }
 }
+// v120: how far the ends of a wall's edge go in (x, z of a, x, z of b): a wall that goes on down past a lower floor's wall in the same
+// line lay in the very same plane, and the two flickered through each other (1-4, 3-2 and most of the new levels: 2250 m2 in all).
+constexpr float kWallIn = 0.03f, kWallInBy = 0.25f;   // m; reached this far under the piece it goes on from, which it meets exactly
+struct Inward { float ax = 0.f, az = 0.f, bx = 0.f, bz = 0.f; };
+inline Inward InwardOf(const std::vector<levelwalk::Edge>& foot, size_t i) {
+    const auto in = [&](size_t k, float& x, float& z) {   // the outside lies at (-dz, dx)
+        const float dx = foot[k].bx - foot[k].ax, dz = foot[k].bz - foot[k].az, l = std::hypot(dx, dz);
+        x = l > 1e-4f ? dz / l : 0.f; z = l > 1e-4f ? -dx / l : 0.f;
+    };
+    float x = 0.f, z = 0.f;
+    in(i, x, z);
+    const auto end = [&](float px, float pz, float& ox, float& oz) {   // round a corner of its own piece both go in
+        ox = x; oz = z;
+        for (size_t k = 0; k < foot.size(); ++k) {
+            if (k == i || std::min(std::hypot(foot[k].ax - px, foot[k].az - pz), std::hypot(foot[k].bx - px, foot[k].bz - pz)) > 0.02f) continue;
+            float kx = 0.f, kz = 0.f;
+            in(k, kx, kz);
+            const float same = kx * x + kz * z;
+            if (same > 0.95f || same < -0.5f) continue;
+            ox = (x + kx) / (1.f + same); oz = (z + kz) / (1.f + same);
+            return;
+        }
+    };
+    Inward r;
+    end(foot[i].ax, foot[i].az, r.ax, r.az);
+    end(foot[i].bx, foot[i].bz, r.bx, r.bz);
+    return { kWallIn * r.ax, kWallIn * r.az, kWallIn * r.bx, kWallIn * r.bz };
+}
 // `start`: how light it begins (0: as light as the piece above ends, at each of the edge's ends), `deep`: what it comes to.
-inline void WallDown(std::vector<Corner>& out, const levelwalk::Edge& f, float top, float bottom, int picture, float start, float deep) {
+inline void WallDown(std::vector<Corner>& out, const levelwalk::Edge& f, float top, float bottom, int picture, float start, float deep, const Inward* in = nullptr) {
     const float high = picture == kRock ? 2.f : 3.f, move = top / high - std::floor(top / high), length = top - bottom;
     // (A few pieces, for the fog: it is reckoned in the corners.)
     const int steps = std::clamp(int(std::ceil(length / 3.f)), 1, 24);
@@ -1037,12 +1065,18 @@ inline void WallDown(std::vector<Corner>& out, const levelwalk::Edge& f, float t
         const float from = start > 0.f ? start : end;
         return OwnColour(picture, Darker(from, std::min(deep, 0.8f * from), length * t), move);
     };
-    for (int k = 0; k < steps; ++k) {
-        const float t0 = float(k) / float(steps), t1 = float(k + 1) / float(steps), y0 = top - length * t0, y1 = top - length * t1;
+    const auto row = [&](float t0, float t1, float in0, float in1) {
+        const Inward by = in ? *in : Inward{};
+        const float y0 = top - length * t0, y1 = top - length * t1;
         const uint32_t a0 = colour(t0, f.la), a1 = colour(t1, f.la), b0 = colour(t0, f.lb), b1 = colour(t1, f.lb);
-        out.push_back({ f.ax, y0, f.az, a0 }); out.push_back({ f.bx, y0, f.bz, b0 }); out.push_back({ f.ax, y1, f.az, a1 });
-        out.push_back({ f.bx, y0, f.bz, b0 }); out.push_back({ f.bx, y1, f.bz, b1 }); out.push_back({ f.ax, y1, f.az, a1 });
-    }
+        const Corner a{ f.ax + in0 * by.ax, y0, f.az + in0 * by.az, a0 }, b{ f.bx + in0 * by.bx, y0, f.bz + in0 * by.bz, b0 };
+        const Corner c{ f.ax + in1 * by.ax, y1, f.az + in1 * by.az, a1 }, d{ f.bx + in1 * by.bx, y1, f.bz + in1 * by.bz, b1 };
+        out.push_back(a); out.push_back(b); out.push_back(c);
+        out.push_back(b); out.push_back(d); out.push_back(c);
+    };
+    const float first = in && length > 2.f * kWallInBy ? kWallInBy / length : 0.f;
+    if (first > 0.f) row(0.f, first, 0.f, 1.f);
+    for (int k = 0; k < steps; ++k) row(k ? float(k) / float(steps) : first, float(k + 1) / float(steps), first > 0.f ? 1.f : 0.f, first > 0.f ? 1.f : 0.f);
 }
 
 // How light the game's own walls are where they end (their lightmap: 0.3 in a corner, 1 in the open), for the wall that goes on from there.
@@ -1111,7 +1145,7 @@ inline void Bases(const Plan& p, float mistBottom, bool hideStrays, std::vector<
         }
         Base got = Base::None;
         if (pr.kind == Kind::Wall) {
-            for (const levelwalk::Edge& f : pr.foot) WallDown(out, f, feet, bottom, pr.picture, 0.f, deep);
+            for (size_t i = 0; i < pr.foot.size(); ++i) { const Inward in = InwardOf(pr.foot, i); WallDown(out, pr.foot[i], feet, bottom, pr.picture, 0.f, deep, &in); }
             if (kinds) (*kinds)[index] = Base::Column;
             if (ranges) ranges->push_back({ uint32_t(index), uint32_t(first), uint32_t(out.size() - first), Base::Column });
             continue;

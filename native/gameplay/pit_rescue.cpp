@@ -160,6 +160,7 @@ void Touched(const uint8_t* type, const float* pos) {
     }
     snprintf(g_touch, sizeof g_touch, "touched %s (%u) at (%.1f %.1f %.1f)", name, id, double(at.x), double(at.y), double(at.z));
 }
+void Struck(const char* by) { snprintf(g_touch, sizeof g_touch, "%s", by); }
 void Watch() {
     float death = -1.f;
     uint8_t* pl = game::Player();

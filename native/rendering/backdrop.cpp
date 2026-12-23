@@ -500,7 +500,8 @@ std::unordered_set<IDirect3DVertexShader9*> g_instancedShaders, g_screenShaders;
 bool g_isInstanced = false, g_isScreen = false;
 struct Camera { float rows[7][4]; bool have = false; };   // c3..c9: projection rows, eye, fog terms, fog colour
 Camera g_camera;
-bool g_levelDrawn = false, g_sceneryDone = false;
+bool g_levelDrawn = false, g_sceneryDone = false, g_solidDone = false;   // g_solidDone: the solid part, before the first see-through thing
+bool g_blend = false, g_depthWrite = true, g_alphaTest = false;           // as the game set them
 IDirect3DSurface9 *g_levelTarget = nullptr, *g_levelDepth = nullptr;   // held (AddRef) until the picture is shown
 D3DVIEWPORT9 g_levelViewport{};
 float g_floorSet = -1.f;             // c223 as the device has it (-1: not known)
@@ -920,13 +921,18 @@ UINT DrawEchoes(IDirect3DDevice9* dev, const Wish& w) {
     return drawn;
 }
 
-void DrawScenery(IDirect3DDevice9* dev) {
+// In two parts. What is solid goes in before the game's first see-through draw (smoke, snow, effects): the game's smoke writes its depth, so
+// scenery drawn after it was cut out behind every puff, with ragged edges that moved with the smoke. The mist's sheets and the shine of
+// the windows are see-through themselves and come last.
+enum class Part { Solid, Veils };
+void DrawScenery(IDirect3DDevice9* dev, Part part) {
+    const bool solid = part == Part::Solid;
     const Wish w = Wanted();
     if (!(w.bases || w.layers || w.valley) || !g_camera.have || !g_levelTarget || !g_levelDepth || !MakeScene(dev)) return;
-    MakeBases(dev, w);
-    const bool sheets = w.layers && g_fogMist;
-    const bool echoes = !g_echoes.empty() && (g_template[0].block || g_template[1].block);
-    if (!g_baseCount && !g_groundCount && !sheets && !echoes) return;
+    if (solid) MakeBases(dev, w);
+    const bool sheets = !solid && w.layers && g_fogMist;
+    const bool echoes = solid && !g_echoes.empty() && (g_template[0].block || g_template[1].block);
+    if (solid ? !g_baseCount && !g_groundCount && !echoes : !sheets && g_glows.empty()) return;
 
     g_sceneState->Capture();
     IDirect3DSurface9 *target = nullptr, *depth = nullptr;
@@ -985,7 +991,7 @@ void DrawScenery(IDirect3DDevice9* dev) {
     dev->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE);
     HRESULT groundResult = S_OK, baseResult = S_OK, mistResult = S_OK;
     dev->SetStreamSourceFreq(0, 1);
-    if (g_baseCount || g_groundCount) {
+    if (solid && (g_baseCount || g_groundCount)) {
         dev->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
         dev->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
         dev->SetStreamSource(0, g_bases, 0, sizeof(SceneCorner));
@@ -1053,7 +1059,7 @@ void DrawScenery(IDirect3DDevice9* dev) {
         dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
         mistResult = dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(quads.size() / 3), quads.data(), sizeof(SceneCorner));
     }
-    if (!g_glows.empty()) {   // v99: the shine of the villages' windows, added to the picture
+    if (!solid && !g_glows.empty()) {   // v99: the shine of the villages' windows, added to the picture
         const std::vector<plan::Corner> shine = plan::Shine(Party() ? PartyGlows() : g_glows, eye);
         dev->SetPixelShader(g_glowPixel);
         dev->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
@@ -1074,9 +1080,9 @@ void DrawScenery(IDirect3DDevice9* dev) {
         failed = true;
         Log("scenery draw failed: ground %08lx, bases %08lx, mist %08lx", groundResult, baseResult, mistResult);
     }
-    if (!g_sceneSaid && g_plan && !failed) {
+    if (!g_sceneSaid && g_plan && !failed && solid) {
         g_sceneSaid = true;
-        Log("drawn into the level: %u triangles of valley floor, %u of bases%s", g_groundCount, g_baseCount, sheets ? ", and the mist's sheets" : "");
+        Log("drawn into the level: %u triangles of valley floor, %u of bases%s", g_groundCount, g_baseCount, w.layers && g_fogMist ? ", and the mist's sheets" : "");
     }
 }
 
@@ -1323,6 +1329,9 @@ void OnVertexConstants(UINT start, const float* data, UINT count) {
 
 void OnRenderState(D3DRENDERSTATETYPE state, DWORD value) {
     if (state == D3DRS_CULLMODE) g_cull = value;
+    else if (state == D3DRS_ALPHABLENDENABLE) g_blend = value != 0;
+    else if (state == D3DRS_ZWRITEENABLE) g_depthWrite = value != 0;
+    else if (state == D3DRS_ALPHATESTENABLE) g_alphaTest = value != 0;
 }
 
 bool DrawSky(IDirect3DDevice9* dev) {
@@ -1386,7 +1395,10 @@ bool DrawSky(IDirect3DDevice9* dev) {
 void FinishWorld(IDirect3DDevice9* dev) {
     if (!g_levelDrawn || g_sceneryDone) return;
     g_sceneryDone = true;
-    if (game::InLevel()) DrawScenery(dev);
+    if (!game::InLevel()) return;
+    if (!g_solidDone) DrawScenery(dev, Part::Solid);
+    g_solidDone = true;
+    DrawScenery(dev, Part::Veils);
 }
 
 void BeforeTargetChange(IDirect3DDevice9* dev, IDirect3DSurface9* next, bool depth) {
@@ -1397,8 +1409,38 @@ void BeforeCopy(IDirect3DDevice9* dev, IDirect3DSurface9* source) {
     if (source == g_levelTarget) FinishWorld(dev);
 }
 
+// SCIT_DRAW_ORDER=1: how the game goes through one picture, for finding what is drawn before what (docs/ENGINE_NOTES.md).
+static void NoteOrder(IDirect3DDevice9* dev) {
+    static const bool wanted = GetEnvironmentVariableA("SCIT_DRAW_ORDER", nullptr, 0) != 0;
+    if (!wanted || !g_plan || !game::InLevel() || g_picture % 900 > 1) return;
+    static std::string last;
+    static int run = 0;
+    static uint32_t picture = 0;
+    IDirect3DSurface9* target = nullptr;
+    dev->GetRenderTarget(0, &target);
+    char now[160];
+    snprintf(now, sizeof now, "%s%s, %s%s%s", target == g_levelTarget ? "the level's picture: " : "another target: ", g_isSky ? "sky" : g_isLevel ? g_isInstanced ? "lit, many" : "lit" : g_isScreen ? "screen" : "other",
+             g_blend ? "see-through" : "solid", g_depthWrite ? ", writes depth" : "", g_alphaTest ? ", alpha test" : "");
+    if (target) target->Release();
+    if (now != last || picture != uint32_t(g_picture)) {
+        if (run) Log("order: %d x %s", run, last.c_str());
+        if (picture != uint32_t(g_picture)) Log("order: picture %u", unsigned(g_picture));
+        last = now; run = 0; picture = uint32_t(g_picture);
+    }
+    ++run;
+}
+
 void BeforeAnyDraw(IDirect3DDevice9* dev) {
-    if (g_isScreen) FinishWorld(dev);
+    NoteOrder(dev);
+    if (g_isScreen) { FinishWorld(dev); return; }
+    if (!g_blend || g_solidDone || !g_levelDrawn || g_isSky || !g_camera.have || !game::InLevel()) return;
+    IDirect3DSurface9* target = nullptr;
+    dev->GetRenderTarget(0, &target);
+    const bool here = target && target == g_levelTarget;
+    if (target) target->Release();
+    if (!here) return;
+    g_solidDone = true;
+    DrawScenery(dev, Part::Solid);
 }
 
 void NoteDraw(D3DPRIMITIVETYPE type, INT base, UINT minIndex, UINT vertices, UINT startIndex, UINT primitives) {
@@ -1519,7 +1561,7 @@ void AfterDraw(IDirect3DDevice9* dev) {
 }
 
 void OnPresent() {
-    g_levelDrawn = g_sceneryDone = false;
+    g_levelDrawn = g_sceneryDone = g_solidDone = false;
     g_camera.have = false;
     ForgetTargets();
     // v89: after ten seconds of a level, how many props' draws were found (the rest keep their bases always).
@@ -1553,7 +1595,7 @@ void OnPresent() {
 
 void OnReset() {
     ForgetTargets();
-    g_levelDrawn = g_sceneryDone = false;
+    g_levelDrawn = g_sceneryDone = g_solidDone = false;
     g_floorSet = -1.f;
     DropScene();   // the state block may not outlive a reset; the rest is made again with it
     DropTemplates();   // v94: nor the kept draws (they hold the game's buffers); kept again at their next draw

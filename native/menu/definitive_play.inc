@@ -378,6 +378,7 @@ bool StartOld(int n) {
     if (!game::CommandsCount()) { g_oldWanted = n; return true; }   // from the mod's own frame: at the desktop's next update
     g_fromSets = false;
     gameplay::heroes::Asked(1);
+    game::LevelOver();   // v120: Restart
     __try {
         g_realCmd(game::Desk(), nullptr, 0, kCmdClassic, 0);
         s = game::Session();

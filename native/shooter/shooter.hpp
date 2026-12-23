@@ -29,6 +29,7 @@ namespace pose { struct Ask; struct Moves; }
 bool PoseOf(int beast, const float at[3], const pose::Moves& clip, pose::Ask& out);
 // Those that throw take turns: is it too early for the next one? And: one has begun, and throws in `in` s (`heaves`: a snowman).
 bool ThrowsBusy();
+bool ThrowFits(const uint8_t* elem, float dist);   // v120: what it throws from so far off would be there with nobody else
 void ThrowTurn(uint8_t* elem, float in, bool heaves);
 // v118: who is on his way to him and when he is there (guard.hpp); the last sound before one is.
 namespace guard { struct Arrivals; }

@@ -130,6 +130,7 @@ bool PatchPointer(void** slot, void* value);   // VirtualProtect + write
 bool PatchCall(uint32_t callRva, uint32_t targetRva, void* thunk);   // an E8 call to targetRva goes to thunk; false if it differs
 
 // Captured by hooks.
+bool LevelOver();                // v120: before a command that starts a level from within one, which does nothing otherwise
 bool CommandsCount();                 // a command that starts a level is heard now; if not, it has to wait for ...
 void AfterDeskUpdate(void (*f)());    // ... f, called at the end of every update of the desktop
 bool WatchDesk();   // v37: knows the desktop from the first frame

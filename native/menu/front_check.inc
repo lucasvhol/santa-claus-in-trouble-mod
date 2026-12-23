@@ -2,16 +2,18 @@
 //   menu                          New Game with every card's levels and Before You Go, Extras, and every page of Settings, by pad
 //   <set> <chapter> <level> [..]  a level by its Start button (set 0 the game's, 4 Way Home, 6 Rosso, 7 of 2002, 8 Advent; the others from 1), photographed at
 //                                 the start, running, jumping, twice jumping and paused; the words after it: "naughty" (creatures), "creatures" (one of
-//                                 each kind, looked at for 7 s; only once in a check), "effects" (Blizzard: warp and marks on the ground), "nopause",
-//                                 "music<n>" (the soundtrack), "suit<n>"
+//                                 each kind, looked at for 7 s; only once in a check), "stand<s>" (in front of one that leaves its path), "bells<n>", "effects" (Blizzard: warp and marks on the ground), "nopause",
+//                                 "music<n>" (the soundtrack), "suit<n>", "restart" (by the pause menu, after he ran on), "walls" (Reindeer: to the nearest
+//                                 wall, down it, off it; every picture of it is written down) or "along" (a run along it, and off it)
 //   quit                          the main menu's Quit
 // Pictures: scit-shots\fc-<run>-<what>.png; "check: done" ends the log.
 void RunFrontCheck() {
-    struct Run { bool menu = false, quit = false, naughty = false, creatures = false, effects = false, pause = true; int set = 0, chapter = 1, level = 1, music = -1, suit = -1; };
+    struct Run { bool menu = false, quit = false, naughty = false, creatures = false, effects = false, pause = true, restart = false, walls = false, along = false; int stand = 0, bells = -1; int set = 0, chapter = 1, level = 1, music = -1, suit = -1; };
     static std::vector<Run> runs;
     static size_t at = 0;
     static int state = 0, step = 0, tries = 0;
     static double since = 0;
+    static game::Vec3 startAt{};
     if (state < 0) return;
     const double now = Now();
     auto& c = Cfg();
@@ -25,12 +27,16 @@ void RunFrontCheck() {
             Run r;
             std::string w;
             if (one == "menu" || one == "quit") { (one == "menu" ? r.menu : r.quit) = true; runs.push_back(r); continue; }
-            if (!(in >> r.set >> r.chapter >> r.level)) continue;
+            if (!(in >> r.set >> r.chapter >> r.level)) continue;   // ("walls" is best tried at 0 5 1)
             while (in >> w) {
                 if (w == "naughty") r.naughty = true;
                 else if (w == "creatures") r.creatures = true;
                 else if (w == "effects") r.effects = true;
+                else if (w.rfind("bells", 0) == 0) r.bells = std::clamp(atoi(w.c_str() + 5), 0, 2);
+                else if (w.rfind("stand", 0) == 0) { r.creatures = true; r.stand = std::max(5, atoi(w.c_str() + 5)); }
                 else if (w == "nopause") r.pause = false;
+                else if (w == "restart") r.restart = true;
+                else if (w == "walls" || w == "along") { r.walls = true; r.along = w == "along"; }
                 else if (w.rfind("music", 0) == 0) r.music = atoi(w.c_str() + 5);
                 else if (w.rfind("suit", 0) == 0) r.suit = atoi(w.c_str() + 4);
             }
@@ -72,6 +78,8 @@ void RunFrontCheck() {
         if (g_front != fr::kSets && g_front != fr::kLevels) { say("NEW GAME DID NOT OPEN"); ++at; next(1); return; }
         if (std::find(g_fSets.begin(), g_fSets.end(), r.set) == g_fSets.end()) { say("this set of levels is NOT HERE"); ++at; next(1); return; }
         if (r.naughty) { if (Fps()) ch::fps::Set(c, ch::fps::kDifficulty, 3); else ch::Set(c, ch::kCreatures, ch::At(ch::kCreatures).options - 1); }
+        if (r.bells >= 0 && !Fps()) ch::Set(c, ch::kBells, r.bells);
+        if (r.walls && !Fps()) { ch::Set(c, ch::kControls, 1); ch::Set(c, ch::kMoves, 2); }
         if (r.music >= 0) c.music_source = r.music;
         if (r.suit >= 0) c.suit_colour = r.suit;
         g_fSet = r.set; g_fChapter = g_fShown[r.set] = r.chapter - 1; g_fLevel = r.level - 1;
@@ -92,8 +100,10 @@ void RunFrontCheck() {
     case 5: {   // he stands, runs, jumps, and jumps again (not within 0.5 s: the game takes none before that)
         struct Shot { double at; const wchar_t* name; };
         static constexpr Shot kShots[] = { { 2.8, L"start" }, { 4.2, L"run" }, { 4.9, L"jump" }, { 5.45, L"again" } };
-        static bool twice = false;
+        static bool twice = false, began = false;
         if (step == 0) twice = false;
+        if (step == 1 && !began) { began = true; game::GetPos(startAt); }
+        if (r.walls) { if (step == 0 && t < kShots[0].at) return; began = false; next(11); return; }
         g_testAhead = t > 3.4 && t < 4.4;
         g_testPad = held(4.5, XINPUT_GAMEPAD_A) | held(5.15, XINPUT_GAMEPAD_A);
         uint32_t flags = 0;
@@ -105,7 +115,87 @@ void RunFrontCheck() {
         if (const uint8_t* p = game::Player()) game::ReadF(p + game::kPlayerDeath, death);
         say("run " + std::to_string(at + 1) + ": " + Narrow(FrontLevel(r.set, r.chapter - 1, r.level - 1)) + ", second jump " + (twice ? "yes" : "no") + ", " + (death < 0.f ? "alive" : "DEAD") + ", soundtrack " +
             std::to_string(c.music_source) + ": " + Narrow(audio::music::TrackTitle()));
-        next(r.effects ? 6 : r.creatures ? 7 : r.pause ? 8 : 9);
+        began = false;
+        next(r.restart ? 10 : r.effects ? 6 : r.creatures ? 7 : r.pause ? 8 : 9);
+        return;
+    }
+    case 10: {  // Restart as a player does it: the pause menu, two down, A. He is where he began, and the level goes on
+        static float gone = 0.f;
+        game::Vec3 p{};
+        const bool here = game::InLevel() && game::GetPos(p);
+        const float off = here ? std::hypot(p.x - startAt.x, p.z - startAt.z) : 99.f;
+        if (step == 0) { gone = off; step = 1; }
+        g_testPad = held(0.3, XINPUT_GAMEPAD_START) | held(1.5, XINPUT_GAMEPAD_DPAD_DOWN) | held(2.0, XINPUT_GAMEPAD_DPAD_DOWN) | held(2.7, XINPUT_GAMEPAD_A);
+        if (t < 3.5) return;
+        g_testPad = 0;
+        if (step == 1 && here && !g_front && !game::Paused() && off < 0.6f && gone > 1.5f) { step = 2; since = now - 3.5; }
+        if (step == 2 && t > 6.5) { shot(L"restarted"); say("Restart: he was " + std::to_string(int(gone * 10.f)) + " dm away and is back at the start"); next(r.pause ? 8 : 9); return; }
+        if (step == 1 && t > 16) { say("RESTART DID NOTHING (" + std::to_string(int(off * 10.f)) + " dm from the start, was " + std::to_string(int(gone * 10.f)) + ")"); shot(L"norestart"); if (g_front) LeavePause(); next(9); }
+        return;
+    }
+    case 11: {  // the nearest wall: turn to it, run, jump, slide down it, jump off it
+        static float to = 0.f, wall = 0.f, was = 0.f;
+        static int frame = 0;
+        static bool jumped = false, off = false;
+        static double jumpAt = 0, offAt = 0, turned = 0;
+        static float to2 = 0.f;
+        game::Vec3 p{};
+        uint8_t* pl = game::Player();
+        void* self = game::SantaController();
+        if (!pl || !self || !game::GetPos(p)) return;
+        const auto ahead = [&](float yaw, float up, float far_) {
+            const float a = yaw * 3.14159265f / 180.f;
+            game::ray::Hit h;
+            return game::ray::Cast(self, p.x, p.y + up, p.z, std::sin(a), 0.f, std::cos(a), far_, h) == 1 && std::fabs(h.ny) < 0.2f ? h.dist : 99.f;
+        };
+        if (step == 0) {
+            wall = 99.f;
+            for (int k = 0; k < 48; ++k) {
+                const float yaw = float(k) * 7.5f, low = ahead(yaw, 0.6f, 16.f), high = ahead(yaw, 2.6f, 16.f), top = ahead(yaw, 3.6f, 16.f);
+                if (low < 90.f && high < 90.f && top < 90.f && std::fabs(low - high) < 0.6f && low < wall) { wall = low; to = yaw; }
+            }
+            if (wall > 90.f) { say("no wall near here"); next(9); return; }
+            say("a wall " + std::to_string(int(wall * 10.f)) + " dm away, towards " + std::to_string(int(to)));
+            step = 1; frame = 0; jumped = off = false;
+        }
+        if (step == 1) {                       // the camera behind him, looking at it
+            game::WriteF(pl + game::kPlayerYaw, to);
+            if (t > 0.1 && t < 0.2) gameplay::analog::SwingBehind();
+            if (t < 1.4) return;
+            step = 2;
+            turned = 0;
+        }
+        const float d = ahead(to, 0.8f, 16.f);
+        g_testAhead = t < 1.4 + 6.0;
+        if (r.along && !turned && d < 0.9f) {   // (the wall's own direction: the ray may have met it at a slant)
+            const float a = to * 3.14159265f / 180.f;
+            game::ray::Hit h;
+            turned = t;
+            to2 = (game::ray::Cast(self, p.x, p.y + 0.8f, p.z, std::sin(a), 0.f, std::cos(a), 3.f, h) == 1 ? std::atan2(-h.nx, -h.nz) * 57.29578f : to) + 84.f;
+        }
+        if (turned > 0) {                      // at the wall: turn along it, look that way, run on
+            if (t - turned < 0.6) { g_testAhead = false; game::WriteF(pl + game::kPlayerYaw, to2); if (t - turned > 0.05 && t - turned < 0.2) gameplay::analog::SwingBehind(); }
+            else if (!jumped && t - turned > 0.85) { jumped = true; jumpAt = t; }
+        } else if (!r.along && !jumped && d < 1.7f) { jumped = true; jumpAt = t; }
+        float vy = 0.f, yaw = 0.f, air = 0.f;
+        game::Vec3 v{};
+        if (game::GetVelocity(v)) vy = v.y;
+        game::ReadF(pl + game::kPlayerYaw, yaw);
+        game::ReadF(pl + game::kPlayerAirTime, air);
+        if (jumped && !off && t - jumpAt > (r.along ? 0.8 : 1.6)) { off = true; offAt = t; }
+        g_testPad = (jumped && t - jumpAt < 0.12) || (off && t - offAt < 0.12) ? int(XINPUT_GAMEPAD_A) : 0;
+        if (jumped && t - jumpAt < 3.0) {
+            char w[170];
+            std::snprintf(w, sizeof w, "wall %3d t %.3f dist %.2f up %.2f vy %.2f yaw %.0f (%.0f) air %.2f clip %s", frame, t - jumpAt, double(d), double(p.y), double(vy), double(yaw), double(yaw - was), double(air), gameplay::moves::GetMotion().grounded ? "ground" : "air");
+            Log("%s", w);
+            ++frame;
+        }
+        was = yaw;
+        struct Pic { double at; const wchar_t* name; bool afterOff; };
+        static constexpr Pic kRun[] = { { 0.30, L"run1", false }, { 0.42, L"run2", false }, { 0.55, L"run3", false }, { 0.10, L"kick", true } };
+        static constexpr Pic kPics[] = { { 1.30, L"slide", false }, { 0.10, L"kick1", true }, { 0.25, L"kick2", true }, { 0.45, L"kick3", true } };
+        if (step >= 2 && step < 6) { const Pic& k = r.along ? kRun[step - 2] : kPics[step - 2]; if (k.afterOff ? off && t - offAt >= k.at : jumped && t - jumpAt >= k.at) { shot(k.name); ++step; } }
+        if ((jumped && t - jumpAt > 3.2) || t > 9.0) { g_testAhead = false; g_testPad = 0; if (!jumped) say("he did not get to the wall"); next(9); }
         return;
     }
     case 6: {   // Blizzard's own: a warp, and every mark on the ground
@@ -119,6 +209,7 @@ void RunFrontCheck() {
         return;
     }
     case 7:
+        g_checkStand = r.stand;
         if (CheckCreatures()) next(r.pause ? 8 : 9);
         return;
     case 8:   // the pause menu, its Settings, and back into the level, all by pad

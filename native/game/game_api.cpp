@@ -110,6 +110,7 @@ static void* g_realDeskUpdate = nullptr;
 // it, and the title screen comes back. What the mod starts of its own accord therefore waits for DeskUpdated.
 static void* g_deskBack = nullptr;
 static bool g_deskWatched = false, g_inDeskUpdate = false;
+static uint8_t* g_game = nullptr;   // v120: Game::Update holds it in ebx when it calls the desktop's (0x422C7A)
 static void (*g_afterDesk)() = nullptr;
 static void __cdecl DeskUpdated() {
     if (g_afterDesk) g_afterDesk();
@@ -126,6 +127,7 @@ static __declspec(naked) void DeskAfterThunk() {
 static __declspec(naked) void DeskUpdateThunk() {
     __asm {
         mov dword ptr [g_desk], ecx
+        mov dword ptr [g_game], ebx
         mov byte ptr [g_inDeskUpdate], 1
         mov eax, dword ptr [esp]
         mov dword ptr [g_deskBack], eax
@@ -135,6 +137,14 @@ static __declspec(naked) void DeskUpdateThunk() {
 }
 bool CommandsCount() { return g_inDeskUpdate || !g_deskWatched; }
 void AfterDeskUpdate(void (*f)()) { g_afterDesk = f; }
+// v120: a level is started by a change of what the game does (1 main menu, 2 plays, 3 level finished, 4 game over, 5 credits): asked for from
+// within a level, "plays" is no change and nothing happens (0x422536, 0x42DDDE). So for that moment the level counts as finished, as it does
+// before the next one; the loader (0x422840) then finds the same name and puts the level back as it was (0x453410), as after a game over.
+bool LevelOver() {
+    uint32_t game = 0, desk = 0;
+    if (!g_game || !g_desk || !CommandsCount() || !ReadU32(g_game + 0x230, game) || !ReadU32(static_cast<uint8_t*>(g_desk) + 0x29C, desk) || game != 2 || desk != 2) return false;
+    return WriteU32(g_game + 0x230, 3) && WriteU32(static_cast<uint8_t*>(g_desk) + 0x29C, 3);
+}
 bool WatchDesk() {
     g_realDeskUpdate = Rva<void>(kRvaDeskUpdate);
     return g_deskWatched = PatchCall(kRvaDeskUpdateCall, kRvaDeskUpdate, reinterpret_cast<void*>(&DeskUpdateThunk));

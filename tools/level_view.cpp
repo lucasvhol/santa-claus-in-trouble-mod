@@ -3,6 +3,7 @@
 // Chapter "-": one of the game's own levels. GAME=<game folder>: what isn't loose comes from its packed files. LOOK=2002: that game's sky
 // (textures/ct_himmel_c.dds) and its fog into black; LOOK=hd: the HD game's night.
 // SCENERY=day or night: with the bases, the valley and the mist of rendering/backdrop.cpp.
+// FLICKER=<m>: with SCENERY: where an added surface lies in the same plane as one of the game's, that close (they would flicker).
 // REAL=night, day or plain: through (chapters 31-35 have their own hour by "night")  Direct3D with the mod's own programs (scene_draw.inc); DARK=1: the darker mist.
 //   scit_level_view <bin_win32 folder> <chapter id> <601-604> <out.bmp> [w h] [x,y,z,yaw,pitch ...]      (no view: the start, along the way, from above)
 #include <windows.h>
@@ -28,6 +29,7 @@
 #include <algorithm>
 #include <array>
 #include <tuple>
+#include <unordered_map>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -275,6 +277,8 @@ int main(int argc, char** argv) {
     for (auto& e : lm.entries) light[{ e.record, e.part }] = &e;
     if (const char* look = getenv("REAL"); (look && !strcmp(look, "plain")) || getenv("BLACKFEET") || Partial()) g_soft = false;
     std::vector<Tri> tris;
+    std::vector<std::string> names;
+    std::vector<int> from;
     V3 lo{ 1e9f, 1e9f, 1e9f }, hi{ -1e9f, -1e9f, -1e9f };
     for (size_t i = 0; i < lv.records.size(); ++i) {
         const auto& r = lv.records[i];
@@ -284,6 +288,7 @@ int main(int argc, char** argv) {
         pl.turns = r.rotation; pl.scale = e->second.scale; pl.at = { r.a.x, r.a.y, r.a.z };
         lo = { std::min(lo.x, r.a.x), std::min(lo.y, r.a.y), std::min(lo.z, r.a.z) }; hi = { std::max(hi.x, r.a.x), std::max(hi.y, r.a.y), std::max(hi.z, r.a.z) };
         const auto& m = w.Model(e->second.res);
+        names.push_back(e->second.res);
         if (const char* near_ = getenv("LIST")) {   // LIST="x,z,metres": what stands there
             float x = 0, z = 0, far_ = 0;
             if (sscanf(near_, "%f,%f,%f", &x, &z, &far_) == 3 && std::hypot(r.a.x - x, r.a.z - z) < far_) printf("LIST %u %s at %.1f %.1f %.1f turned %d\n", r.element, e->second.res.c_str(), double(r.a.x), double(r.a.y), double(r.a.z), r.rotation & 3);
@@ -308,6 +313,7 @@ int main(int argc, char** argv) {
                 q.lit = 0.55f + 0.6f * std::max(0.f, (n.x * 0.35f + n.y * 0.8f + n.z * 0.45f) / len);
                 q.t = m[k].tex; q.over = m[k].over; q.page = le ? &pages[le->page] : nullptr;
                 tris.push_back(q);
+                from.push_back(int(names.size()) - 1);
             }
         }
     }
@@ -325,12 +331,111 @@ int main(int argc, char** argv) {
         const bp::Palette& pal = bp::Colours(p.rosso, !g_night);
         std::vector<bp::Corner> ground, bases;
         std::vector<bp::Base> kinds;
+        std::vector<bp::Range> ranges;
         bp::Ground(v, pal.ground, ground);
-        bp::Bases(p, g_mistFrom, false, bases, v.Valid() ? &v : nullptr, nullptr, &kinds, pal);
+        bp::Bases(p, g_mistFrom, false, bases, v.Valid() ? &v : nullptr, &ranges, &kinds, pal);
         int n[7]{};
         for (auto k : kinds) ++n[int(k)];
         printf("rosso %d tall %d route %.1f..%.1f; %zu props, %d floating: %d foundations, %d mounds, %d stems, %d islands, %d trunks, %d columns; ground %zu, bases %zu triangles\n", p.rosso, p.tall, double(p.routeLow), double(p.routeHigh),
                p.props.size(), p.floating, n[1], n[2], n[3], n[4], n[5], n[6], ground.size() / 3, bases.size() / 3);
+        if (const char* close = getenv("FLICKER")) {
+            const float gap = float(atof(close));
+            const auto cross = [](V3 a, V3 b) { return V3{ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; };
+            const auto minus = [](V3 a, V3 b) { return V3{ a.x - b.x, a.y - b.y, a.z - b.z }; };
+            const auto dot = [](V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; };
+            struct Flat { V3 p[3], n; float d; };
+            const auto flat = [&](V3 a, V3 b, V3 c, Flat& f) {
+                V3 n = cross(minus(b, a), minus(c, a));
+                const float l = std::sqrt(dot(n, n));
+                if (l < 1e-4f) return false;
+                n = { n.x / l, n.y / l, n.z / l };
+                f = { { a, b, c }, n, dot(n, a) };
+                return true;
+            };
+            constexpr float kCell = 3.f;
+            const auto cell = [&](float v) { return int(std::floor(v / kCell)); };
+            struct Hash { size_t operator()(const std::tuple<int, int, int>& c) const { return size_t(std::get<0>(c)) * 73856093u ^ size_t(std::get<1>(c)) * 19349663u ^ size_t(std::get<2>(c)) * 83492791u; } };
+            std::unordered_map<std::tuple<int, int, int>, std::vector<int>, Hash> grid;
+            std::vector<Flat> own;
+            const auto cells = [&](const Flat& f, auto&& go) {
+                V3 a = f.p[0], b = a;
+                for (const V3& q : f.p) { a = { std::min(a.x, q.x), std::min(a.y, q.y), std::min(a.z, q.z) }; b = { std::max(b.x, q.x), std::max(b.y, q.y), std::max(b.z, q.z) }; }
+                for (int x = cell(a.x - gap); x <= cell(b.x + gap); ++x) for (int y = cell(a.y - gap); y <= cell(b.y + gap); ++y) for (int z = cell(a.z - gap); z <= cell(b.z + gap); ++z) go(std::make_tuple(x, y, z));
+            };
+            std::vector<int> of;
+            for (size_t ti = 0; ti < tris.size(); ++ti) { const Tri& t = tris[ti]; Flat f; if (flat(t.p[0], t.p[1], t.p[2], f)) { own.push_back(f); of.push_back(ti < from.size() ? from[ti] : 0); cells(f, [&](auto c) { grid[c].push_back(int(own.size()) - 1); }); } }
+            std::map<std::tuple<int, int, int>, float> where;
+            std::map<std::string, float> what;   // added to what, over what
+            float sum[2]{}, facing = 0.f;   // facing: of these, the upright ones
+            int pairs = 0, kind = 0;
+            // FLICKER_OWN: the level's pieces against each other instead (each pair twice).
+            std::vector<bp::Corner> pieces;
+            std::vector<int> whose;
+            if (getenv("FLICKER_OWN")) {
+                for (size_t o = 0; o < own.size(); ++o) { for (const V3& q : own[o].p) pieces.push_back({ q.x, q.y, q.z, 0 }); whose.push_back(of[o]); }
+                ground.clear(); bases.clear(); kind = 1;
+            }
+            for (const auto* list : { &ground, &bases, &pieces }) {
+                for (size_t i = 0; i + 2 < list->size(); i += 3) {
+                    Flat f;
+                    const auto at = [&](size_t j) { const auto& a = (*list)[i + j]; return V3{ a.x, a.y, a.z }; };
+                    if (!flat(at(0), at(1), at(2), f)) continue;
+                    std::vector<int> near_;
+                    cells(f, [&](auto c) { const auto g = grid.find(c); if (g != grid.end()) near_.insert(near_.end(), g->second.begin(), g->second.end()); });
+                    std::sort(near_.begin(), near_.end()); near_.erase(std::unique(near_.begin(), near_.end()), near_.end());
+                    for (int o : near_) {
+                        const Flat& g = own[size_t(o)];
+                        if (list == &pieces && whose[i / 3] >= of[size_t(o)]) continue;
+                        const float same = dot(f.n, g.n);
+                        if (same < 0.9995f) continue;   // (back to back they hide each other)
+                        float off = 0.f;
+                        for (const V3& q : g.p) off = std::max(off, std::fabs(dot(f.n, q) - f.d));
+                        if (off > gap) continue;
+                        // how much of it lies on the other: clipped in their plane
+                        const V3 u0 = minus(f.p[1], f.p[0]); const float ul = std::sqrt(dot(u0, u0));
+                        const V3 u{ u0.x / ul, u0.y / ul, u0.z / ul }, v2 = cross(f.n, u);
+                        std::vector<std::pair<float, float>> poly, clip;
+                        for (const V3& q : g.p) poly.push_back({ dot(q, u), dot(q, v2) });
+                        for (const V3& q : f.p) clip.push_back({ dot(q, u), dot(q, v2) });
+                        for (size_t k = 0; k < 3 && !poly.empty(); ++k) {
+                            const auto a = clip[k], b = clip[(k + 1) % 3];
+                            const auto side = [&](std::pair<float, float> q) { return (b.first - a.first) * (q.second - a.second) - (b.second - a.second) * (q.first - a.first); };
+                            std::vector<std::pair<float, float>> next;
+                            for (size_t m2 = 0; m2 < poly.size(); ++m2) {
+                                const auto p1 = poly[m2], p2 = poly[(m2 + 1) % poly.size()];
+                                const float s1 = side(p1), s2 = side(p2);
+                                if (s1 >= 0) next.push_back(p1);
+                                if ((s1 >= 0) != (s2 >= 0)) { const float w2 = s1 / (s1 - s2); next.push_back({ p1.first + w2 * (p2.first - p1.first), p1.second + w2 * (p2.second - p1.second) }); }
+                            }
+                            poly.swap(next);
+                        }
+                        float area = 0.f;
+                        for (size_t m2 = 0; m2 < poly.size(); ++m2) { const auto p1 = poly[m2], p2 = poly[(m2 + 1) % poly.size()]; area += p1.first * p2.second - p2.first * p1.second; }
+                        area = std::fabs(area) / 2;
+                        if (area < 0.01f) continue;
+                        ++pairs; sum[kind] += area; if (std::fabs(f.n.y) < 0.3f) facing += area;
+                        const V3 c{ (f.p[0].x + f.p[1].x + f.p[2].x) / 3, (f.p[0].y + f.p[1].y + f.p[2].y) / 3, (f.p[0].z + f.p[1].z + f.p[2].z) / 3 };
+                        if (list == &pieces && getenv("FLICKER_WHAT")) what[names[size_t(whose[i / 3])] + (f.n.y > 0.7f ? " (up)" : f.n.y < -0.7f ? " (down)" : "") + " with " + names[size_t(of[size_t(o)])]] += area;
+                        else if (kind == 1 && getenv("FLICKER_WHAT")) for (const bp::Range& r : ranges) if (i >= r.first && i < r.first + r.count) {
+                            const bp::Prop& pr = p.props[r.prop];
+                            char s[160];
+                            snprintf(s, sizeof s, "%s (kind %d) feet %+.1f from its place, over %s", els[lv.records[pr.record].element].res.c_str(), int(pr.kind), double(pr.box.y0 - pr.pos.y), names[size_t(of[size_t(o)])].c_str());
+                            what[s] += area;
+                        }
+                        where[{ int(std::lround(c.x)), int(std::lround(c.y)), int(std::lround(c.z)) }] += area;
+                    }
+                }
+                if (list == &ground) kind = 1;
+            }
+            printf("FLICKER %s %s: %d pairs, valley %.1f m2, bases %.1f m2 (%.1f upright)", argv[2], argv[3], pairs, double(sum[0]), double(sum[1]), double(facing));
+            std::vector<std::pair<float, std::tuple<int, int, int>>> most;
+            for (const auto& [c, a] : where) most.push_back({ a, c });
+            std::sort(most.rbegin(), most.rend());
+            for (size_t i = 0; i < 4 && i < most.size(); ++i) printf("; %.1f at %d %d %d", double(most[i].first), std::get<0>(most[i].second), std::get<1>(most[i].second), std::get<2>(most[i].second));
+            printf("\n");
+            for (const auto& [s, a] : what) printf("WHAT %.1f m2: %s\n", double(a), s.c_str());
+            return 0;
+        }
         for (const auto* list : { &ground, &bases }) for (size_t i = 0; i + 2 < list->size(); i += 3) {
             Tri q{};
             int c[3]{};

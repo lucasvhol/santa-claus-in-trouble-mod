@@ -108,4 +108,28 @@ inline bool WallRunOk(float mx, float mz, float nx, float nz) {
     return std::fabs((mx * nx + mz * nz) / (m * n)) < 0.5736f;   // sin 35 degrees
 }
 
+// v120: sliding down a wall. The contact comes and goes from step to step: he is on it once it has held for kWallIn s, and off it
+// kWallOut s after the last touch, so his pose never changes back and forth.
+constexpr float kWallIn = 0.05f, kWallOut = 0.12f;
+struct WallHold {
+    float on = 0.f, off = 1.f;
+    bool held = false;
+    bool Step(bool touches, float dt) {
+        if (touches) { on += dt; off = 0.f; } else { off += dt; if (off > kWallOut) on = 0.f; }
+        held = held ? off <= kWallOut : on >= kWallIn;
+        return held;
+    }
+    void Let() { *this = {}; }
+};
+// He turns to `to` at `rate` degrees a second, the short way (a kick off a wall turned him round from one picture to the next).
+constexpr float kFaceTurn = 1500.f, kFaceKick = 0.45f;   // s after a kick that the stick doesn't turn him back to the wall
+inline float FaceStep(float yaw, float to, float dt, float rate = kFaceTurn) {
+    float d = std::fmod(to - yaw, 360.f);
+    d = d > 180.f ? d - 360.f : d < -180.f ? d + 360.f : d;
+    const float s = rate * dt;
+    return yaw + (d > s ? s : d < -s ? -s : d);
+}
+// One run along a wall: the same wall again only after the ground, a kick or another wall (else: run, fall, run, fall ...).
+inline bool SameWall(float ax, float az, float bx, float bz) { return ax * bx + az * bz > 0.8f; }
+
 } // namespace scit::gameplay::exp

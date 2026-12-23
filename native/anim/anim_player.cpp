@@ -81,7 +81,7 @@ bool LiveChannelsMatch(void* object) {
 }
 
 // The clips the moves use (see moves::AnimRequest).
-const int kUsed[] = { santa_anim::kMvKick, santa_anim::kMvPoundSpin, santa_anim::kMvPoundDrop, santa_anim::kMvPoundLand,
+const int kUsed[] = { santa_anim::kMvKick, santa_anim::kMvWall, santa_anim::kMvPoundSpin, santa_anim::kMvPoundDrop, santa_anim::kMvPoundLand,
                       santa_anim::kMvHang, santa_anim::kMvClimb, santa_anim::kMvSlide, santa_anim::kMvLong, santa_anim::kMvLand,
                       santa_anim::kMvReady, santa_anim::kMvSideHopL, santa_anim::kMvSideHopR, santa_anim::kMvBack, santa_anim::kMvGuard,
                       santa_anim::kMvJumpAtk, santa_anim::kMvJumpAtkLand, santa_anim::kMvKnock,
@@ -360,7 +360,8 @@ loco::Output FollowMotion(int state, float dt, const gameplay::moves::Motion& m)
     in.vy = m.vy;
     in.jump = std::max(1.f, game::JumpForce());
     in.run = std::max(1.f, game::MoveSpeed());
-    in.grounded = m.grounded;
+    in.grounded = m.grounded || m.climbed;   // v120: up on a ledge he goes on; it was a fall and a landing for a moment
+    if (m.climbed && in.state >= 4) in.state = m.ahead ? 1 : 0;
     in.pressed = m.jump_pressed;
     in.sprint = m.sprint > 1.2f;
     in.dt = std::clamp(dt, 0.f, 0.1f);
@@ -383,6 +384,7 @@ loco::Output FollowMotion(int state, float dt, const gameplay::moves::Motion& m)
     return out;
 }
 
+float g_wallLean = 0.f;   // v120: along a wall he leans off it
 // v19: plays Santa's own movement with the enhanced clips. False = the game's chooser is wanted.
 bool PlayEnhanced(void* object, int state, float dt, uint8_t* player, const gameplay::moves::Motion& m, const loco::Output& o) {
     dt = std::clamp(dt, 0.f, 0.1f);
@@ -406,7 +408,7 @@ bool PlayEnhanced(void* object, int state, float dt, uint8_t* player, const game
         const float response=plusMotion?(want<rate?.046f:.063f):.08f;
         rate = fresh ? want : rate + (want - rate) * (1.f - std::exp(-dt / response));
         if (ahead) {
-            const float lean = loco::TurnLean(g_turn, m.ground)*(plusMotion?1.32f:1.f);
+            const float lean = g_wallLean != 0.f ? g_wallLean : loco::TurnLean(g_turn, m.ground)*(plusMotion?1.32f:1.f);
             if (std::fabs(lean - set.leaned[o.gait]) > 0.05f) { santa_anim::ApplyLean(rc.clip, set.lean[o.gait], lean); set.leaned[o.gait] = lean; }
         }
         float phase = fresh ? StepPhase(object) : -1.f;
@@ -507,6 +509,10 @@ extern "C" void __stdcall ScitAnimDispatch(void* object, int state, float dt) {
         }
         g_ledgeBuilt = false;
     }
+    if (req.clip >= 0 && req.clip < santa_anim::kMvCount && g_loaded && !g_built[req.clip] && !core::kDefinitive) {
+        static bool told[santa_anim::kMvCount] = {};
+        if (!told[req.clip]) { told[req.clip] = true; Log(LogLevel::Warn, "clip %s was asked for and never made", santa_anim::MoveClipName(req.clip)); }   // v120
+    }
     if (req.clip >= 0 && req.clip < santa_anim::kMvCount && g_loaded && g_built[req.clip]) {
         santa_anim::NativeClip* clip = &(req.fine && g_stuntBuilt[req.clip] ? g_stunt : g_move)[req.clip].native;
         if (plusMotion && g_plusDashBuilt && req.clip >= santa_anim::kMvGlide && req.clip <= santa_anim::kMvDiveB) clip = &plusDash[req.clip - santa_anim::kMvGlide].native;
@@ -565,6 +571,17 @@ extern "C" void __stdcall ScitAnimDispatch(void* object, int state, float dt) {
         if (alive) PrepareVanilla(object);
     }
     if (enhanced && playing && motion.live && state >= 0 && state <= 5 && req.stock_state < 0 && PlayEnhanced(object, state, dt, player, motion, step)) return;
+    if (enhanced && playing && req.wall_run) {   // v120: along a wall: his own run goes on, leaning off it (it was the game's plain run, for this one move)
+        gameplay::moves::Motion along = motion;
+        along.ground = req.ground;
+        loco::Output run;
+        run.pose = loco::Pose::Ahead;
+        run.gait = req.ground > loco::kAheadEdges[2] ? 3 : 2;
+        g_wallLean = req.wall_run > 0 ? -13.f : 13.f;
+        const bool ok = PlayEnhanced(object, 1, dt, player, along, run);
+        g_wallLean = 0.f;
+        if (ok) return;
+    }
     // Paused, or told to keep what plays: an enhanced clip stays as it is.
     if (enhanced && alive && g_wasCustom && object == g_lastObject && g_lastClip >= kLocoIds && (state == kLocoKeep || game::Paused())) return;
     if (g_wasCustom) {

@@ -18,7 +18,10 @@ bool Managed(uint8_t* elem);                         // off its own path right n
 bool Harmless(uint8_t* elem);                        // staggered, or open after a strike
 bool Preparing(uint8_t* elem);
 bool CanSpecial(uint8_t* elem);
-void StartSpecial(uint8_t* elem, float hold);
+void StartSpecial(uint8_t* elem, float hold, float over = 0.f);   // hold: s it stands still for it; over: s until it has reached him (v120)
+void Breathe();                                             // v120: a hit cost him a bell: room for him
+bool HasHim(uint8_t* elem);                                 // v120: it noticed him (those that never leave their place always have)
+bool Fair();                                                // v120: he has solid ground under him, and has had for a moment
 bool Walled(uint8_t* elem);                          // v64: off its path with something between it and him
 bool Danger(uint8_t* elem);                          // about to strike, or striking
 bool Rushing(uint8_t* elem, float* dx = nullptr, float* dz = nullptr);   // v38: and which way

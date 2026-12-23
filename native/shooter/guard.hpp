@@ -26,7 +26,7 @@ constexpr float kLeash[int(Role::Count)] = { 5.f, 3.f, 14.f, 8.f, 12.f, 0.f };  
 constexpr float kTossCalm[4] = { 6.0f, 4.2f, 3.0f, 2.2f }, kTossFire[4] = { 3.4f, 2.1f, 1.45f, 1.0f };
 constexpr float kFireFor[4] = { 3.f, 4.f, 5.f, 6.f }, kReact[4] = { 1.0f, 0.65f, 0.4f, 0.2f };
 constexpr float kNearMiss = 2.2f, kBeside = 10.f;                                 // m from the line of fire; m from one that was shot at
-constexpr float kFarBall[4] = { 0.f, 0.3f, 0.5f, 0.7f };                          // x faster, what is thrown from 36 m (from 12 m on, evenly)
+constexpr float kFarBall[4] = { 0.f, 0.2f, 0.35f, 0.45f };                        // x faster, what is thrown from 36 m (from 12 m on, evenly; v120: it was up to 0.7)
 constexpr int kComing[4] = { 2, 3, 4, 5 };                                        // the ones that only stand and throw add none when this many are on their way
 // m: nearer than this it comes for him. x this, when he shoots at it from there. x that, until he is away again.
 constexpr float kNear[4] = { 6.f, 8.5f, 11.f, 14.f }, kNearShot = 1.6f, kNearKeep = 1.5f;
@@ -114,7 +114,8 @@ constexpr bool Races(uint32_t id) { return id == 14 || id == 15; }
 constexpr int kBump = 22, kRacerHealth = 60;                                      // what one costs that only went by; % of a bear's health
 constexpr float kStride[4] = { 4.5f, 5.5f, 6.5f, 7.2f };                          // m/s: a bear on its way to him
 //  Whatever is thrown from near is in the air for so long at least (s), and is no slower than this (m/s).
-constexpr float kFlyLeast[4] = { 0.75f, 0.6f, 0.5f, 0.45f }, kFlySlow = 7.f;
+constexpr float kFlyLeast[4] = { 0.8f, 0.7f, 0.62f, 0.55f }, kFlySlow = 7.f;       // (v120: it was .75 to .45)
+inline float BallSpeed(float speed, float dist, int level) { return speed * (1.f + kFarBall[std::clamp(level, 0, 3)] * std::clamp((dist - 12.f) / 24.f, 0.f, 1.f)); }
 inline float FlySpeed(float speed, float dist, int level) { return std::min(speed, std::max(kFlySlow, dist / kFlyLeast[std::clamp(level, 0, 3)])); }
 //  Something that goes its own way: in how many s it is nearest to him, and how near (m). `rel` from him to it, `vel` its own.
 struct Pass { float in = 99.f, miss = 99.f; };
@@ -124,6 +125,19 @@ inline Pass Passing(math::V3 rel, math::V3 vel) {
     const float t = a / v2;
     return { t, math::Len(math::Add(rel, math::Mul(vel, t))) };
 }
+// v120 "The balls too" (played on Nightmare, 90 minutes: of 45 hits 19 were balls and cost 548 health, all creatures but the ravens
+// together 7). They had been left out of the raven's measure: thrown from up to 40 m, where nobody sees an arm go up, only those from
+// behind had an arrow at the crosshair, none was heard before it was there, and two of three were red without any order. Now: one that
+// will meet him is shown for the last second from wherever it comes and heard for the last half, it counts among those that arrive (two
+// are never there together), and what it costs is a quarter less. Red and blue take turns; what comes three at a time (one parry sends all back) is blue.
+constexpr int kBall = 12, kBallFan = 10, kBallSmall = 11, kBallSpine = 10, kBallBig = 20;   // before the difficulty: a snowball, one of three, a little yeti's, a quill, the red one that bursts
+constexpr float kBallShown = 1.f, kBallHeard = 0.5f, kBallNear = 1.1f;       // s; s; m: passing further off it is none of his business
+constexpr bool RedBall(int level, unsigned n) { return level >= 3 && (n & 1u) == 0; }   // n: 1, 2, 3 ... the balls of one level
+//  s from the beginning of the throw until it is there, from so far off.
+constexpr float kBallFast[4] = { 0.85f, 1.f, 1.15f, 1.3f };
+inline float BallIn(float dist, int level) { const int l = std::clamp(level, 0, 3); return kHeave[l] + dist / FlySpeed(BallSpeed(15.f * kBallFast[l], dist, l), dist, l); }
+//  One he only walks into, while it does nothing: this much of its touch.
+constexpr int Brush(int touch) { return touch * 2 / 3; }
 struct Arrivals {                            // who is on his way to him, and in how many s
     struct One { const void* who; float in; };
     std::vector<One> list;
@@ -210,7 +224,6 @@ struct Temper {
         return !was && angryFor > 0.f;
     }
 };
-inline float BallSpeed(float speed, float dist, int level) { return speed * (1.f + kFarBall[std::clamp(level, 0, 3)] * std::clamp((dist - 12.f) / 24.f, 0.f, 1.f)); }
 
 // On top of everything enemy_brain.hpp says about this one.
 // `stuck`: it has been after him for a while and got no nearer.

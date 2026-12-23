@@ -261,6 +261,7 @@ enum MoveClip { kMvNone = -1, kMvCrouch = 0, kMvJump2, kMvJump3, kMvLong, kMvBac
                 kMvFinish,   // v19.3 the third swing: a full turn on the ground with the sack at arm's length
                 kMvGlide, kMvGlideR, kMvGlideL, kMvGlideB,   // v23 the dash on the ground: ahead, to his right, left, back
                 kMvDive, kMvDiveR, kMvDiveL, kMvDiveB,       // v44 the dash in the air, the same four ways
+                kMvWall,     // v120 down along a wall, his face to it: a hand and both boots on it, the sack and the hat blown up behind him
                 kMvCount };
 const char* MoveClipName(int id);
 bool MoveClipLoops(int id);
@@ -277,7 +278,7 @@ Clip MakeDive(int id, const Clip& walk, const Clip& idle, const std::vector<Bone
 // stances (guard, ready) come up until kStanceIn and then go round from there to the end.
 constexpr bool IsStunt(int id) {
     return id == kMvJumpAtk || id == kMvJumpAtkLand || id == kMvPoundDrop || id == kMvPoundLand || id == kMvKnock || id == kMvKick || id == kMvGuard ||
-           id == kMvReady || id == kMvSlide || id == kMvSideHopL || id == kMvSideHopR;
+           id == kMvReady || id == kMvSlide || id == kMvSideHopL || id == kMvSideHopR || id == kMvWall;
 }
 constexpr float kStanceIn = 6.f / 64.f, kStanceTurn = 1.8f;   // part of the clip; seconds for one breath
 Clip MakeStunt(int id, const Clip& idle, const std::vector<Bone>& bones);

@@ -42,7 +42,7 @@ LONG CALLBACK CheckCrash(EXCEPTION_POINTERS* e) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 void RunDefinitiveCheck() {
-    struct Run { int items = -1, effects = 0; bool menu = false, book = false, quit = false, day = false, moves = false, look = false, eyes = false, front = false, ground = false; int screen = 0; bool mouse = false; int id = 0, level = 1, hero = 0, looks = 1; float speed = 0.f; std::vector<game::Vec3> places; };
+    struct Run { int items = -1, effects = 0; bool menu = false, book = false, quit = false, day = false, moves = false, look = false, eyes = false, front = false, ground = false, restart = false; int screen = 0; bool mouse = false; int id = 0, level = 1, hero = 0, looks = 1; float speed = 0.f; std::vector<game::Vec3> places; };
     static std::vector<Run> runs;
     static size_t at = 0, place = 0;
     static int state = 0, tries = 0;
@@ -72,6 +72,7 @@ void RunDefinitiveCheck() {
             if ((in >> std::ws).peek() == 'f') { std::string w; in >> w; r.front = true; }
             if ((in >> std::ws).peek() == 'g') { std::string w; in >> w; r.ground = true; }
             if ((in >> std::ws).peek() == 'e') { std::string w; in >> w; r.eyes = true; }
+            if ((in >> std::ws).peek() == 'r') { std::string w; in >> w; r.restart = true; }   // Restart by the pause menu
             if ((in >> std::ws).peek() == 'i') { std::string w; in >> w; if (w.size() > 6) { r.items = std::clamp(w[5] - '0', 0, 3); r.effects = std::clamp(w[6] - '0', 0, 3); } }
             if ((in >> std::ws).peek() == 'd') { std::string w; in >> w; r.day = true; }
             if ((in >> std::ws).peek() == 's') { in.get(); in >> r.speed; }
@@ -153,7 +154,27 @@ void RunDefinitiveCheck() {
         if (t < 2.6) return;
         shot(L"start");
         Log("check: run %s: %s", std::to_string(at + 1).c_str(), gameplay::heroes::At(gameplay::heroes::Playing()).name);
-        next(r.ground ? 19 : 7);
+        next(r.restart ? 60 : r.ground ? 19 : 7);
+        return;
+    }
+    case 60: {   // v120: he runs a little, then the pause menu, two down, A: he is back where he began
+        static game::Vec3 startAt{};
+        static float gone = 0.f;
+        static int step = 0;
+        const double t = now - since;
+        game::Vec3 p{};
+        const bool here = game::InLevel() && game::GetPos(p);
+        if (t < 0.1) { step = 0; if (here) startAt = p; return; }
+        const float off = here ? std::hypot(p.x - startAt.x, p.z - startAt.z) : 99.f;
+        const auto held = [&](double from, WORD b) { return t > from && t < from + 0.12 ? int(b) : 0; };
+        g_testAhead = t > 0.3 && t < 1.3;
+        if (t > 1.8 && step == 0) { gone = off; step = 1; }
+        g_testPad = held(2.0, XINPUT_GAMEPAD_START) | held(3.2, XINPUT_GAMEPAD_DPAD_DOWN) | held(3.7, XINPUT_GAMEPAD_DPAD_DOWN) | held(4.4, XINPUT_GAMEPAD_A);
+        if (t < 5.2) return;
+        g_testPad = 0;
+        if (step == 1 && here && !game::Paused() && off < 0.6f && gone > 1.5f) { step = 2; since = now - 5.2; return; }
+        if (step == 2 && t > 8.2) { shot(L"restarted"); Log("check: Restart: he was %s dm away and is back at the start", std::to_string(int(gone * 10.f)).c_str()); next(7); return; }
+        if (step == 1 && t > 18) { Log("check: RESTART DID NOTHING (%s dm from the start, was %s)", std::to_string(int(off * 10.f)).c_str(), std::to_string(int(gone * 10.f)).c_str()); shot(L"norestart"); next(7); }
         return;
     }
     case 19: {

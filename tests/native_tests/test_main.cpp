@@ -34,6 +34,7 @@
 #include "menu/focus_grid.hpp"
 #include "input/key_hold.hpp"
 #include "gameplay/adventure_math.hpp"
+#include "gameplay/measure.hpp"
 #include "gameplay/creature_brain.hpp"
 #include "gameplay/lock_math.hpp"
 #include "gameplay/team_math.hpp"
@@ -1566,7 +1567,7 @@ int TestMoveClips() {
             const bool ok = santa_anim::Validate(c, err);
             if (!ok) std::printf("  move %s: %s\n", santa_anim::MoveClipName(id), err.c_str());
             CHECK(ok && c.loop == 0 && c.tracks.size() == idle.tracks.size() && !santa_anim::NeedsWalk(id));
-            const bool stands = id == santa_anim::kMvGuard || id == santa_anim::kMvReady, holds = stands || id == santa_anim::kMvSlide;
+            const bool stands = id == santa_anim::kMvGuard || id == santa_anim::kMvReady, holds = stands || id == santa_anim::kMvSlide || id == santa_anim::kMvWall;
             const bool ends = id == santa_anim::kMvJumpAtkLand || id == santa_anim::kMvPoundLand || id == santa_anim::kMvKnock ||
                               id == santa_anim::kMvSideHopL || id == santa_anim::kMvSideHopR;
             float step = 0.f;
@@ -1589,7 +1590,7 @@ int TestMoveClips() {
             }
             std::printf("  anim: %s (v97), largest step of a key %.0f mm\n", santa_anim::MoveClipName(id), double(step * 1500.f));
         }
-        CHECK(stunts == 11);
+        CHECK(stunts == 12);
     }
     // v44: the dive. It takes over from the jump at its top and gives back to the fall without a jolt; in between he is
     // stretched out along the way he goes, the sack behind him, and nothing jumps from one key to the next.
@@ -2552,6 +2553,29 @@ int TestStylesV7() {
     CHECK(ex::SlopeAccel(0.5f, 0.866f, 0.f, -1.f, 0.f, 9.2f) == 0.f);   // uphill
     CHECK(ex::SlopeAccel(0.1f, 0.995f, 0.f, 1.f, 0.f, 9.2f) == 0.f);    // under 12 degrees
     CHECK(ex::WallRunOk(1.f, 0.f, 0.f, 1.f) && !ex::WallRunOk(0.f, -1.f, 0.f, 1.f));
+    {   // v120: on a wall. The touch comes and goes from step to step; his pose must not
+        for (float dt : { 1.f / 30.f, 1.f / 60.f, 1.f / 144.f }) {
+            ex::WallHold w;
+            int changes = 0;
+            bool was = false;
+            for (float t = 0.f; t < 2.f; t += dt) {
+                const bool touch = std::fmod(t, 0.09f) < 0.05f, now = w.Step(touch, dt);
+                changes += now != was;
+                was = now;
+            }
+            CHECK(changes == 1 && was);
+            float t = 0.f;
+            while (w.Step(false, dt)) t += dt;
+            CHECK(t <= ex::kWallOut + 0.001f && !w.Step(true, 0.001f));      // away from it he soon falls, and one brush of it is no slide
+            // Off the wall: turned half round in 0.13 s, evenly, and by the short way.
+            float yaw = 170.f, most = 0.f;
+            t = 0.f;
+            while (std::fabs(yaw - 350.f) > 0.01f && std::fabs(yaw + 10.f) > 0.01f && t < 1.f) { const float n = ex::FaceStep(yaw, 350.f, dt); most = std::max(most, std::fabs(n - yaw)); yaw = n; t += dt; }
+            CHECK(t < 0.13f + dt && most <= ex::kFaceTurn * dt + 0.01f && t < ex::kFaceKick);
+            CHECK(std::fabs(ex::FaceStep(355.f, 5.f, 1.f) - 365.f) < 0.01f && std::fabs(ex::FaceStep(5.f, 355.f, 1.f) + 5.f) < 0.01f);
+        }
+        CHECK(ex::SameWall(1.f, 0.f, 0.98f, 0.17f) && !ex::SameWall(1.f, 0.f, 0.f, 1.f) && !ex::SameWall(1.f, 0.f, 0.f, 0.f) && !ex::SameWall(1.f, 0.f, -1.f, 0.f));
+    }
     return 0;
 }
 
@@ -2724,6 +2748,94 @@ int TestCreatures() {
         CHECK(limit == 0 ? most == 4 : most == limit);
     }
     rules.attackers = 1;
+    {   // v120 the raven's measure in the platform game (gameplay/measure.hpp)
+        namespace me = scit::gameplay::measure;
+        me::Turns u;
+        CHECK(u.MaySpecial() && u.MayStrike());
+        u.Special(1.6f);
+        float free_ = 0.f, next_ = 0.f;
+        for (float t = 0.f; t < 8.f; t += dt) { u.Step(dt, false, true); if (!free_ && u.MayStrike()) free_ = t; if (!next_ && u.MaySpecial()) next_ = t; }
+        CHECK(free_ >= 1.55f && free_ < 1.7f && next_ >= me::kBetween - 0.05f);
+        u.Step(dt, true, true);                                              // on a moving platform, off it by a jump, and down
+        for (float t = 0.f; t < 3.f; t += dt) u.Step(dt, false, false);
+        CHECK(!u.MayStrike());
+        for (float t = 0.f; t < me::kRide + 0.1f; t += dt) u.Step(dt, false, true);
+        CHECK(u.MayStrike());
+        u.Hurt();                                                            // a bell is gone: room for him
+        CHECK(!u.MayStrike() && !u.MaySpecial());
+        for (float t = 0.f; t < me::kBreath + 0.1f; t += dt) u.Step(dt, false, true);
+        CHECK(u.MayStrike());
+        // A ring of snow: seen for long enough, and a plain jump (4 m/s up or more) is over it when it comes, wherever he stands.
+        CHECK(me::kSlamWarn >= 0.8f && 1.4f / me::kSlamSpeed < 0.35f && me::kSlamReach < 9.f);
+        CHECK((0.5f - me::kDiveAim) * me::kDiveLeast > 0.33f);               // out of a dive's way: 1.05 m at a run
+        // Each kind with the numbers of "Naughty": a charge is never there sooner than a second after its first sign.
+        const auto naughty = [&] {
+            br::Rules r;
+            r.fierce = true; r.pace = 1.25f;
+            r.windup = me::kWindup; r.follow = me::kFollow; r.least = me::kLeast; r.chargeSign = me::kLastSign;
+            return r;
+        };
+        for (float walk : { 1.5f, 2.4f, 4.f, 7.f }) for (float far_ : { 4.6f, 5.5f, 7.f, 9.f }) {
+            const br::Rules r = naughty();
+            SimFoe f = make(0.f, walk);
+            active = 0;
+            float sign = -1.f, soonest = 9.f, blow = 9.f;
+            const int before = f.charges;
+            int strikes = 0;
+            for (int i = 0; i < 1500; ++i) {
+                const br::V at{ f.pos.x < 0.f ? f.pos.x + far_ : f.pos.x - far_, 0.f, 0.f };
+                static br::V stands;
+                if (f.b.st == br::St::Patrol || f.b.st == br::St::Alert || f.b.st == br::St::Chase) stands = at;
+                const br::St was = f.b.st;
+                step(f, r, stands);
+                if (f.b.st == br::St::Windup && was != br::St::Windup) sign = clock;
+                const float gap = br::HDist(f.pos, stands) - reach;
+                if (f.b.st == br::St::Charge && gap <= 0.05f && sign >= 0.f) { soonest = std::min(soonest, clock - sign); sign = -1.f; }
+                if (f.b.st == br::St::Lunge && was == br::St::Windup) { blow = std::min(blow, clock - sign); ++strikes; }
+            }
+            if (f.charges > before) CHECK(soonest >= me::kLeast - 0.1f);
+            if (strikes) CHECK(blow >= 0.4f);
+        }
+        {   // He comes off a platform: nobody waits right there, and nobody strikes
+            br::Rules r = naughty();
+            SimFoe f = make(0.f, 2.4f);
+            active = 0;
+            for (int i = 0; i < 200; ++i) step(f, r, { 5.f, 0.f, 0.5f });
+            CHECK(f.b.engaged);
+            r.deferAttack = true; r.clear = me::kClear; r.roam += me::kStepOff;
+            const int warned = f.warns + f.charges;
+            for (int i = 0; i < 60; ++i) step(f, r, { 5.f, 0.f, 0.5f });     // (what had begun ends)
+            const int then = f.warns + f.charges;
+            float near_ = 99.f;
+            for (int i = 0; i < 240; ++i) { step(f, r, { 5.f, 0.f, 0.5f }); if (i > 100) near_ = std::min(near_, br::HDist(f.pos, { 5.f, 0.f, 0.5f })); }
+            CHECK(then <= warned + 1 && f.warns + f.charges == then && near_ > reach + 1.4f);
+            r.deferAttack = false; r.clear = 0.f; r.roam = 0.f;
+            for (int i = 0; i < 500; ++i) step(f, r, { 5.f, 0.f, 0.5f });
+            CHECK(f.warns + f.charges > then);                               // and then it is at him again
+        }
+        for (float walk : { 1.5f, 2.4f, 4.f }) for (float far_ : { 3.f, 5.5f }) {   // a hit that cost a bell: it is out of him before anything of it counts again
+            br::Rules r = naughty();
+            SimFoe f = make(0.f, walk);
+            me::Turns turns;
+            active = 0;
+            float hit = -1.f, clear_ = -1.f, next_ = -1.f;
+            const br::V stands{ f.pos.x + far_, 0.f, 0.3f };
+            for (int i = 0; i < 1500 && next_ < 0.f; ++i) {
+                turns.Step(dt, false, true);
+                r.deferAttack = !turns.MayStrike();
+                r.clear = turns.ride > 0.f ? me::kClear : 0.f;
+                r.roam = turns.ride > 0.f ? me::kStepOff : 0.f;
+                const br::St was = f.b.st;
+                step(f, r, stands);
+                const float gap = br::HDist(f.pos, stands) - reach;
+                if (hit < 0.f && gap < 0.f && (f.b.st == br::St::Lunge || f.b.st == br::St::Charge)) { hit = clock; turns.Hurt(); }
+                if (hit >= 0.f && clear_ < 0.f && gap > 0.2f) clear_ = clock - hit;
+                if (hit >= 0.f && f.b.st == br::St::Windup && was != br::St::Windup) next_ = clock - hit;
+            }
+            CHECK(hit >= 0.f && clear_ > 0.f && clear_ < 2.9f && next_ > clear_ && next_ >= me::kBreath - 0.1f);
+        }
+        bad = false;                                                         // (the checks above of when a strike may begin know the older times)
+    }
     {   // v24: heard from behind: it walks towards +x, he is at its back
         CHECK(br::HearAt(9.f, 2, 1.9f) > 5.3f && br::HearAt(9.f, 3, 1.9f) > 7.1f && br::HearAt(9.f, 1, 1.9f) < 3.2f && br::HearAt(9.f, 0, 1.9f) < 3.f);
         const auto notices = [&](float away, int noise, bool behindWall) {
@@ -7094,6 +7206,20 @@ int TestBackdrop() {
             std::vector<bd::plan::Corner> down; bd::plan::WallDown(down, q.props[0].foot[0], 10.f, 0.f, 0, 0.f, 0.22f);
             CHECK((down[0].colour >> 16 & 255) == 100 && (down[1].colour >> 16 & 255) == 150);
             CHECK((down.back().colour >> 16 & 255) < 70);
+            // v120: it meets the piece above exactly and then runs 3 cm further in, so that it never lies in the plane of a lower
+            // floor's wall; round a corner of its own piece both walls still meet.
+            const std::vector<levelwalk::Edge> square{ { 1.f, -1.f, -1.f, -1.f }, { 1.f, 1.f, 1.f, -1.f }, { -1.f, 1.f, 1.f, 1.f }, { -1.f, -1.f, -1.f, 1.f } };
+            for (size_t i = 0; i < 4; ++i) {
+                const bd::plan::Inward in = bd::plan::InwardOf(square, i);
+                std::vector<bd::plan::Corner> wall3; bd::plan::WallDown(wall3, square[i], 10.f, 0.f, 0, 0.5f, 0.22f, &in);
+                CHECK(std::fabs(square[i].ax + in.ax) < 0.971f && std::fabs(std::fabs(square[i].ax + in.ax) - 0.97f) < 0.001f && std::fabs(std::fabs(square[i].az + in.az) - 0.97f) < 0.001f);
+                CHECK(std::fabs(std::fabs(square[i].bx + in.bx) - 0.97f) < 0.001f && std::fabs(std::fabs(square[i].bz + in.bz) - 0.97f) < 0.001f);
+                for (const bd::plan::Corner& c : wall3) {
+                    const float most = std::max(std::fabs(c.x), std::fabs(c.z));
+                    CHECK(c.y > 9.99f ? most == 1.f : c.y <= 9.7501f && std::fabs(most - 0.97f) < 0.001f);
+                }
+                CHECK(wall3.back().y == 0.f || wall3[wall3.size() - 2].y == 0.f);
+            }
         }
         // The night's light (100, -40): it comes from above and from -z, hardly from the side (seen in the game on 4-4's pillars).
         float way[3]; bd::plan::ToSun(100.f * 0.0174533f, -40.f * 0.0174533f, way);
@@ -7860,7 +7986,7 @@ int TestFights() {
     // v118: he who stands there and shoots dies now and then on Hard and often on Nightmare; he who backs off seldom.
     for (int style = 0; style < 2; ++style) {
         const auto& f = got[0][style];
-        for (int level = 1; level < 4; ++level) CHECK(f[level].damage > 1.25 * f[level - 1].damage + 2.0);
+        for (int level = 1; level < 4; ++level) CHECK(f[level].damage > 1.25 * f[level - 1].damage + (level == 1 ? 1.0 : 2.0));   // (v120: who backs off on Easy takes 1, on Normal 3)
         CHECK(f[0].damage < 12.0 && f[1].damage < 50.0 && f[0].deaths == 0.0 && f[1].deaths <= 0.02);
         CHECK(style ? f[2].deaths >= 0.01 && f[2].deaths <= 0.3 && f[3].deaths >= 0.3 && f[3].deaths <= 0.8 : f[2].deaths <= 0.1 && f[3].deaths >= 0.08 && f[3].deaths <= 0.45);
         CHECK(f[3].deaths > f[2].deaths);
@@ -7894,6 +8020,18 @@ int TestFights() {
         for (int l = 1; l < 4; ++l) {
             CHECK(gd::kRunWarn[l] < gd::kRunWarn[l - 1] && gd::kRunTop[l] > gd::kRunTop[l - 1] && gd::kRunLeast[l] < gd::kRunLeast[l - 1] && gd::kRunFrom[l] > gd::kRunFrom[l - 1] && gd::kRunRest[l] < gd::kRunRest[l - 1]);
             CHECK(gd::kHitWarn[l] < gd::kHitWarn[l - 1] && gd::kApart[l] < gd::kApart[l - 1] && gd::kSlamTell[l] < gd::kSlamTell[l - 1]);
+        }
+        // v120 "The balls too": from the first sign it takes about as long as a run at him, from near and from far; it costs no more than
+        // a touch; on Nightmare the colours take turns, and it pays to listen: who does takes far less from snowmen than who stands there.
+        for (int l = 0; l < 4; ++l) {
+            for (const float d : { 3.f, 8.f, 14.f, 25.f, 40.f }) CHECK(gd::BallIn(d, l) >= gd::kRunLeast[l] - (d < 5.f ? 0.5f : 0.35f) && (l == 0 || gd::BallIn(d, l) < gd::BallIn(d, l - 1)));
+            CHECK(!gd::RedBall(l, 1) && gd::RedBall(l, 2) == (l == 3) && !gd::RedBall(l, 3));
+            CHECK(en::TouchAt(gd::kBall, l) <= 24 && gd::kBall < gd::kTouch[int(en::Role::Leaper)] && gd::Brush(gd::kTouch[int(en::Role::Brute)]) < gd::kBump);
+        }
+        for (int l = 2; l < 4; ++l) {
+            const Fight3 look = FightThree(l, 2, 0, 200, kReal[5], sm::Gun::Smg, 3, 1), stand = FightThree(l, 1, 0, 200, kReal[5], sm::Gun::Smg, 3, 1), was = FightThree(l, 2, 3, 200, kReal[5], sm::Gun::Smg, 3, 1);
+            if (show) std::printf("  snowmen     level %d: he who listens %.1f damage (v117 %.1f), he who stands %.1f\n", l, look.damage, was.damage, stand.damage);
+            CHECK(look.damage < 0.75 * stand.damage && look.damage < 0.5 * was.damage && stand.damage > (l == 3 ? 6.0 : 3.0));
         }
         for (int l = 0; l < 4; ++l)
             for (int r = 0; r < int(en::Role::Count); ++r) CHECK(gd::kTouch[r] < en::kStats[r].touch + 9 && en::TouchAt(gd::kTouch[r] + gd::kRunDown, l) <= 72);

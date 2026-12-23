@@ -839,7 +839,7 @@ const char* MoveClipName(int id) {
                                         "pound_spin","pound_drop","pound_land","skid","ball","jumpup","land",
                                         "hang","climb","roll","sidehop_left","sidehop_right","guard","swipe1","swipe2","slam","spin_attack",
                                         "jump_attack","jump_attack_land","knockback","ready","whirl","slide","flop","flop_land","jump_arc","settle","finish",
-                                        "glide","glide_right","glide_left","glide_back","dive","dive_right","dive_left","dive_back"};
+                                        "glide","glide_right","glide_left","glide_back","dive","dive_right","dive_left","dive_back","wall_slide"};
     return id>=0 && id<kMvCount ? names[id] : "none";
 }
 bool MoveClipLoops(int id) { return id==kMvBall; }
@@ -848,6 +848,7 @@ Clip MakeMove(int id,const Clip& idle,const std::vector<Bone>& bones) {
     switch(id) {
     case kMvJump3:     return Flip(idle,bones,0.f,1.f,0.6f);    // tucked forward somersault (phase = the rise)
     case kMvBack:      return Flip(idle,bones,0.f,-1.f,0.7f);   // backward
+    case kMvWall:      return MakeStunt(id,idle,bones);
     case kMvGlide:     return MakeGlide(idle,bones,0.f);
     case kMvGlideR:    return MakeGlide(idle,bones,90.f);
     case kMvGlideL:    return MakeGlide(idle,bones,-90.f);
@@ -2777,6 +2778,15 @@ std::vector<StuntKey> StuntKeys(int id,float& duration) {
         key(.78f,[](StuntKey& q){ q.roll=-4; q.rise=21; q.drag=6; q.dL=-.04f; q.dR=-.01f; q.leftHigh=.65f; q.hatUp=.45f; });
         key(1,[](StuntKey& q){ q.roll=0; q.rise=26; q.drag=-14; q.dL=.00f; q.dR=-.03f; q.leftHigh=.62f; q.hatUp=.25f; });
         break;
+    case kMvWall:   // v120: braced against the wall, sliding; the rest shakes a little while he does
+        duration=.8f;
+        key(0,[](StuntKey& q){ q.w=.5f; q.air=1; q.aL=.08f; q.dL=.22f; q.aR=.04f; q.dR=.26f; q.grip=q.leftGrip=q.hold=.5f; q.sack=-10; q.rise=120; q.hatW=.4f; });
+        key(kStanceIn,[](StuntKey& q){ q.w=1; q.grip=q.leftGrip=q.hold=1; q.pitch=-9; q.chest=5; q.head=16; q.forth=-.02f; q.hand=36; q.reach=.20f; q.high=.98f; q.rise=112; q.drag=-10; q.stretch=1.08f;
+            q.left=-20; q.leftReach=.27f; q.leftHigh=1.02f; q.aL=.15f; q.dL=.15f; q.hL=-42; q.sL=.03f; q.aR=.13f; q.dR=.25f; q.hR=-34; q.sR=.03f; q.hatBack=.35f; q.hatUp=.75f; q.hatW=.85f; });
+        key(.40f,[](StuntKey& q){ q.pitch=-7.5f; q.leftHigh=1.035f; q.rise=106; q.drag=6; q.dL=.156f; q.dR=.244f; q.roll=1.2f; q.hatUp=.95f; });
+        key(.70f,[](StuntKey& q){ q.pitch=-10; q.leftHigh=1.01f; q.rise=115; q.drag=-6; q.dL=.146f; q.dR=.254f; q.roll=-1; q.hatUp=.65f; });
+        key(1,[](StuntKey& q){ q.pitch=-9; q.leftHigh=1.02f; q.rise=112; q.drag=-10; q.dL=.15f; q.dR=.25f; q.roll=0; q.hatUp=.75f; });
+        break;
     case kMvReady:   // side on, the sack low and drawn back, the free hand out toward the creature
         duration=1.95f;
         key(0,[](StuntKey& q){ q.w=.4f; q.grip=q.leftGrip=q.hold=.3f; q.sack=80; q.rise=50; });
@@ -2821,7 +2831,7 @@ Clip MakeStunt(int id,const Clip& idle,const std::vector<Bone>& bones) {
     const uint32_t samples=65;
     const Vec4 up{0,1,0,0}, tip=Cross(up,Way(0.f));
     const bool ground=id==kMvJumpAtkLand||id==kMvPoundLand||id==kMvSideHopL||id==kMvSideHopR||id==kMvKnock;
-    const bool goesRound=id==kMvGuard||id==kMvReady||id==kMvSlide;   // from kStanceIn to the end, again and again
+    const bool goesRound=id==kMvGuard||id==kMvReady||id==kMvSlide||id==kMvWall;   // from kStanceIn to the end, again and again
     const size_t iEyes=named("KnochenAugen");
     const float lookTurn=Heading(Sub(rest.p[iEyes],rest.p[iHead]));   // standing, he looks off to his right; in these moves ahead
     std::vector<Rig> made(samples,rest);

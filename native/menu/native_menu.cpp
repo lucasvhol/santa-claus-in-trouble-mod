@@ -38,6 +38,8 @@
 #include "rendering/portraits.hpp"
 #include "diagnostics/logger.hpp"
 #include "display/display_manager.hpp"
+#include "game/scene_ray.hpp"
+#include "gameplay/analog_move.hpp"
 #include "game/game_api.hpp"
 #include "gameplay/gameplay_qol.hpp"
 #include "audio/audio_config.hpp"
@@ -63,6 +65,7 @@
 #include "gameplay/camera_control.hpp"
 #include "gameplay/creature_ai.hpp"
 #include "gameplay/creature_brain.hpp"
+#include "gameplay/hazards.hpp"
 #include "gameplay/heroes.hpp"
 #include "gameplay/looks.hpp"
 #include "gameplay/lock_on.hpp"
@@ -1485,7 +1488,7 @@ std::vector<Page> BuildPages() {
         });
         pg.rows.push_back(Needs(rush, fights, why));
         pg.rows.push_back(Needs(Help(Choice(L"Own attacks", { L"Off", L"On" }, [&c] { return c.creature_attacks; }, [&c](int i) { c.creature_attacks = i; }),
-                               L"Each kind attacks in its own way: a troll's ring of snow to jump, icicles and spines to step away from. Marked on the ground first."), fights, why));
+                               L"Each kind attacks in its own way: a troll's ring of snow to jump, icicles and spines to step away from. A hit counts like a touch."), fights, why));
         pg.rows.push_back(HelpEach(Choice(L"Knockback", { L"Stops at edges", L"Off ledges", L"Far" }, [&c] { return c.creature_knock; }, [&c](int i) { c.creature_knock = i; }),
                                    [&c] { return c.creature_knock; },
                                    { L"In Adventure a hit pushes Santa back, but never over an edge.",
@@ -2094,6 +2097,7 @@ bool SetWindowVisible(bool on) {
 }
 bool GameCommand(int cmd, int param) {
     if (!g_realCmd || !game::Desk()) return false;
+    if (cmd == kCmdPlayLevel && game::LevelOver()) Log("%s", "A level from within a level: this one counts as over");   // v120
     __try { g_realCmd(game::Desk(), nullptr, 0, cmd, param); return true; }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
@@ -3603,8 +3607,14 @@ void RunRestart() {
     snprintf(buf, sizeof buf, "%d-%d", e, l);
     Log("Restarting level %s", buf);
     gameplay::GameplayQol::Instance().OnLevelRestart();
-    if (e) GameCommand(kCmdPlayLevel, (e << 8) | l);
-    else StartOld(l);
+    // v120: this runs in the mod's own frame, where a command for a level is not heard (game_api.cpp, CommandsCount), and the level counts as over
+    // first (LevelOver): without the two it did nothing at all.
+    if (!e) { StartOld(l); return; }
+#ifdef SCIT_DEFINITIVE_BUILD
+    Later(kCmdPlayLevel, (e << 8) | l);
+#else
+    Command(kCmdPlayLevel, (e << 8) | l);
+#endif
 }
 
 // ---- v16 menu tour: every screen of the window photographed once (menu_tour = true) ----
@@ -3814,6 +3824,7 @@ bool RunPadTest() {
 
 // Developer check, SCIT_CHECK_CREATURES=1: one of every kind of creature in the level, one after another. Santa is put onto its way
 // a few metres from it and stands there; the creature brain's own lines in the log tell what it does. True: done.
+double g_checkStand = 0;   // v120: s in front of the first one that leaves its path, again after every death; 0: each kind for 7 s
 bool CheckCreatures() {
     struct Kind { uint32_t id; uint8_t* elem; };
     static std::vector<Kind> kinds;
@@ -3845,6 +3856,25 @@ bool CheckCreatures() {
         for (int i = 0; i < 3; ++i) game::ReadF(k.elem + game::kElemTarget + 4 * i, t[i]);
         float dx = t[0] - e.pos.x, dz = t[2] - e.pos.z;
         const float d = std::sqrt(dx * dx + dz * dz), go = std::min(d, 6.f);
+        if (void* self = game::SantaController(); self && !shooter::Active()) {   // v120: where there is floor, also round him
+            const auto floor = [&](float x, float z, float& y) {
+                game::ray::Hit h;
+                if (game::ray::Cast(self, x, e.pos.y + 1.5f, z, 0.f, -1.f, 0.f, 3.f, h) != 1) return false;
+                y = e.pos.y + 1.5f - h.dist;
+                return true;
+            };
+            for (float far_ : { 6.5f, 5.5f, 4.5f, 8.f }) for (int k = 0; k < 24; ++k) {
+                const float a = float(k) * 0.2618f, x = e.pos.x + std::cos(a) * far_, z = e.pos.z + std::sin(a) * far_;
+                float y = 0.f, n = 0.f;
+                bool ok = floor(x, z, y);
+                for (int j = 0; ok && j < 4; ++j) ok = floor(x + (j == 0 ? 1.f : j == 1 ? -1.f : 0.f), z + (j == 2 ? 1.f : j == 3 ? -1.f : 0.f), n) && std::fabs(n - y) < 0.4f;
+                for (int j = 1; ok && j < 5; ++j) ok = floor(x + (e.pos.x - x) * float(j) / 5.f, z + (e.pos.z - z) * float(j) / 5.f, n) && std::fabs(n - y) < 0.7f;
+                if (!ok) continue;
+                game::Teleport({ x, y + 0.3f, z });
+                if (uint8_t* p = game::Player()) game::WriteF(p + game::kPlayerYaw, std::atan2(e.pos.x - x, e.pos.z - z) * 57.29578f);
+                return;
+            }
+        }
         if (d > 0.5f && e.behaviour != 12) game::Teleport({ e.pos.x + dx / d * go, e.pos.y + (t[1] - e.pos.y) * go / d + 0.4f, e.pos.z + dz / d * go });
         else game::Teleport({ e.pos.x + 5.f, e.pos.y + 0.4f, e.pos.z });
         game::Vec3 me{};
@@ -3853,6 +3883,26 @@ bool CheckCreatures() {
         if (shooter::Active()) shooter::CheckView(yaw, 4.f);
         else if (uint8_t* p = game::Player()) game::WriteF(p + game::kPlayerYaw, yaw);
     };
+    if (g_checkStand > 0) {
+        static double begun = 0, back = 0;
+        if (begun == 0) {
+            begun = now;
+            std::erase_if(kinds, [](const Kind& k) { return !gameplay::brain::Walker(gameplay::brain::KindOf(k.id)); });
+            if (kinds.empty()) { Log("check: %s", "nobody here leaves its path"); return true; }
+            place(kinds[0]);
+        }
+        float death = -1.f;
+        game::Vec3 me{};
+        game::Element e{};
+        void* after = nullptr;
+        const uint8_t* p = game::Player();
+        if (p && game::ReadF(p + game::kPlayerDeath, death) && death < 0.f && game::GetPos(me) && game::ReadElement(kinds[0].elem, e, after)) {
+            if (std::hypot(e.pos.x - me.x, e.pos.z - me.z) < 20.f) back = now;
+            else if (now - back > 3.0) { Log("check: %s", "back in front of it"); place(kinds[0]); back = now; }
+        }
+        if (now - begun > 6.0 && shots < 3 && gameplay::hazards::HasViews()) { static double last = 0; if (now - last > 0.5) { last = now; tour::Request(L"attack-" + std::to_wstring(++shots)); } }
+        return now - begun > g_checkStand;
+    }
     if (at == size_t(-1) || now - since > 7.0) {
         ++at;
         shots = 0;

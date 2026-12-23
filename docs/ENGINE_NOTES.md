@@ -427,6 +427,10 @@ its volume on the channel itself (0x5134BE, squared); tracks the mod starts get 
   height difference is below the constant at 0x69513C. `Game::Update` (0x4228F0) reads it at 0x422BC1 and changes the game's state
   (`game+0x230`) to 3. Cleared at 0x452344 / 0x4534EB when a level starts. The level can be gone by the next Present, so
   `modes::Frame` also looks at it right after leaving one.
+- **Starting a level from within a level** (v120, Restart): what the game does is `game+0x230` (1 main menu, 2 plays, 3 level finished, 4 game over, 5 credits),
+  the desktop's own copy is `desk+0x29C`. Desk command 0xE ends in a change of that to 2, and both 0x42DDDE and 0x422536 do nothing when it is 2 already.
+  `game::LevelOver()` sets both to 3 for that moment, as before the next level; the loader 0x422840 then finds the name of the level that is there and resets
+  it (0x453410), as the game does after a game over. The game object is in ebx when `Game::Update` calls the desktop's update.
 - **The desktop from the first frame**: `Game::Update` calls `CDesktop::Update` (0x42D690, ecx = `[game+0x220]`, dt in **xmm1**) once, at
   0x422C87. `WatchDesk` puts a plain jump there. `OnCommand` runs only at the first click, too late for the title screen.
 - **Keyboard state**: the input manager (`[scheme+4]`) reads 256 bytes into `mgr+0x4C0`. The mod's hook on the device's vtable was not

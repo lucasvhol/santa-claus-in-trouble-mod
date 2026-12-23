@@ -133,7 +133,7 @@ std::vector<Downed> g_downed;                    // v58: shot, and when: they co
 struct Shot { V3 pos, vel; math::Gun gun; float age; std::vector<uint8_t*> done; V3 offset{}; bool seen=true; };
 std::vector<Shot> g_flying;
 // v68: what creatures throw (see StepThrown)
-struct Thrown { V3 pos, vel; float age, life, grav, radius; int kind, damage; uint8_t* from; bool back, seen; float burst; int volley = 0; bool roll = false; int hp = 0; float floorY = 0.f; bool floor = false, cued = false; bool quill = false; std::array<V3, 10> path{}; int paths = 0; };   // v102 quill: the hedgehog's; path: where a rolling one was on the ground   // v83: the ground under it (its shadow), and whether its moment was rung   // v71: one of three; a snowball that rolls and can be shot apart
+struct Thrown { V3 pos, vel; float age, life, grav, radius; int kind, damage; uint8_t* from; bool back, seen; float burst; int volley = 0; bool roll = false; int hp = 0; float floorY = 0.f; bool floor = false, cued = false, heard = false; bool quill = false; std::array<V3, 10> path{}; int paths = 0; };   // v102 quill: the hedgehog's; path: where a rolling one was on the ground   // v83: the ground under it (its shadow), and whether its moment was rung   // v71: one of three; a snowball that rolls and can be shot apart
 std::vector<Thrown> g_thrown;
 struct GameBall { uint8_t* elem; uint8_t* thrower; bool red; V3 pos, vel; bool here; };
 std::vector<GameBall> g_gameBalls;
@@ -151,7 +151,7 @@ std::vector<Tell> g_tells;
 std::vector<Act> g_acts;
 struct Later { float in; gameplay::creature_ai::TossEvent e; int volley; };
 std::vector<Later> g_later;
-int g_volleyId = 0, g_volleyOf = 0, g_volleyN = 0;
+int g_volleyId = 0, g_volleyOf = 0, g_volleyN = 0, g_arrivedVolley = 0, g_heardVolley = 0;
 unsigned g_alt = 0, g_actLogs = 0;
 void* g_ctl = nullptr;
 bool GroundY(V3 p, float& y) {
@@ -1507,9 +1507,10 @@ void Throw(const gameplay::creature_ai::TossEvent& e, const std::vector<Target>&
     for (const Target& t : targets) if (t.elem == e.elem) role = t.role;
     if (role == enemy::Role::Flyer) return;
     const int level = std::clamp(core::PluginMain::Instance().GetConfig().blizzard_level, 0, 3);
-    static constexpr float kFast[4] = { 0.85f, 1.f, 1.15f, 1.3f }, kLead[4] = { 0.f, 0.5f, 0.85f, 1.f };
+    static constexpr float kLead[4] = { 0.f, 0.5f, 0.85f, 1.f };
+    constexpr const auto& kFast = guard::kBallFast;
     static unsigned thrown = 0;
-    const bool ember = level >= 3 && role != enemy::Role::Roller && role != enemy::Role::Brute && ++thrown % 3 != 0;   // v69 Nightmare: two of three are red
+    const bool own = role == enemy::Role::Roller || role == enemy::Role::Brute;   // (red as they are)
     const V3 from{ e.from[0], e.from[1], e.from[2] };
     game::Vec3 feet{}, sv{};
     game::GetPos(feet);
@@ -1550,13 +1551,17 @@ void Throw(const gameplay::creature_ai::TossEvent& e, const std::vector<Target>&
             g_later.push_back({ 0.26f, e, volley });
         }
     }
+    // v69 Nightmare: some are red. v120: every second one, and never those that come three at a time.
+    const bool three = fan || (role == enemy::Role::Thrower && volley != 0);
+    const bool ember = !own && !(three && Paths()) && (Paths() ? guard::RedBall(level, ++thrown) : level >= 3 && ++thrown % 3 != 0);
     struct Kind { float speed, grav, radius; int kind, damage, count; float burst; };
-    const Kind k = role == enemy::Role::Roller ? Kind{ 17.f, 1.5f, 0.14f, 1, 12, 3, 0.f }
-                 : role == enemy::Role::Brute ? Kind{ 11.f, 7.f, 0.36f, 2, Paths() ? 22 : 30, 1, 2.4f }   // (v119: 60 of his 100 on Nightmare for one ball)
+    const bool even = Paths();
+    const Kind k = role == enemy::Role::Roller ? Kind{ 17.f, 1.5f, 0.14f, 1, even ? guard::kBallSpine : 12, 3, 0.f }
+                 : role == enemy::Role::Brute ? Kind{ 11.f, 7.f, 0.36f, 2, even ? guard::kBallBig : 30, 1, 2.4f }   // (v119: 60 of his 100 on Nightmare for one ball)
                 
-                 : role == enemy::Role::Leaper ? Kind{ 11.f, 9.f, 0.20f, 0, 14, 1, 0.f }
-                 : fan ? Kind{ 13.f, 2.f, 0.20f, 0, 12, 3, 0.f }
-                 : Kind{ 15.f, 3.f, 0.22f, 0, 16, 1, 0.f };
+                 : role == enemy::Role::Leaper ? Kind{ 11.f, 9.f, 0.20f, 0, even ? guard::kBallSmall : 14, 1, 0.f }
+                 : fan ? Kind{ 13.f, 2.f, 0.20f, 0, guard::kBallFan, 3, 0.f }
+                 : Kind{ 15.f, 3.f, 0.22f, 0, even ? guard::kBall : 16, 1, 0.f };
     const int kind = ember ? 1 : k.kind;
     V3 to{ feet.x, feet.y + 0.9f, feet.z };
     const float flat0 = std::sqrt((to.x - from.x) * (to.x - from.x) + (to.z - from.z) * (to.z - from.z));
@@ -1572,6 +1577,11 @@ void Throw(const gameplay::creature_ai::TossEvent& e, const std::vector<Target>&
         p.volley = volley;
         p.quill = role == enemy::Role::Roller;
         if (g_thrown.size() < 24) g_thrown.push_back(p);
+    }
+    if (Paths() && (volley == 0 || g_arrivedVolley != volley)) {   // v120: nobody else is there at that moment
+        static uintptr_t balls = 0;
+        g_arrivedVolley = volley;
+        g_arrivals.Add(reinterpret_cast<const void*>(1 + (++balls & 63u)), t);
     }
     const float loud = std::clamp(1.2f - flat0 / 36.f, 0.3f, 1.f);
     sfx::Play(sfx::Id::Spine, loud, kind == 0 ? 0.72f : kind == 2 ? 0.55f : 1.f);   // each its own voice: the red ones are heard as such
@@ -1800,6 +1810,7 @@ void StepPosts(void* controller, const std::vector<Target>& targets, float dt) {
             continue;
         }
         p.wait = (under ? guard::kTossFire[level] : Paths() ? guard::kTossCalm[level] : kRest[level]) * (0.85f + 0.3f * std::clamp(float(g_rng.Next()), 0.f, 1.f)) * (t->role == enemy::Role::Brute ? 1.5f : 1.f);
+        if (Paths() && !g_arrivals.Free(p.elem, guard::BallIn(len, level), guard::kApart[level])) { p.wait = 0.2f; continue; }   // v120
         // v117: it is seen to wind up first. A ring of icicles only while no other one is about to come down.
         float sp = 0.f;
         game::ReadF(p.elem + game::kElemSpeed, sp);
@@ -2270,6 +2281,15 @@ void StepThrown(void* controller, float dt) {
                 const float l = math::Len(d), closing = l > 0.01f ? math::Dot(p.vel, d) / l : 0.f;
                 if (closing > 1.f && (l - p.radius - 0.4f) / closing < math::kParryTight) { p.cued = true; Cue(); }
             }
+            if (Paths() && !p.heard && p.kind != 6) {   // v120: heard half a second before it is there: high = blue, parry it; low = red, step aside
+                game::Vec3 own{};
+                game::GetVelocity(own);
+                const guard::Pass on = guard::Passing({ p.pos.x - feet.x, 0.f, p.pos.z - feet.z }, { p.vel.x - own.x, 0.f, p.vel.z - own.z });
+                if (on.miss < guard::kBallNear && on.in < guard::kBallHeard) {
+                    p.heard = true;
+                    if (!p.volley || g_heardVolley != p.volley) { g_heardVolley = p.volley; sfx::Play(sfx::Id::WarpOut, 0.55f, p.kind == 0 ? 2.6f : 1.5f); }
+                }
+            }
             if (p.kind == 6 && tight && math::Len(math::Sub(p.pos, eye)) < kParryReach + p.radius) {   // v83: the rolling snowball: struck apart
                 const V3 at = p.pos;
                 g_thrown.erase(g_thrown.begin() + i);
@@ -2452,6 +2472,10 @@ bool On() { return g_on; }
 bool Experimental() { return g_trial && Active(); }
 bool WarningBusy() { return Active() && g_gap.Busy(Now()); }
 bool ThrowsBusy() { return !g_turns.May(); }
+bool ThrowFits(const uint8_t* elem, float dist) {
+    const int level = std::clamp(core::PluginMain::Instance().GetConfig().blizzard_level, 0, 3);
+    return g_arrivals.Free(elem, guard::BallIn(dist, level), guard::kApart[level]);
+}
 void ThrowTurn(uint8_t* elem, float in, bool heaves) {
     g_turns.Take(core::PluginMain::Instance().GetConfig().blizzard_level);
     if (heaves) Winds(elem, pose::Heave::Throw, in);
@@ -3546,12 +3570,21 @@ int Touch(uint8_t* type, const float* pos) {
         for (const Bird& b : g_birds)
             if (b.elem == elem && (!b.clear || b.up >= 0.f || (b.over >= 0.f && b.over < 1.f) || (b.warn >= 0.f && b.warn < 1.f) || b.t > 0.72f)) return 1;
     int damage = how == game::kBehaviourBullet ? math::kBallDamage : math::kTrapDamage;
+    uint32_t touched = 0;
+    const char* touchKind = nullptr;
     if (creature) {
         uint32_t id = 0;
         game::ReadU32(type + game::kTypeId, id);
         const enemy::Role by = enemy::RoleOf(gameplay::brain::KindOf(id), how == 12);
         damage = by == enemy::Role::Flyer ? guard::kDiveTouch : !Paths() ? enemy::Of(by).touch : guard::Races(id) && !gameplay::creature_ai::Managed(elem) ? guard::kBump : guard::kTouch[int(by)];   // v118: their own table (the raven's measure)
         if (gameplay::creature_ai::Charging(elem) || gameplay::creature_ai::Rushing(elem)) damage += guard::kRunDown;
+        int act = 0;
+        float actT = 0.f, actLen = 0.f;
+        bool goes = false;
+        const bool attacks = by == enemy::Role::Flyer || gameplay::creature_ai::Danger(elem) || gameplay::creature_ai::Acting(elem, act, actT, actLen, goes);
+        if (Paths() && !attacks) damage = guard::Brush(damage);   // v120: he only ran into it
+        touched = id;
+        touchKind = attacks ? "in its attack" : "he ran into it";
         gameplay::creature_ai::HurtSanta(elem);   // it backs off for a moment
     }
     damage = enemy::TouchAt(damage, core::PluginMain::Instance().GetConfig().blizzard_level);
@@ -3562,7 +3595,9 @@ int Touch(uint8_t* type, const float* pos) {
     game::Vec3 feet{};
     game::GetPos(feet);
     g_hurtYaw = std::atan2(pos[0] - feet.x, pos[2] - feet.z) / math::kDeg;
-    HurtLog(damage, (tf & (1u << 28)) ? "a creature's touch" : how == game::kBehaviourBullet ? "a snowball" : "a trap");
+    char what[64];
+    snprintf(what, sizeof what, "a creature's touch (%u, %s)", unsigned(touched), touchKind ? touchKind : "");
+    HurtLog(damage, touchKind ? what : (tf & (1u << 28)) ? "a creature's touch" : how == game::kBehaviourBullet ? "a snowball" : "a trap");
     if (g_health <= 0) {
         Log("out of health (%s)", (tf & (1u << 28)) ? "a creature" : how == game::kBehaviourBullet ? "a snowball" : "a trap");
         return 0;   // the game takes the life and brings him back
@@ -3676,11 +3711,16 @@ Hud GetHud() {
         // v118: and what is thrown at him from where he does not look: the one that is there first.
         const Thrown* first = nullptr;
         float soon = 1.1f, aside = 0.f;
+        game::Vec3 feetNow{}, wayNow{};
+        game::GetPos(feetNow);
+        game::GetVelocity(wayNow);
         for (const Thrown& p : g_thrown) {
             if (p.back) continue;
             const V3 to = math::Sub(p.pos, eye);
             const float away = std::hypot(to.x, to.z), nearing = away > 0.1f ? -(to.x * p.vel.x + to.z * p.vel.z) / away : 0.f, side = math::WrapDeg(std::atan2(to.x, to.z) / math::kDeg - g_view.yaw);
-            if (nearing > 3.f && away / nearing < soon && std::fabs(side) > 48.f) { soon = away / nearing; aside = side; first = &p; }
+            const guard::Pass on = guard::Passing({ p.pos.x - feetNow.x, 0.f, p.pos.z - feetNow.z }, { p.vel.x - wayNow.x, 0.f, p.vel.z - wayNow.z });   // v120: from ahead too, if it will meet him
+            const bool meets = on.miss < guard::kBallNear && on.in < guard::kBallShown && std::fabs(side) > 6.f;
+            if (nearing > 3.f && away / nearing < soon && (std::fabs(side) > 48.f || meets)) { soon = away / nearing; aside = side; first = &p; }
         }
         if (first && h.threats < 4 && Paths()) h.threat[h.threats++] = { aside, soon * 6.f, true };
         h.hurtFrom = math::WrapDeg(g_hurtYaw - g_view.yaw);

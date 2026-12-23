@@ -17,7 +17,9 @@
 #include "shooter/shooter.hpp"
 #include "gameplay/creature_brain.hpp"
 #include "gameplay/safe_start.hpp"
+#include "gameplay/measure.hpp"
 #include "gameplay/moves.hpp"
+#include "gameplay/ride.hpp"
 
 #include <cmath>
 #include <cstdarg>
@@ -195,6 +197,8 @@ constexpr size_t kMax = 16;
 std::vector<Slot> g_slots;
 int g_active = 0;                 // attacking now
 float g_platformGap = 0.f;
+measure::Turns g_turns;                 // v120: the platform game's, outside the old Adventure modes
+bool g_measured = false;
 int g_angry = 0;                  // v114: that are coming for him now
 unsigned g_angryLogs = 0, g_strikeLogs = 0;
 shooter::enemy::PatrolPace g_patrol;
@@ -237,6 +241,14 @@ brain::Rules RulesOf(const Slot& s) {
         brain::PlatformPattern(r, s.id);
         r.deferAttack = g_platformGap > 0.f;
     }
+    if (g_measured) {                     // v120
+        r.deferAttack = !g_turns.MayStrike();
+        r.windup = measure::kWindup;
+        r.follow = measure::kFollow;
+        r.least = measure::kLeast;
+        r.chargeSign = measure::kLastSign;
+        if (g_turns.ride > 0.f) { r.clear = measure::kClear; r.roam += measure::kStepOff; if (!s.b.engaged) r.wait = true; }   // on a moving platform the level is as it was made
+    }
     if (shooter::Experimental()) {
         using shooter::enemy::Role;
         const auto role=shooter::enemy::RoleOf(s.id,false);
@@ -247,7 +259,7 @@ brain::Rules RulesOf(const Slot& s) {
     if (shooter::Active()) {
         r.deferAttack = shooter::WarningBusy();
         const auto role = shooter::enemy::RoleOf(s.id, false);
-        if (s.b.st != brain::St::Throw && shooter::ThrowsBusy()) { if (OnPaths(s)) r.hush = true; else if (role == shooter::enemy::Role::Thrower) r.deferAttack = true; }   // v117, v118: they take turns
+        if (s.b.st != brain::St::Throw && (shooter::ThrowsBusy() || (OnPaths(s) && !shooter::ThrowFits(s.elem, brain::HDist(s.b.pos, g_santa))))) { if (OnPaths(s)) r.hush = true; else if (role == shooter::enemy::Role::Thrower) r.deferAttack = true; }   // v117, v118: they take turns
         shooter::enemy::RoleRules(role, r);
         const int asked = core::PluginMain::Instance().GetConfig().blizzard_level, level = std::clamp(asked, 0, 2);
         const bool stuck = s.b.stuck > kThrowAfter, nightmare = asked >= 3;
@@ -377,7 +389,7 @@ void Drop(size_t i) {
     g_slots[i] = g_slots.back();
     g_slots.pop_back();
 }
-void Clear() { g_perch = {}; g_patrol = {}; g_slots.clear(); g_active = 0; g_platformGap = 0.f; g_scanWait = 0.0; }
+void Clear() { g_perch = {}; g_patrol = {}; g_slots.clear(); g_active = 0; g_platformGap = 0.f; g_turns = {}; g_measured = false; g_scanWait = 0.0; }
 SafeStart g_safe;   // v40
 bool FrontView(const game::Vec3& me) {
     auto* w = static_cast<uint8_t*>(game::World());
@@ -477,6 +489,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
     g_rules.pace = brain::PaceOf(set.quick);
     g_rules.platformCombat = core::AdventureLike(c.game_mode) && !together && !shooter::Active() && !night::Active();
     g_rules.adventureTiming = g_rules.platformCombat && !set.nightmare;
+    g_measured = set.fights && !g_rules.platformCombat && !set.nightmare && !shooter::Active() && !night::Active();
     brain::Climb(g_rules, set.quick);   // v49
     if (set.nightmare) brain::Hunt(g_rules, game::MoveSpeed());
     if (shooter::Active()) { shooter::enemy::Rules(g_rules, game::MoveSpeed(), c.blizzard_level); shooter::enemy::Squad(g_rules, c.blizzard_level); }   // v58: the first-person mode's own
@@ -511,6 +524,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
     if (dead || paused || dtReal <= 0.0) return;
     const float dt = float(std::min(dtReal, 0.05));
     g_platformGap = std::max(0.f, g_platformGap - dt);
+    if (g_measured) { const moves::Motion m = moves::GetMotion(); g_turns.Step(dt, m.riding || ride::Active(), m.grounded); }
     {   // v40
         const bool on = g_safe.On(), opening = on && g_safe.Opening(true), front = on && FrontView(me);
         float air = 0.f;
@@ -632,6 +646,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
         }
         if (before != s.b.st && (s.b.st == brain::St::Windup || s.b.st == brain::St::Throw || s.b.st == brain::St::Leap)) {
             if (g_rules.platformCombat) g_platformGap = set.nightmare ? .18f : .30f;
+            if (g_measured) g_turns.Strike();
             if (shooter::Active()) shooter::StartWarning();
             if (shooter::Active() && s.b.st == brain::St::Throw && (OnPaths(s) || shooter::enemy::RoleOf(s.id, false) == shooter::enemy::Role::Thrower)) shooter::ThrowTurn(s.elem, s.len / s.pace, shooter::enemy::RoleOf(s.id, false) == shooter::enemy::Role::Thrower);   // v117
         }
@@ -885,17 +900,29 @@ bool Preparing(uint8_t* elem) {
     const Slot* s = Find(elem);
     return s && g_rules.on && (g_rules.platformCombat || shooter::Active()) && brain::Preparing(s->b);
 }
+void Breathe() { if (g_measured) g_turns.Hurt(); }
+bool HasHim(uint8_t* elem) { const Slot* s = Find(elem); return !g_safe.On() && (!s || s->b.engaged || s->b.noFloor); }
+bool Fair() { return !g_measured || g_turns.ride <= 0.f; }
 bool CanSpecial(uint8_t* elem) {
     if (g_safe.On() || g_platformGap > 0.f || shooter::WarningBusy()) return false;
+    if (g_measured) {
+        if (!g_turns.MaySpecial()) return false;
+        for (const Slot& o : g_slots)     // never two things at once
+            if (o.b.st == brain::St::Windup || o.b.st == brain::St::Lunge || o.b.st == brain::St::Charge || o.b.st == brain::St::Throw || o.b.st == brain::St::Leap) return false;
+    }
     const Slot* s = Find(elem);
     if (!s) return true; // native throwers and ravens have no walker state
     return !s->held && !s->b.flying && s->b.special <= 0.f &&
            (s->b.st == brain::St::Chase || s->b.st == brain::St::Patrol);
 }
-void StartSpecial(uint8_t* elem, float hold) {
+void StartSpecial(uint8_t* elem, float hold, float over) {
+    if (g_measured) { g_turns.Special(over); hold += measure::kRest; }
     if (shooter::Active()) shooter::StartWarning();
     else if (g_rules.platformCombat) g_platformGap = g_rules.adventureTiming ? .30f : .18f;
-    if (Slot* s = Find(elem); s && s->b.st == brain::St::Chase) s->b.special = hold;
+    if (Slot* s = Find(elem); s && s->b.st == brain::St::Chase) {
+        s->b.special = hold * (g_measured ? std::max(1.f, g_rules.pace) : 1.f);
+        if (g_measured) { s->b.chargeWait = std::max(s->b.chargeWait, s->b.special + 1.f); s->b.rushWait = std::max(s->b.rushWait, s->b.special + 1.f); }
+    }
 }
 // v64: one that has left its path and has no free line to him is behind a wall or a house: its touch is nothing.
 bool Walled(uint8_t* elem) { const Slot* s = Find(elem); return s && s->b.engaged && !s->b.los && s->b.unseen > 0.15f; }

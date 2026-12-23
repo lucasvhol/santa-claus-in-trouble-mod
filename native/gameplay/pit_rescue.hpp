@@ -16,6 +16,7 @@ void Step();                                                 // every update of 
 // The game sets the deadly height once, when it starts: a level that names none (most of the originals, all of Rosso's) kept the one of the
 // level played before it. After Home at Last (10 m) the lower floors of The Great Clockwork (2 m) were deadly. Now each level starts from the game's own.
 void Install();
+void Struck(const char* by);                                  // v120: ... or the mod itself is, with this
 void Touched(const uint8_t* type, const float* pos);         // the game is about to hurt him with this
 void Watch();                                                // every update of a level: a death goes to the log, with its place and cause
 void StartFade();
