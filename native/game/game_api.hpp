@@ -55,6 +55,8 @@ constexpr uint32_t kWorldPlayer   = 0x1B0;
 constexpr uint32_t kWorldCamera   = 0x1B4;
 constexpr uint32_t kWorldLevel    = 0x1B8;
 constexpr uint32_t kWorldKillHeight = 0x170; // Santa dies below it (0x426AA7)
+constexpr float    kFirstKillHeight = -1.f;  // what the game itself starts with (0x454601): once, with its world, not once a level
+constexpr uint32_t kRvaLevelSettings = 0x53200, kRvaLevelSettingsCall = 0x531C2;   // reads environment_01.txt and the level's own .txt; ecx = world
 // player (XMas::CCharacter)
 constexpr uint32_t kPlayerFlags   = 0x008;   // bit 2: double jump spent
 constexpr uint32_t kPlayerGame    = 0x00C;   // -> +0x38 character settings, +0x48 effects, +0x58 sounds

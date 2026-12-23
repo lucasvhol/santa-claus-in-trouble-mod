@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace scit::gameplay::pit {
 namespace {
@@ -117,6 +118,65 @@ bool Frame(bool airborne) {
         diagnostics::Logger::Instance().Log(LogLevel::Info, "pit", "caught at %.1f (kill height %.1f), back to (%.1f %.1f %.1f)",
                                             double(feet.y), double(kill), double(to.x), double(to.y), double(to.z));
     return true;
+}
+
+using LevelSettingsFn = void(__fastcall*)(uint8_t* world, void* edx);
+LevelSettingsFn g_levelSettings = nullptr;
+void __fastcall HookLevelSettings(uint8_t* world, void*) {
+    g_fall = 0;   // asked for in the level before: its height must not come back in this one
+    float before = 0.f, now = 0.f;
+    const bool known = game::ReadF(world + game::kWorldKillHeight, before);
+    if (known) game::WriteF(world + game::kWorldKillHeight, game::kFirstKillHeight);
+    g_levelSettings(world, nullptr);
+    if (known && game::ReadF(world + game::kWorldKillHeight, now))
+        diagnostics::Logger::Instance().Log(LogLevel::Info, "pit", "this level: Santa dies below %.1f m (the level before: %.1f)", double(now), double(before));
+}
+void Install() {
+    if (!game::Ready()) return;
+    g_levelSettings = reinterpret_cast<LevelSettingsFn>(game::Rva<void>(game::kRvaLevelSettings));
+    if (!game::PatchCall(game::kRvaLevelSettingsCall, game::kRvaLevelSettings, reinterpret_cast<void*>(&HookLevelSettings)))
+        diagnostics::Logger::Instance().Log(LogLevel::Warn, "pit", "the game reads a level's settings elsewhere than expected: a level can keep the deadly height of the one before");
+}
+
+// What the log says about a death.
+char g_touch[96] = "";
+bool g_dead = false;
+int g_deaths = 0;
+void Touched(const uint8_t* type, const float* pos) {
+    uint32_t id = 0, size = 0, room = 0;
+    game::Vec3 at{};
+    if (!game::ReadU32(type + game::kTypeId, id) || !game::ReadF(pos, at.x) || !game::ReadF(pos + 1, at.y) || !game::ReadF(pos + 2, at.z)) return;
+    // The type's name, a std::string right after its number: up to 15 letters inside it, longer ones elsewhere.
+    const uint8_t* s = type + game::kTypeId + 4;
+    char name[32] = "?";
+    void* text = const_cast<uint8_t*>(s);
+    if (game::ReadU32(s + 16, size) && game::ReadU32(s + 20, room) && size > 0 && size < 200 && room >= size && (room < 16 || game::ReadPtr(s, text))) {
+        uint32_t i = 0, four = 0;
+        for (; i < size && i < sizeof name - 1; ++i) {
+            if (i % 4 == 0 && !game::ReadU32(static_cast<uint8_t*>(text) + i, four)) break;
+            name[i] = char(four >> (i % 4 * 8));
+        }
+        name[i] = 0;
+    }
+    snprintf(g_touch, sizeof g_touch, "touched %s (%u) at (%.1f %.1f %.1f)", name, id, double(at.x), double(at.y), double(at.z));
+}
+void Watch() {
+    float death = -1.f;
+    uint8_t* pl = game::Player();
+    if (!pl || !game::ReadF(pl + game::kPlayerDeath, death)) return;
+    const bool dead = death >= 0.f;
+    if (dead && !g_dead && ++g_deaths <= 200) {
+        game::Vec3 feet{};
+        float kill = 0.f;
+        auto* world = static_cast<uint8_t*>(game::World());
+        game::GetPos(feet);
+        if (world) game::ReadF(world + game::kWorldKillHeight, kill);
+        char fell[64];
+        snprintf(fell, sizeof fell, "fell below %.1f m", double(kill));
+        diagnostics::Logger::Instance().Log(LogLevel::Info, "pit", "Santa died at (%.1f %.1f %.1f): %s", double(feet.x), double(feet.y), double(feet.z), g_fall == 2 ? "sent back to the checkpoint" : g_touch[0] ? g_touch : fell);
+    }
+    g_dead = dead;
+    g_touch[0] = 0;
 }
 
 uint8_t* g_fallWorld = nullptr;

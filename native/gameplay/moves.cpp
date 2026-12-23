@@ -1545,7 +1545,7 @@ static int StompDecide(uint8_t* type, const float* enemyPos) {
 
 // After a real hit: 1 = nothing happened to Santa (a stomp, or v17.1 Adventure took a heart instead), 0 lets the
 // game hurt him. Creatures, traps and shots all come through here.
-extern "C" int __stdcall ScitStompDecide(uint8_t* type, const float* enemyPos) {
+static int TouchDecide(uint8_t* type, const float* enemyPos) {
     if (shooter::Active()) return shooter::Touch(type, enemyPos);   // v54
     if (uint32_t id = 0; game::ReadU32(type + game::kTypeId, id) && scit::random::own::IsGuest(id)) return 1;   // who waits at Santa's house hurts nobody
     if (night::Active()) return night::Touch(type, enemyPos);       // v60
@@ -1621,6 +1621,12 @@ extern "C" int __stdcall ScitStompDecide(uint8_t* type, const float* enemyPos) {
                            blockable ? rules.damage : 1)) return 0;
     if (knock) { StartKnock(feet, away, how); creature_ai::HurtSanta(elem); if (off) ExpLog("a snowball pushes him off his high place"); }
     return 1;
+}
+
+extern "C" int __stdcall ScitStompDecide(uint8_t* type, const float* enemyPos) {
+    const int unhurt = TouchDecide(type, enemyPos);
+    if (!unhurt) pit::Touched(type, enemyPos);
+    return unhurt;
 }
 
 extern "C" __declspec(naked) void ScitStompThunk() {
@@ -1951,7 +1957,7 @@ void OnSchemeInput(uint32_t* out) {
     const float dt = float(std::fmin(0.1, std::fmax(0.0, now - lastStep)));
     lastStep = now;
 
-    if (game::InLevel()) pit::Step();
+    if (game::InLevel()) { pit::Watch(); pit::Step(); }
     if (!Playing()) {
         ResetMoves();
         g_poundHeldPrev = poundHeld;

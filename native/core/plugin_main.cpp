@@ -11,6 +11,7 @@
 #include "gameplay/gameplay_qol.hpp"
 #include "gameplay/heroes.hpp"
 #include "gameplay/moves.hpp"
+#include "gameplay/pit_rescue.hpp"
 #include "gameplay/ride.hpp"
 #include "gameplay/strafe.hpp"
 #include "gameplay/travel.hpp"
@@ -226,6 +227,7 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         gameplay::GameplayQol::Instance().InstallHooks();
         gameplay::CameraControl::Instance().InstallHook();
         gameplay::moves::Install();
+        gameplay::pit::Install();
         gameplay::ride::Install();
         gameplay::strafe::Install();
         rendering::world_camera::Install();

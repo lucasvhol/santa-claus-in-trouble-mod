@@ -67,6 +67,7 @@
 #include "importer/own_models.hpp"
 #include "gameplay/ghost.hpp"
 #include "gameplay/ride_math.hpp"
+#include "gameplay/pit_rescue.hpp"
 #include "gameplay/strafe.hpp"
 #include "rendering/shader_ahead.hpp"
 #include "rendering/camera_math.hpp"
@@ -6862,6 +6863,49 @@ static int TestShooter() {
     return 0;
 }
 
+// The game sets the height below which Santa dies once, when it starts, and a level's file changes it only if it names one. Here the mod's real hook
+// sits on a stand-in for the game's program with the same call at the same place.
+static float g_levelNames = NAN;   // the height in the level's file, NAN: none
+static void __fastcall StandInLevelSettings(uint8_t* world, void*) {
+    if (!std::isnan(g_levelNames)) memcpy(world + scit::game::kWorldKillHeight, &g_levelNames, 4);
+}
+static int TestDeadlyHeight() {
+    namespace g = scit::game;
+    auto* module = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x400000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    CHECK(module);
+    const auto jump = [&](uint32_t rva, uint8_t op, const void* to) {
+        const int32_t rel = int32_t(static_cast<const uint8_t*>(to) - (module + rva + 5));
+        module[rva] = op;
+        memcpy(module + rva + 1, &rel, 4);
+    };
+    jump(g::kRvaLevelSettingsCall, 0xE8, module + g::kRvaLevelSettings);
+    module[g::kRvaLevelSettingsCall + 5] = 0xC3;
+    jump(g::kRvaLevelSettings, 0xE9, reinterpret_cast<const void*>(&StandInLevelSettings));
+
+    std::vector<uint8_t> world(0x400);
+    const auto play = [&](float names) {   // the height in force once the level is there
+        g_levelNames = names;
+        reinterpret_cast<void(__fastcall*)(uint8_t*, void*)>(module + g::kRvaLevelSettingsCall)(world.data(), nullptr);
+        float now = 0.f;
+        memcpy(&now, world.data() + g::kWorldKillHeight, 4);
+        return now;
+    };
+    const float first = g::kFirstKillHeight;
+    memcpy(world.data() + g::kWorldKillHeight, &first, 4);
+    // Without the mod: Home at Last, First Carrots, The Great Clockwork. Its lower floors are at 2 m.
+    CHECK(play(10.f) == 10.f && play(NAN) == 10.f && play(NAN) == 10.f);
+
+    g::Init(reinterpret_cast<uintptr_t>(module), true);
+    scit::gameplay::pit::Install();
+    g::Init(0, false);
+    CHECK(play(10.f) == 10.f);           // a level's own height counts
+    CHECK(play(NAN) == -1.f);            // and stays in that level
+    CHECK(play(NAN) == -1.f);
+    CHECK(play(-3.f) == -3.f && play(26.9f) == 26.9f && play(NAN) == -1.f);
+    VirtualFree(module, 0, MEM_RELEASE);
+    return 0;
+}
+
 static int TestRide() {
     namespace rd = scit::gameplay::ride;
     constexpr double kPi = 3.14159265358979;
@@ -8399,6 +8443,7 @@ int main(int argc, char** argv) {
         GROUP(TestHardThemesV12),
         GROUP(TestScoreGuard),
         GROUP(TestRide),
+        GROUP(TestDeadlyHeight),
         GROUP(TestShooter),
         GROUP(TestNight),
         GROUP(TestCut),

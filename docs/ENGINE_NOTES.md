@@ -213,6 +213,12 @@ DirectionalLightColor, DirectionalLightAngles, EnvironmentCubeMap, FogColor, Fog
 SkyColors, SkyPositionOffset, SkySunColors, SkySunAngles, SkySunExponents, SnowFieldEffect,
 SnowFieldMinMaxOffsets, SnowFieldLowerYLimit, SnowFieldSampleDims. Hard chapter looks: random/hard_themes.cpp.
 
+One more key: `LevelDeadZoneHeightStart`, the height below which Santa dies (world +0x170 = settings at world +0x5C, +0x114; compared at 0x426AA7).
+Its start value -1 is set once, when the game makes its world (0x4541E0 from 0x45230D); each level load (0x453200, called only at 0x4531C2) reads
+environment_01.txt and the level's file again but does not set it back. So a level without the key (2-x, 3-x, 5-x, Rosso's) kept the last level's. The
+originals only name -3 and -4, so it never showed there; ours name up to 27. It is the only key of the levels that environment_01.txt lacks, so the only one that
+stays. pit_rescue.cpp writes -1 before each load and logs the height; it also logs every death (`pit: Santa died at ...: fell below / touched ...`).
+
 ## Environment at run time (v84)
 The settings the parser fills live in the world at +0x5C: +0x44 fog on (byte), +0x48 FogColor, +0x54 FogDepthRanges (start, length:
 80 m to 119 m), +0x5C FogHeightRanges (start, length: nothing but fog below -15 m, none above 3 m), +0x7C / +0x88 SkyColors,

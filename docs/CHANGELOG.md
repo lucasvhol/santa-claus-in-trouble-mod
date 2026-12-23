@@ -14,6 +14,9 @@
 - **Free camera** in Third Person, with every kind of controls: the mouse or the right stick turns it all round Santa, up and down too. It
   stops at walls. The middle mouse button or R3 puts it behind him. *Settings > Camera*, and on the page before a level: *Original*, *Free*
   or *First Person*. With tank controls the mouse then turns the camera, and the keys or the left stick turn Santa.
+- **Fixed: Santa died on the lower floors of some original levels**, as at the pistons of *The Great Clockwork* (5-4), when one of the mod's own levels
+  had been played before. The game keeps the height below which he dies from one level to the next, and the mod's levels lie higher. Now every
+  level starts with the game's own. The log also says where Santa died and of what.
 - **The Advent Calendar**: 24 new levels, one behind each door, in six chapters: *Village Eve*, *Whispering Woods*, *Frozen Peaks*, *Toy Works*,
   *Snowbound Castle* and *Christmas Eve*. Each has one idea of its own: toadstools and drums that throw Santa up, trunks that rise and sink,
   sharp candy canes, rolling logs, icicles that fall, drifting ice, hammers, an airship, jack-in-the-boxes, garland bridges, floating baubles.
