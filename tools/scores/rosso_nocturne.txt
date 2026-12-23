@@ -1,0 +1,391 @@
+// Nocturne for Rosso Rabbit: the same spring after sunset. Mist, owls, old stones, and a rabbit who is a long way from his burrow.
+
+// The meadow at dusk. The trail of carrots goes on, and the light does not.
+== Nocturne Rosso 01 - First Carrots ; Am ; 58 ; 6
+I -2 : Am|Fmaj7/A|Am|Dm/A
+~ pad:warm@-1/3 drone:contra call:shaku@-3/2
+A : Am9|Fmaj7|C/E|G|Dm9|Am|Bm7b5|E7sus|Am9|Fmaj7|C/E|G|Dm9|Bm7b5|E7sus|E7
+english: E3AB2|c4A2|G3EC2|D6|F3AG2|E4C2|D4F2|E6|E3AB2|c4e2|d3cG2|B6|A3GF2|D4F2|A6|^G6
+~ pad:slow@-1/3 bass:contra roll:harp@-1 call:shaku@-6/4
+B : Fmaj7|G|Em7|Am|Fmaj7|G|Am9|Am9
+cello: C4F2|D4B,2|E4G2|C6|A4F2|G4D2|E6-|E6
+~ pad:bowed/3 bass:contra wave:harp@-1
+A' 1 : &A
+viola: &A
+ooh@-2: e6|A6|c6|d6|d6|e6|f6|d6|e6|e6|c6|d6|f6|f6|e6|d6
+~ pad:slow@1/3 bass:contra@1 wave:harp
+O -3 r25 : Am|Fmaj7/A|Am|A5
+english: E3AB2|c6|A6-|A6
+~ pad:warm@-1/3 drone:contra call:shaku@-3/2
+
+// He hops by ear now. Between two hops it is very quiet.
+== Nocturne Rosso 02 - The Spiky Path ; Dm ; 63 ; 7
+I -1 : Dm|Dm|Gm/D|Dm
+~ fig:pizz@1/0--1--- drone:contra pad:bowed@-3/3
+A : Dm|Bbmaj7|Gm9|A7sus|Dm/F|Bbmaj7|Em7b5|A7|Dm|C|Bbmaj7|F/A|Gm7|Em7b5|A7sus|A7
+clarinet: D2F2A3|d4B3|B2A2G3|E7|A2d2f3|d4B3|G2B2E3|^C7|D2F2A3|c4G3|B2d2f3|c7|B2G2D3|E4G3|D7|^C7
+~ fig:pizz@-1/0--1--- pad:bowed@-1/3 bass:contra
+B : Bbmaj7|F/A|Gm9|Dm|Bbmaj7|C|Asus4|A
+viola: F4D3|C7|D4G3|F7|F4B3|G4E3|D7|^C7
+~ pad:slow/3 bass:contra roll:harp@-1 drops:kalimba@-5/2
+A' : &A
+shaku: &A
+cello@-1: F7|F7|D7|D7|A7|F7|G7|E7|F7|G7|F7|F7|D7|G7|E7|G7
+~ fig:pizz/0--1--- pad:trem/3 bass:contra wave:harp@-2
+O -3 r25 : Dm|Gm/D|Dm|D5
+clarinet: D2F2A3|G7|F7|D7
+~ fig:pizz@-1/0--1--- drone:contra pad:bowed@-2/3
+
+// The river is black under the logs. Something on the other side is humming too.
+== Nocturne Rosso 03 - Fallen Logs ; Em ; 58 ; 8
+I -2 : Em|D/E|Cmaj7/E|Em
+~ wave:harp@-1/0-1-2-3- drone:contra pad:bowed@-2/3
+A : Em9|Bm/D|Cmaj7|G/B|Am9|Em/G|F#m7b5|B7sus B7
+cello: B,4E2F2|F6D2|E4C2G,2|D8|C4E2A2|G6E2|C4E2A2|F4^D4
+~ wave:harp@-1/0-1-2-3- pad:slow@-1/3 bass:contra
+B : Cmaj7|G/B|Am7|Em|Cmaj7|D|B7sus|B7
+horn: G4E2C2|D6B,2|E4C2A,2|B,8|G4B2G2|F4A4|A8|F8
+~ pad:slow/3 bass:contra wave:harp
+A' : &A
+flute-1: B4e2f2|f6d2|e4c2G2|d8|c4e2a2|g6e2|c4e2a2|f4^d4
+cello@-1: G8|F8|G8|G8|E8|B,8|E8|E4F4
+~ pad:choir@-1/3 bass:contra roll:harp@-1 echo:vibes@-4/4
+C 0 : Am9|D|Gmaj7|Cmaj7|Am9|F#m7b5|B7sus|B7
+ooh: c4B2A2|F4A4|B8|G8|e4d2c2|c4A4|e8|^d8
+~ pad:slow/3 bass:contra@1 wave:harp@-1
+O -3 r25 : Em|Cmaj7/E|Em|E5
+cello: B,4E2F2|G8|E8-|E8
+~ wave:harp@-1/0-1-2-3- drone:contra pad:bowed@-1/3
+
+// A whole hill of sleeping spikes. Do not wake them.
+== Nocturne Rosso 04 - Hedgehog Hill ; Bm ; 66 ; 6
+I -1 : Bm|Bm|Em/B|Bm
+~ fig:marimba@-1/0-1--1 drone:contra pad:halo@-3/3
+A : Bm|A|Gmaj7|F#m7|Em9|Bm/D|C#m7b5|F#7|Bm|A|Gmaj7|D/F#|Em9|C#m7b5|F#7sus|F#7
+english: D2F2B2|A4E2|G3FD2|C6|E2G2B2|F4D2|E4G2|^A,6|D2F2B2|c4A2|d3cB2|A6|G2B2d2|e4G2|F6|E6
+~ fig:marimba@-3/0-1--1 pad:slow@-1/3 bass:contra
+B : Gmaj7|D/F#|Em9|Bm|Gmaj7|A|F#sus4|F#7
+flute-1: B4d2|A4F2|G4F2|D6|d4B2|e4c2|B6|^A6
+~ pad:bowed/3 bass:contra wave:harp@-1 drops:kalimba@-6/2
+A' 1 : &A
+cello: &A
+ooh@-2: d6|c6|B6|A6|B6|d6|e6|e6|f6|e6|f6|f6|g6|g6|f6|e6
+~ fig:marimba@-3/0-1--1 pad:trem/3 bass:contra@1 wave:harp@-1
+O -3 r25 : Bm|Em/B|Bm|B5
+english: D2F2B2|G6|F6-|F6
+~ fig:marimba@-2/0-1--1 drone:contra pad:halo@-2/3
+
+// The pines close behind you like a door.
+== Nocturne Rosso 05 - Into the Pines ; Fm ; 50 ; 8
+I -1 : Fm|Fm|Dbmaj7/F|Fm
+~ pad:choir@-1/3 drone:contra call:shaku@-2/1
+A : Fm9|Dbmaj7|Bbm9|C7sus|Fm/Ab|Ebadd9/G|Dbmaj7|C7
+viola: c6A2|F4A2c2|d4c2B2|G8|c4A2F2|B6G2|F4A2c2|=E8
+~ pad:slow@-1/3 bass:contra roll:harp@-1
+B : Dbmaj7|Eb|Cm7|Fm|Bbm9|Gm7b5|C7sus|C7
+horn: F4D2F2|G6B,2|E4G4|A8|D4F2A2|G6D2|F8|=E8
+~ pad:bowed/3 bass:contra beat:timp@-4/x.......
+A' : &A
+shaku: &A
+cello@-1: A8|F8|F8|F8|F8|G8|A8|G8
+~ pad:slow/3 bass:contra wave:harp@-1 call:shaku@-6/4
+O -3 r25 : Fm|Dbmaj7/F|Fm|F5
+viola: F4A2c2|d8|c8-|c8
+~ pad:choir@-1/3 drone:contra
+
+// Every stake throws a second one in the moonlight, and you cannot tell which is which.
+== Nocturne Rosso 06 - The Stake Field ; Gm ; 69 ; 5
+I -1 : Gm|Gm|Ebmaj7/G|Gm
+~ fig:harp/0-1-2 drone:contra pad:bowed@-3/3
+A : Gm|Gm|Ebmaj7|Ebmaj7|Cm9|Cm9|D7sus|D7|Gm|F|Ebmaj7|Bb/D|Cm9|Am7b5|D7sus|D7
+celesta: d3g2|b5|g3e2|d5|e3g2|c'5|a3g2|^f5|d3g2|c'3a2|b3g2|f5|e3g2|c'3a2|g5|^f5
+~ fig:harp@-1/0-1-2 pad:bowed@-1/3 bass:contra
+B : Ebmaj7|F|Dm7|Gm|Ebmaj7|F|Cm7|D7sus|Ebmaj7|F|Dm7|Gm|Am7b5|Am7b5|D7sus|D7
+cello: G3B2|A3F2|F3A2|B5|G3B2|c3A2|G3E2|G5|B3G2|A3c2|d3A2|B5|c3A2|E5|G5|^F5
+~ pad:slow/3 bass:contra wave:harp@-1
+A' 1 : &A
+strings: &A
+horn@-1: B5|G5|G5|G5|G5|E5|D5|D5|B5|A5|G5|F5|G5|E5|D5|D5
+~ fig:harp/0-1-2 pad:trem/3 bass:contra@1 toll:tubular@-5/4
+O -3 r25 : Gm|Ebmaj7/G|Gm|Gm|G5
+celesta: d3g2|b5|a5|g5-|g5
+~ fig:harp@-1/0-1-2 drone:contra pad:bowed@-2/3
+
+// They do have eyes. In the dark you see nothing else of them.
+== Nocturne Rosso 07 - The Giant Carrots ; C#m ; 54 ; 8
+I -1 : C#m|F#m/C#|C#m|C#m
+~ pad:space@-2/3 drone:contra beat:timp@-3/x...o...
+A : C#m9|Amaj7|F#m9|C#m|Dmaj7|Amaj7/C#|D#m7b5|G#7
+bottle: c4e2g2|a6g2|f4e2c2|e8|=d4f2a2|g6e2|f4a2f2|^d8
+~ pad:bowed@-1/3 bass:contra beat:timp@-5/x...o... roll:harp@-1
+B : Amaj7|B|G#m7|C#m|Amaj7|F#m7|G#7sus|G#7
+cello: E4C2A,2|F6D2|B,4D2F2|E8|C4E2A2|c6A2|C8|^B,8
+~ pad:slow/3 bass:contra wave:harp@-1
+A' : &A
+oboe: &A
+cello@-2: G8|E8|A8|G8|F8|E8|A8|D8
+~ pad:trem@-1/3 bass:contra@1 beat:timp@-4/x...o... wave:harp@-2
+O -3 r25 : C#m|Amaj7/C#|C#m|C#5
+bottle: c4e2g2|a8|g8-|g8
+~ pad:space@-2/3 drone:contra beat:timp@-4/x...o...
+
+// Bare branches, a pale moon, and the tap of your own feet on dead wood.
+== Nocturne Rosso 08 - Timber Trail ; Am ; 76 ; 6
+I -2 : Am|Am|Em/A|Am
+~ wave:nylon/012321 drone:contra pad:bowed@-3/3
+A : Am9|Em/G|Fmaj7|C/E|Dm9|Am/C|Bm7b5|E7|Am9|Em/G|Fmaj7|C/E|Dm9|Bm7b5|E7sus|E7
+flute-1: E2A2c2|B4G2|A2c2e2|d4c2|A2d2f2|e4c2|d2B2F2|^G6|E2A2c2|B4e2|c2A2F2|G6|F2A2d2|f4d2|B6|^G6
+~ wave:nylon@-1/012321 pad:bowed@-1/3 bass:contra
+B : Fmaj7|G|Em7|Am|Fmaj7|Dm7|E7sus|E7
+cello: A4F2|G4D2|B4G2|A6|C4F2|A4D2|A6|^G6
+~ pad:slow/3 bass:contra wave:harp@-1
+A' 1 : &A
+strings: e2a2c'2|b4g2|a2c'2e'2|d'4c'2|a2d'2f'2|e'4c'2|d'2b2f2|^g6|e2a2c'2|b4e'2|c'2a2f2|g6|f2a2d'2|f'4d'2|b6|^g6
+horn@-1: E6|E6|C6|E6|F6|E6|D6|D6|E6|G6|A6|C6|D6|D6|E6|D6
+~ wave:nylon/012321 pad:slow/3 bass:contra@1 drops:kalimba@-6/2
+B' 0 : &B
+ooh: a4f2|g4d2|b4g2|a6|c4f2|a4d2|a6|^g6
+~ pad:choir@-1/3 bass:contra wave:nylon@-2/012321
+O -3 r25 : Am|Em/A|Am|A5
+flute-1: E2A2c2|B6|A6-|A6
+~ wave:nylon@-1/012321 drone:contra pad:bowed@-2/3
+
+// Between trunks like towers. They were here before there were names for anything.
+== Nocturne Rosso 09 - Between Giants ; Ebm ; 48 ; 8
+I -1 : Ebm|Cbmaj7/Eb|Ebm|Abm/Eb
+~ pad:choir@-1/4 drone:organ@-3 beat:timp@-3/x.......
+A : Ebm9|Cbmaj7|Abm9|Bb7sus|Gb/Bb|Cbmaj7|Fm7b5|Bb7
+horn: E4B4|d6B2|c4B2A2|F8|B,4D2G2|B6G2|A4F2E2|=D8
+~ pad:slow/4 bass:contra roll:harp@-1
+B : Cbmaj7|Db|Bbm7|Ebm|Cbmaj7|Abm7|Bb7sus|Bb7
+cello: E4G2B2|A6F2|F4B2d2|B8|G4B2e2|e6c2|A8|=D8
+~ pad:bowed/3 bass:contra@1 wave:harp@-1
+A' 1 : &A
+choir: &A
+cello@-1: G8|G8|E8|E8|D8|E8|C8|F8
+~ pad:slow/4 bass:contra@1 wave:harp@-1 toll:tubular@-4/4
+O -3 r25 : Ebm|Cbmaj7/Eb|Ebm|Eb5
+horn: E4B4|G8|E8-|E8
+~ pad:choir@-1/4 drone:organ@-3
+
+// Up through the fog, and above the fog there is more tree.
+== Nocturne Rosso 10 - Up the Trunk ; Em ; 63 ; 6
+I -2 : Em|F#m7b5/E|Em|Am/E
+~ rise:harp@-1/1 drone:contra pad:bowed@-2/3
+A : Em|F#m7b5|Em/G|Am7|B7sus|Cmaj7|Am9|B7|Em|F#m7b5|Em/G|Am7|B7sus|Cmaj7|F#m7b5|B7
+cello: B,2E2F2|A,4C2|B,2E2G2|A6|F2A2B2|G4E2|C2E2A2|^D6|B,2E2F2|A,4E2|G2B2e2|c6|A2B2e2|e4B2|c2A2E2|^D6
+~ rise:harp@-3/2 pad:bowed@-1/3 bass:contra
+B : Cmaj7|D|Bm7|Em|Cmaj7|D|B7sus|B7
+ooh: e4g2|f4d2|d4f2|g6|e4c2|A4d2|e6|^d6
+~ pad:choir@-1/3 bass:contra wave:harp@-1
+A' 1 : &A
+strings: &A
+horn@-1: E6|E6|G6|E6|E6|G6|E6|F6|E6|A6|B6|A6|F6|G6|A6|F6
+~ wave:harp pad:slow/3 bass:contra@1
+O -3 r25 : Em|Am/E|Em|E5
+cello: B,2E2F2|C6|B,6-|B,6
+~ rise:harp@-1/1 drone:contra pad:bowed@-1/3
+
+// The wall was built against something. It does not say against what.
+== Nocturne Rosso 11 - The Forest Wall ; Cm ; 54 ; 6
+I -2 : Cm|Cm|Fm/C|Cm
+~ fall:crystal@-3/2 pad:halo@-1/3 drone:contra
+A : Cm9|Bb/D|Ebmaj7|Abmaj7|Fm9|Cm/Eb|Dm7b5|G7sus|Cm9|Bb/D|Ebmaj7|Abmaj7|Fm9|Dm7b5|Gsus4|G
+clarinet: G3cd2|B4F2|G3AB2|c6|A3GF2|G4E2|F3GA2|D6|G3cd2|f4d2|e3dB2|c6|A3Bc2|d4A2|c6|=B6
+~ pad:bowed@-1/3 bass:contra roll:harp@-1
+B : Abmaj7|Bb|Gm7|Cm|Abmaj7|Fm7|Dm7b5|G7
+cello: C4E2|D4F2|B,4D2|E6|C4A2|G4F2|F4D2|=B,6
+~ pad:slow/3 bass:contra@1 wave:harp@-1 fall:crystal@-6/4
+A' 1 : &A
+viola: &A
+ooh@-2: c6|f6|g6|e6|c6|e6|A6|F6|c6|f6|g6|e6|f6|f6|d6|d6
+~ pad:trem/3 bass:contra@1 wave:harp@-1
+O -3 r25 : Cm|Fm/C|Cm|C5
+clarinet: G3cd2|c6|G6-|G6
+~ fall:crystal@-4/2 pad:halo@-1/3 drone:contra
+
+// Red caps, grey light. They carry you up, and you would rather not know how high.
+== Nocturne Rosso 12 - Toadstool Hill ; F#m ; 63 ; 8
+I -1 : F#m|F#m|Dmaj7/F#|F#m
+~ fig:kalimba@-1/0---1-2- drone:contra pad:space@-4/3
+A : F#m9|Dmaj7|A/C#|E|Bm9|F#m/A|G#m7b5|C#7
+vibes: C2c4A2|F8|E2e4c2|B8|D2d4B2|A6F2|D2d4B2|^e8
+~ fig:kalimba@-3/0---1-2- pad:bowed@-1/3 bass:contra
+B : Dmaj7|E|C#m7|F#m|Dmaj7|Bm7|C#7sus|C#7
+english: F4A2F2|E6G2|G4E2C2|F8|F4A2d2|d4B2F2|F8|^E8
+~ pad:slow@-1/3 bass:contra roll:harp@-1
+A' : &A
+crystal: C2c4A2|F8|E2e4c2|B8|D2d4B2|A6F2|D2d4B2|^e8
+cello@-1: A8|A8|c8|G8|F8|C8|D8|C8
+~ fig:kalimba@-2/0---1-2- pad:trem@-1/3 bass:contra@1 wave:harp@-1
+O -3 r25 : F#m|Dmaj7/F#|F#m|F#5
+vibes: C2c4A2|F8|C8|F8
+~ fig:kalimba@-2/0---1-2- drone:contra pad:space@-3/3
+
+// A step, a gap. A step, a gap. Far below, a stone arrives.
+== Nocturne Rosso 13 - Crumbling Steps ; Dm ; 54 ; 8
+I 0 : D5|D5|Dm|Dm
+~ drone:contra drops:vibes@-1/2 pad:choir@-3/3
+A : Dm9|C|Bbmaj7|Am7|Gm9|Dm/F|Em7b5|A7
+harp+1: d2f2z2a2|g2e2z4|d2f2z2b2|a8|b2a2z2g2|f2d2z4|e2g2z2b2|^c8
+~ pad:slow/3 bass:contra drops:crystal@-6/1
+B : Bbmaj7|C|Am7|Dm|Bbmaj7|Gm7|Asus4|A
+cello: D4F2B2|G4E4|E4C2A,2|D8|F4D2B,2|B,4D2G2|D8|^C8
+~ pad:bowed/3 bass:contra@1 toll:tubular@-4/4 roll:harp@-1
+A' : &A
+viola: d2f2z2a2|g2e2z4|d2f2z2b2|a8|b2a2z2g2|f2d2z4|e2g2z2b2|^c8
+ooh@-3: z4f4|z4c4|z4f4|c8|z4d4|z4A4|z4e4|e8
+~ pad:slow@1/3 bass:contra@1 wave:harp@-1
+O -3 r25 : Dm|Bbmaj7/D|Dm|D5
+harp+1: d2f2z2a2|f8|d8-|d8
+~ drone:contra drops:vibes@-3/1 pad:choir@-2/3
+
+// The shadow of the wall is colder than the night around it.
+== Nocturne Rosso 14 - Under the Wall ; Bbm ; 52 ; 6
+I -1 : Bbm|Ebm/Bb|Bbm|F7sus
+~ pad:trem@-1/3 drone:contra shim:crystal@-7/2
+A : Bbm9|Gbmaj7|Ebm9|F7sus|Bbm/Db|Gbmaj7|Cm7b5|F7|Bbm9|Ab/C|Dbmaj7|Gbmaj7|Ebm9|Cm7b5|Fsus4|F
+cello: F4B,2|D4F2|G4F2|C6|D4F2|B4F2|E4G2|=A,6|F4B,2|E4C2|F4A2|B6|G4F2|E4C2|B,6|=A,6
+~ pad:slow@-1/3 bass:contra roll:harp@-1
+B : Gbmaj7|Ab|Fm7|Bbm|Gbmaj7|Ab|F7sus|F7
+flute-1: B4d2|c4A2|A4c2|B6|G4B2|c4e2|f6|e6
+~ pad:bowed/3 bass:contra wave:harp@-1
+A' 1 : &A
+horn: &A
+ooh@-1: d6|B6|B6|B6|f6|d6|e6|c6|d6|c6|f6|d6|e6|e6|c6|c6
+~ pad:trem/3 bass:contra@1 toll:tubular@-4/4 wave:harp@-1
+O -3 r25 : Bbm|Ebm/Bb|Bbm|Bb5
+cello: F4B,2|G6|F6-|F6
+~ pad:trem@-1/3 drone:contra shim:crystal@-7/2
+
+// Snow, in spring. The winter has hidden here and hopes you will not tell.
+== Nocturne Rosso 15 - The Snowy Pass ; Em ; 48 ; 8
+I -2 : Em9|Cmaj7|Em9|Cmaj7
+~ drops:crystal/4 pad:halo@-1/3 drone:contra@-1
+A : Em9|Cmaj7|Am9|Bm7|Gmaj7|Cmaj7|Am9|B7sus
+flute-1: B6G2|E8|c4B2E2|F8|d6B2|G8|e4d2c2|B8
+~ pad:bowed@-1/3 bass:contra drops:crystal@-3/3
+B : Cmaj7|G/B|Am7|Em|Cmaj7|D|Bsus4|B7
+ooh: e4g4|d8|c4e4|B8|e4B4|d4f4|e8|^d8
+~ pad:slow/3 bass:contra roll:harp@-1
+A' : &A
+cello: B6G2|E8|c4B2E2|F8|d6B2|G8|e4d2c2|B8
+celesta@-3: g8|b8|e8|a8|b8|g8|c'8|a8
+~ pad:slow/3 bass:contra@1 wave:harp@-1 drops:crystal@-6/2
+O -3 r25 : Em9|Cmaj7|Em9|E5
+flute-1: B6G2|E8|G8|E8
+~ drops:crystal@-1/3 pad:halo@-1/3 drone:contra@-1
+
+// It grows at night, when nobody is looking. You can hear it.
+== Nocturne Rosso 16 - First Vines ; Gm ; 69 ; 7
+I -1 : Gm|Gm|Cm/G|Gm
+~ fig:pizz/0-1-2-1 drone:contra
+A : Gm|Gm|Cm7|Cm7|Ebmaj7|Ebmaj7|D7sus|D7|Gm|Bb/F|Cm7/Eb|Cm7|Ebmaj7|Am7b5|D7sus|D7
+oboe-1: G2A2B3|d7|c2B2G3|E7|G2B2e3|d4B3|c4A3|^F7|G2A2B3|f4d3|e2d2c3|G7|B2c2e3|c4E3|G7|^F7
+~ fig:pizz@-2/0-1-2-1 pad:bowed@-1/3 bass:contra
+B : Ebmaj7|F|Dm7|Gm|Cm9|Am7b5|D7sus|D7
+cello: G4E3|A4F3|F4D3|G7|E4G3|C4E3|G7|^F7
+~ pad:slow/3 bass:contra wave:harp@-1
+A' 1 : &A
+strings: g2a2b3|d'7|c'2b2g3|e7|g2b2e'3|d'4b3|c'4a3|^f7|g2a2b3|f'4d'3|e'2d'2c'3|g7|b2c'2e'3|c'4e3|g7|^f7
+viola@-1: D7|B7|G7|G7|G7|G7|G7|D7|D7|B7|G7|E7|G7|E7|D7|D7
+~ fig:pizz@-1/0-1-2-1 pad:choir@-1/3 bass:contra@1 wave:harp@-1
+O -3 r25 : Gm|Cm/G|Gm|G5
+oboe-1: G2A2B3|c7|B7-|B7
+~ fig:pizz@-1/0-1-2-1 drone:contra pad:bowed@-2/3
+
+// The clouds are below you now, and they are moving.
+== Nocturne Rosso 17 - Climbing Vines ; C#m ; 60 ; 6
+I -2 : C#m|Amaj7/C#|C#m|F#m/C#
+~ wave:harp@-1 pad:space@-4/3 drone:contra
+A : C#m9|D#m7b5|C#m/E|F#m7|G#7sus|Amaj7|D#m7b5|G#7|C#m9|D#m7b5|C#m/E|F#m7|Amaj7|D#m7b5|G#7sus|G#7
+horn: G4c2|A4F2|G4c2|A6|c4B2|c4E2|F4A2|D6|G4c2|A4d2|e4c2|A6|G4E2|F4C2|C6|^B,6
+~ wave:harp@-1 pad:slow@-1/3 bass:contra
+B : Amaj7|E/G#|F#m9|C#m|Amaj7|B|G#7sus|G#7
+ooh: e4c2|B4g2|a4g2|e6|e4a2|f4d2|c6|^B6
+~ pad:choir@-1/3 bass:contra wave:harp@-1
+A' 1 : &A
+cello: &A
+strings@-1: e6|f6|g6|e6|d6|e6|a6|d6|e6|f6|g6|e6|e6|f6|f6|d6
+~ wave:harp pad:slow@1/3 bass:contra@1
+O -3 r25 : C#m|Amaj7/C#|C#m|C#5
+horn: G4c2|A6|G6-|G6
+~ wave:harp@-1 pad:space@-3/3 drone:contra
+
+// Flowers that open only at night. The giants among them are asleep.
+== Nocturne Rosso 18 - Flower Crowns ; Bm ; 60 ; 6
+I -2 : Bm|Gmaj7|Bm|F#7sus
+~ broken:harp pad:halo@-2/3
+A : Bm|Gmaj7|Em9|F#7sus|D/F#|Gmaj7|C#m7b5|F#7|Bm|A|Gmaj7|D/F#|Em9|C#m7b5|F#7sus|F#7
+flute-1: F4B2|d4B2|G3AB2|c6|A4F2|B4D2|E4G2|^A6|F4B2|c4e2|d4B2|A6|G3AB2|e4c2|B6|^A6
+~ broken:harp@-1 pad:bowed@-1/3 bass:contra
+B : Gmaj7|A/G|F#m7|Bm7|Em9|C#m7b5|F#sus4|F#7
+viola: D4G2|C4E2|A4F2|D6|G4B2|G4E2|B,6|^A,6
+~ pad:slow/3 bass:contra roll:harp@-1 drops:crystal@-6/2
+A' : &A
+cello: &A
+celesta@-3: d'6|b6|b6|b6|f6|f6|g6|e6|d'6|a6|g6|d'6|b6|g6|e6|e6
+~ broken:harp pad:slow/3 bass:contra@1
+O -3 r30 : Bm|Gmaj7|Bm|B5
+flute-1: F4B2|d6|B6-|B6
+~ broken:harp@-1 pad:halo@-1/3
+
+// Something painted looks out from behind the wall, and it is not an egg.
+== Nocturne Rosso 19 - Egg Hunt ; Am ; 69 ; 6
+I -1 : Am|Am|Fmaj7/A|Am
+~ fig:marimba/0--1-2 drone:contra pad:trem@-4/3
+A : Am|Am|Dm/F|Dm/F|Bm7b5|E7sus|Am|E7|Am|C/G|Fmaj7|Fmaj7|Bm7b5|Dm6|E7sus|E7
+clarinet: z2EAB2|c6|z2FAB2|d6|z2DFA2|B4A2|c6|^G6|z2EAB2|e4c2|z2FAc2|e6|z2fed2|B4F2|A6|^G6
+~ fig:marimba@-2/0--1-2 pad:bowed@-1/3 bass:contra call:shaku@-5/2
+B : Fmaj7|Em7|Dm9|Am|Fmaj7|Dm7|Esus4|E7
+cello: A4F2|G4E2|F4D2|E6|C4F2|A4F2|A6|^G6
+~ pad:slow/3 bass:contra wave:harp@-1
+A' : &A
+bottle: &A
+viola@-1: E6|E6|F6|A6|F6|D6|E6|D6|C6|G6|C6|A6|D6|F6|D6|D6
+~ fig:marimba@-1/0--1-2 pad:trem@-1/3 bass:contra@1 wave:harp@-2
+B' 1 : &B
+ooh: a4f2|g4e2|f4d2|e6|c4f2|a4f2|a6|^g6
+~ pad:choir@-1/3 bass:contra wave:harp@-1
+O -3 r25 : Am|Fmaj7/A|Am|A5
+clarinet: z2EAB2|c6|A6-|A6
+~ fig:marimba@-1/0--1-2 drone:contra pad:bowed@-3/3
+
+// They roll towards you out of the dark, slowly, one after the other, all differently painted.
+== Nocturne Rosso 20 - Egg Bridges ; Fm ; 60 ; 8
+I -1 : Fm|Fm|Dbmaj7/F|Fm
+~ wave:harp@-1/0-1-2-1- drone:contra beat:timp@-4/x...o...
+A : Fm9|Dbmaj7|Bbm9|C7sus|Fm/Ab|Dbmaj7|Gm7b5|C7
+ocarina: c2f6|a2g2f2c2|d2b6|g8|c2a6|f2e2d2A2|B2g6|=e8
+~ wave:harp@-1/0-1-2-1- pad:bowed@-1/3 bass:contra
+B : Dbmaj7|Ab/C|Bbm7|Fm|Dbmaj7|Eb|C7sus|C7
+cello: F4A2F2|E6C2|D4F2B2|A8|F4D2A,2|G4B4|F8|=E8
+~ pad:slow/3 bass:contra roll:harp@-1
+A' 1 : &A
+horn: C2F6|A2G2F2C2|D2B6|G8|C2A6|F2E2D2A,2|B,2G6|=E8
+strings@-2: a8|f8|f8|f8|a8|a8|b8|b8
+~ wave:harp@-1/0-1-2-1- pad:trem/3 bass:contra@1 beat:timp@-3/x...o...
+O -3 r25 : Fm|Dbmaj7/F|Fm|F5
+ocarina: c2f6|a8|g8|f8
+~ wave:harp@-2/0-1-2-1- drone:contra pad:bowed@-2/3
+
+// The last eggs, the last light. He sits at the edge of the meadow with full ears and looks back.
+== Nocturne Rosso 21 - Mushroom Meadow ; Dm ; 56 ; 6
+I -2 : Dm|Bbmaj7/D|Dm|Bbmaj7/D
+~ pad:warm/3 drone:contra drops:kalimba@-3/3
+A : Dm9|Am/C|Bbmaj7|F/A|Gm9|Dm/F|Em7b5|A7sus|Dm9|Am/C|Bbmaj7|F/A|Gm9|Em7b5|A7sus|A7
+cello: A4F2|E3FG2|F4D2|C6|D3FA2|A4F2|G4E2|D6|A4F2|c3BA2|d4B2|c6|B3AG2|G4B2|D6|^C6
+~ pad:slow@-1/3 bass:contra roll:harp@-1
+B : Bbmaj7|C|Am7|Dm|Bbmaj7|C|Dm9|Dm9
+english: D4F2|G4E2|E4G2|F6|F4B2|c4G2|A6-|A6
+~ pad:bowed/3 bass:contra wave:harp@-1
+A' 1 : &A
+strings: a4f2|e3fg2|f4d2|c6|d3fa2|a4f2|g4e2|d6|a4f2|c'3ba2|d'4b2|c'6|b3ag2|g4b2|d6|^c6
+horn@-1: F6|E6|B6|A6|B6|D6|B6|G6|F6|E6|F6|A6|D6|E6|G6|G6
+~ pad:choir@-1/3 bass:contra@1 wave:harp
+C 0 : Bbmaj7|F/A|Gm9|Fadd9|Bbmaj7|C7sus|Fadd9|Fadd9
+ooh: d4f2|c4A2|B4d2|A6|d4f2|g4f2|a6-|a6
+~ pad:slow/3 bass:contra wave:harp@-1 drops:kalimba@-5/2
+O -3 r30 : Bbmaj7|Bbm6|Fadd9|F
+cello: D4F2|_D4F2|A6-|A6
+~ pad:warm/3 bass:contra@-1

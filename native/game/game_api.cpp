@@ -1,4 +1,5 @@
 #include "game/game_api.hpp"
+#include "random/own_pieces.hpp"
 #include "diagnostics/logger.hpp"
 
 #include <windows.h>
@@ -45,6 +46,10 @@ bool CallsReady() { return g_callsReady; }
 bool Ready() { return g_ready; }
 uintptr_t Base() { return g_base; }
 
+bool IsCreatureType(const uint8_t* type) {
+    uint32_t f = 0, id = 0;
+    return ReadU32(type + kTypeFlags, f) && (f & (1u << 28)) && ReadU32(type + kTypeId, id) && !random::own::IsThing(id);
+}
 bool ReadPtr(const void* p, void*& out) {
     __try { out = *static_cast<void* const*>(p); return true; }
     __except (EXCEPTION_EXECUTE_HANDLER) { out = nullptr; return false; }
@@ -213,12 +218,15 @@ bool WindowVisible(uint32_t desk_offset) {
 
 bool Paused() { return WindowVisible(kDeskPauseMenu) || WindowVisible(kDeskGameOver); }
 
+static bool g_classicLevels = false;
+void CountClassicLevels(bool on) { g_classicLevels = on; }
 bool SessionLevel(int& episode, int& level) {
     uint8_t* s = Session();
     uint32_t v = 0;
     if (!s || !ReadU32(s + kSessLevel, v)) return false;
     episode = static_cast<int>(v & 0xFFFF);
     level = static_cast<int>(v >> 16);
+    if (episode == 0) return g_classicLevels && level >= 1 && level <= 10;
     return episode >= 1 && episode <= 8 && level >= 1 && level <= 8;
 }
 

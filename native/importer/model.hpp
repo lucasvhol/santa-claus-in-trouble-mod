@@ -48,6 +48,8 @@ std::string WriteCrf(const Model& m, const WriteOptions& o);
 
 // One clip per block of the .ani. The scales some old bones carry move into the model's bind matrices (call it before WriteCrf).
 bool BuildClips(const XNode& x, const std::vector<AniClip>& ani, float scale, Model& m, std::vector<santa_anim::Clip>& out, std::string& err);
+// A thing that rolls along its way: one bone at `pivot` for all of m, and a clip of one turn (the way creatures look is -z).
+void Rolling(Model& m, V3 pivot, int keys, float seconds, santa_anim::Clip& out);
 uint32_t BoneHash(const std::string& name);          // CRC-32 from 0
 std::string BoneName(const std::string& old);        // "Bip01_R_Hand" -> "Bip01RHand"
 } // namespace scit::importer

@@ -227,7 +227,9 @@ bool LaterKey(const std::string& key, const std::string& val, ModConfig& cfg, bo
 static bool ReadChoice(ModConfig& c, const std::string& key, const std::string& val, bool& ok) {
     if (key == "bells") c.bells = std::clamp(ParseInt(val, &ok), 0, 2);
     else if (key == "choices_made") c.choices_made = ParseBool(val, &ok);
-    else if (key == "last_set") c.last_set = std::clamp(ParseInt(val, &ok), 0, 6);
+    else if (key == "classic_row") c.classic_row = ParseBool(val, &ok);
+    else if (key == "extra_levels") c.extra_levels = ParseBool(val, &ok);
+    else if (key == "last_set") c.last_set = std::clamp(ParseInt(val, &ok), 0, 8);
     else if (key == "last_chapter") c.last_chapter = std::clamp(ParseInt(val, &ok), -1, 5);
     else if (key == "last_level") c.last_level = std::clamp(ParseInt(val, &ok), 0, 3);
     else if (key == "pit_rescue") c.pit_rescue = ParseBool(val, &ok);
@@ -440,9 +442,8 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             else if (key == "present_combo") res.config.present_combo = ParseBool(val, &ok);
             else if (key == "ta_target_factor") res.config.ta_target_factor = std::clamp(ParseFloat(val, &ok), 0.5f, 2.0f);
             else if (key == "random_replay") res.config.random_replay = ParseBool(val, &ok);
-            else if (key == "chapter_levels") res.config.chapter_levels = std::clamp(ParseInt(val, &ok), 0, kDefinitive ? 8 : 6);
+            else if (key == "chapter_levels") { res.config.chapter_levels = std::clamp(ParseInt(val, &ok), 0, 8); if (!kDefinitive && res.config.chapter_levels == 7) res.config.chapter_levels = 0; if (!kDefinitive && (res.config.chapter_levels == 1 || res.config.chapter_levels == 3 || res.config.chapter_levels == 5)) res.config.chapter_levels = 8; if (!kDefinitive && res.config.chapter_levels == 2) res.config.chapter_levels = 4; }   // Towers, Journeys and Machinations gave way to the calendar, the Remixes to The Long Way Home
             else if (key == "chapter_tone") res.config.chapter_tone = ParseBool(val, &ok);
-            else if (key == "hard_new") res.config.hard_new = ParseBool(val, &ok);
             else if (key == "ta_ghost") res.config.ta_ghost = ParseBool(val, &ok);
             else if (key == "coop_loopback") res.config.coop_loopback = ParseBool(val, &ok);
             else if (key == "menu_tour") res.config.menu_tour = ParseBool(val, &ok);
@@ -562,6 +563,7 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "plus_suit = " << (cfg.plusSuit?"true":"false") << "\n";
     if (kDefinitive) out << "hero = " << cfg.hero << "\nsanta_look = " << cfg.santa_look << "\nrosso_look = " << cfg.rosso_look
                          << "\nrosso_sky = " << (cfg.rosso_sky ? "true" : "false") << "\nsanta_sky = " << (cfg.santa_sky ? "true" : "false") << "\n";
+    else out << "santa_sky = " << (cfg.santa_sky ? "true" : "false") << "\n";
     out << "combined_menu = " << (cfg.combinedMenu?"true":"false") << "\nunified_audio = " << (cfg.unifiedAudio?"true":"false") << "\n";
     out << "hud_size = " << cfg.hudSize << "\nhud_alpha = " << cfg.hudAlpha << "\nbar_time = " << cfg.barTime
         << "\nweapon_sway = " << cfg.swayAmount << "\ndamage_arrows = " << (cfg.damageArrows?"true":"false")
@@ -703,6 +705,8 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     if (!kDefinitive) {
         out << "bells = " << cfg.bells << "\n";
         out << "choices_made = " << (cfg.choices_made ? "true" : "false") << "\n";
+        out << "classic_row = " << (cfg.classic_row ? "true" : "false") << "\n";
+        out << "extra_levels = " << (cfg.extra_levels ? "true" : "false") << "\n";
         out << "last_set = " << cfg.last_set << "\n";
         out << "last_chapter = " << cfg.last_chapter << "\n";
         out << "last_level = " << cfg.last_level << "\n";
@@ -716,7 +720,6 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "random_replay = " << (cfg.random_replay ? "true" : "false") << "\n";
     out << "chapter_levels = " << cfg.chapter_levels << "\n";
     out << "chapter_tone = " << (cfg.chapter_tone ? "true" : "false") << "\n";
-    out << "hard_new = " << (cfg.hard_new ? "true" : "false") << "\n";
     out << "ta_ghost = " << (cfg.ta_ghost ? "true" : "false") << "\n";
     if (cfg.coop_loopback) out << "coop_loopback = true\n";
     out << "coop_open = " << (cfg.coop_open ? "true" : "false") << "\n";

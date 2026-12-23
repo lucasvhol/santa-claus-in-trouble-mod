@@ -5,6 +5,7 @@
 // copies of ui/interface.cui (menu layouts) and ui/main.ctx (15-language string table) there at startup,
 // generated from the ORIGINAL files inside data_win32.pak. Nothing in the paks is changed; deleting the
 // two loose files (uninstalling does) restores the original menus.
+#include "core/config.hpp"
 #include <cstdint>
 #include <string>
 
@@ -15,6 +16,7 @@ namespace scit::menu {
 constexpr int kCmdModOptionsMain  = 0x40;
 constexpr int kCmdModOptionsPause = 0x41;
 constexpr int kCmdCoopMain        = 0x46;   // the Definitive edition: Co-op in the main menu
+constexpr int kCmdExtras = 0x48, kCmdExtrasBack = 0x49;   // Leaderboards, Help and Credits have a page of their own there
 constexpr int kCmdGoOn            = 0x47;   // Continue in the platform mod's main menu (front.inc)
 constexpr int kCmdBlizzard        = 0x42;   // v54: the shooter mode's button in the main menu
 constexpr int kCmdBack            = 0x12;   // the game's own Options "Confirm" / back command
@@ -29,6 +31,7 @@ constexpr int kNativeTemplate = 21;
 constexpr int kNativeRows     = 8;
 constexpr int kHubRows        = 8;   // v13: + Co-op
 constexpr int kSetRows        = 7;   // v41: "Choose your levels", before New Game, in New Game's geometry
+constexpr int kLevelSets      = core::kDefinitive ? 7 : 4;   // how many sets there are; the places are for the chapters too (the calendar has seven)
 // v41: a page's buttons stand in a box of their own below the settings. v48: two places for it. v74: up to 4 buttons below 3 settings
 // (the first page, Play, Play Blizzard), up to 2 below 5. Buttons are numbered through: 0-3, 4-6, 7-8.
 constexpr int kButtonSets     = 3;

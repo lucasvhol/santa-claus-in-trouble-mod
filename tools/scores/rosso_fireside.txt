@@ -1,0 +1,396 @@
+// Fireside for Rosso Rabbit: spring seen from a kitchen window, or from a warm burrow. Slow, soft, close by. No carols.
+
+// Bread, butter, and the garden door open for the first time this year.
+== Fireside Rosso 01 - First Carrots ; G ; 60 ; 6
+I -2 : Gmaj9|Cmaj9|Gmaj9|Cmaj9
+~ broken:nylon pad:warm@-3/3 call:ocarina@-7/2
+A : Gmaj9|Em9|Cmaj9|D7sus|Bm7|Em9|Am9|D7sus|Gmaj9|Em9|Cmaj9|G/B|Am9|Cm6|Gmaj9|D7sus
+clarinet: D3GA2|B4G2|E3GB2|A6|d3BF2|G4B2|c3BA2|G6|D3GA2|B4e2|d3BG2|D6|E3AB2|_E4G2|F6|A6
+~ broken:nylon@-2 pad:warm@-1/3 bass:fretless@-3
+B : Cmaj9|Bm7|Am9|Gmaj9|Ebmaj7|Bb/D|Am7|D7sus
+ep+1: G4B2|A4F2|E4A2|D6|G4_B2|=F4D2|E4G2|A6
+~ pad:slow@-1/3 bass:fretless@-2 broken:harp@-2
+A' : &A
+cello: &A
+vibes@-3: f6|g6|g6|g6|a6|g6|e6|e6|f6|g6|g6|g6|e6|_e6|d6|e6
+~ broken:nylon pad:slow/3 bass:fretless@-2 call:ocarina@-8/4
+O -2 r30 : Cmaj9|Cm6|Gmaj9|Gadd9
+clarinet: E3GB2|_E4G2|B6-|B6
+~ broken:nylon@-1 pad:warm@-1/3
+
+// Mending the fence with a cup of tea on the post.
+== Fireside Rosso 02 - The Spiky Path ; Bb ; 69 ; 7
+I -2 : Bbmaj9|Gm9|Bbmaj9|Gm9
+~ fig:nylon/0-1-2-- pad:warm@-3/3
+A : Bbmaj9|Gm9|Ebmaj9|F7sus|Dm7|Gm9|Cm9|F7sus
+ep+1: D2F2A3|B4G3|G2B2d3|c7|A2F2D3|G4B3|e2d2G3|F7
+~ fig:nylon@-2/0-1-2-- pad:warm@-1/3 bass:fretless@-3
+B : Ebmaj9|Dm7|Cm9|Bbmaj9|Ebmaj9|Dm7|Cm7|F7sus
+clarinet: G4F3|A4F3|E4D3|D7|G4B3|A4c3|G4E3|F7
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+vibes: &A
+cello@-2: F7|D7|D7|E7|F7|D7|E7|C7
+~ fig:nylon/0-1-2-- pad:slow/3 bass:fretless@-2
+B' 1 : &B
+strings-1: G4F3|A4F3|E4D3|D7|G4B3|A4c3|G4E3|F7
+~ broken:nylon@-1 pad:slow@1/3 bass:cello
+O -2 r30 : Ebmaj9|Ebm6|Bbmaj9|Bbadd9
+ep+1: G2B2d3|_G4B3|A7-|A7
+~ fig:nylon@-2/0-1-2-- pad:warm@-1/3
+
+// The brook behind the house, and boats made of bark.
+== Fireside Rosso 03 - Fallen Logs ; D ; 66 ; 8
+I -2 : Dmaj9|Gmaj9|Dmaj9|Gmaj9
+~ wave:nylon/01232123 pad:warm@-3/3
+A : Dmaj9|Bm9|Gmaj9|A7sus|F#m7|Bm9|Em9|A7sus
+recorder: a6f2|d'8|b4a2f2|e8|a4c'4|f6d2|g4f2e2|e8
+~ wave:nylon@-1/01232123 pad:warm@-1/3 bass:fretless@-3
+B : Gmaj9|D/F#|Em9|Bm7|Gmaj9|D/F#|Em7|A7sus
+clarinet: B4d4|A6F2|G4F2E2|F8|B4d4|f4d4|e4B2G2|A8
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+nylon: a6f2|d'8|b4a2f2|e8|a4c'4|f6d2|g4f2e2|e8
+cello@-1: F8|F8|D8|D8|C8|D8|G8|G8
+~ wave:ep@-1/01232123 pad:slow/3 bass:fretless@-2 drops:kalimba@-7/2
+C 0 : Bbmaj7|C|Dmaj9|Bm7|Bbmaj7|C|A7sus|A7
+strings-1: D4=F4|=c4G4|A8|F8|D4=F4|G4=c4|B8|G8
+~ pad:slow/3 bass:cello broken:nylon@-1
+O -2 r30 : Gmaj9|Gm6|Dmaj9|Dadd9
+recorder: b4a4|_b4g4|a8-|a8
+~ wave:nylon@-1/01232123 pad:warm@-1/3
+
+// Somebody small is asleep under the leaves by the shed. We put out a dish of water.
+== Fireside Rosso 04 - Hedgehog Hill ; F ; 72 ; 6
+I -2 : F69|Dm9|F69|Dm9
+~ fig:marimba@-1/0--1-2 pad:warm@-3/3
+A : F69|Dm9|Bbmaj9|C7sus|Am7|Dm9|Gm9|C7sus|F69|Dm9|Bbmaj9|Am7|Gm9|Bbm6|F69|C7sus
+clarinet: F4C2|A3GF2|D3FA2|G6|E3GA2|F4A2|B3AG2|F6|F4C2|A3Gc2|d3cA2|G6|B3AG2|_D4G2|A6|G6
+~ fig:marimba@-3/0--1-2 pad:warm@-1/3 bass:fretless@-2 broken:nylon@-3
+B : Dbmaj9|Ab/C|Bbm9|Fmaj9/A|Gm9|C7sus|Fmaj9|Fmaj9
+cello: F4_A2|_E4C2|_D4F2|E6|D4F2|B4G2|A6-|A6
+~ pad:slow/3 bass:fretless@-1 broken:ep
+A' : &A
+musicbox: f4c2|a3gf2|d3fa2|g6|e3ga2|f4a2|b3ag2|f6|f4c2|a3gc'2|d'3c'a2|g6|b3ag2|_d4g2|a6|g6
+cello@-2: A,6|D6|D6|F6|C6|D6|D6|D6|A,6|D6|D6|C6|D6|_D6|C6|C6
+~ fig:marimba@-2/0--1-2 pad:slow/3 bass:fretless@-2 broken:ep@-1
+O -2 r30 : Bbmaj9|Bbm6|F69|F69
+clarinet: D3FA2|_D4G2|A6-|A6
+~ fig:marimba@-3/0--1-2 pad:warm@-1/3
+
+// Grandmother knows a path through the pines. She has walked it with everybody.
+== Fireside Rosso 05 - Into the Pines ; Dm ; 54 ; 8
+I -2 : Dm9|Bbmaj9|Dm9|Bbmaj9
+~ broken:nylon pad:warm@-2/3
+A : Dm9|C/E|Fmaj9|Bbmaj9|Gm9|Dm/F|Em7b5|A7sus
+cello: A,2D2F2E2|G6E2|A4G2F2|D8|B,2D2G2F2|A4F4|G4B2A2|E8
+~ broken:nylon@-1 pad:warm@-1/3 bass:fretless@-3
+B : Bbmaj9|C|Am7|Dm9|Bbmaj9|C7sus|Fmaj9|Fmaj9
+ocarina: d4f2e2|g6e2|e4c2A2|f8|d4f2a2|b4g4|a8-|a8
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+clarinet: &A
+ooh@-4: d8|g8|c8|a8|f8|f8|g8|g8
+~ broken:ep pad:slow/3 bass:fretless@-2
+O -2 r30 : Bbmaj9|Bbm6|Fmaj9|Fadd9
+cello: D4F4|_D4G4|A8-|A8
+~ broken:nylon@-1 pad:warm@-1/3
+
+// Counting the posts from the back seat, until the counting turns into sleep.
+== Fireside Rosso 06 - The Stake Field ; Eb ; 69 ; 6
+I -2 : Ebmaj9|Cm9|Ebmaj9|Cm9
+~ fig:ep/0-1-2- pad:warm@-3/3
+A : Ebmaj9|Cm9|Abmaj9|Bb7sus|Gm7|Cm9|Fm9|Bb7sus|Ebmaj9|Cm9|Abmaj9|Gm7|Fm9|Abm6|Ebmaj9|Bb7sus
+nylon: g4b2|e4g2|c4e2|f6|d4g2|e4c2|A4c2|e6|g4b2|e4g2|c'4b2|g6|a3ge2|_c'4a2|g6|f6
+~ fig:ep@-2/0-1-2- pad:warm@-1/3 bass:fretless@-3
+B : Abmaj9|Gm7|Fm9|Ebmaj9|Abmaj9|Gm7|Fm7|Bb7sus
+clarinet: C4E2|D4B,2|A,4C2|G6|c4A2|B4G2|A4F2|E6
+~ broken:nylon@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: G4B2|E4G2|C4E2|F6|D4G2|E4C2|A,4C2|E6|G4B2|E4G2|c4B2|G6|A3GE2|_C4A,2|G6|F6
+vibes@-2: d6|e6|g6|a6|b6|g6|g6|a6|d6|e6|g6|d6|c6|e6|d6|e6
+~ fig:ep@-1/0-1-2- pad:slow/3 bass:fretless@-2
+O -2 r30 : Abmaj9|Abm6|Ebmaj9|Ebadd9
+nylon: c'4a2|_c'4a2|g6-|g6
+~ fig:ep@-2/0-1-2- pad:warm@-1/3
+
+// The biggest one in the garden won a prize once. The photograph is still on the wall.
+== Fireside Rosso 07 - The Giant Carrots ; C ; 60 ; 8
+I -2 : Cmaj9|Fmaj7/C|Cmaj9|Fmaj7/C
+~ fig:kalimba@-1/0---2-1- pad:warm@-3/3
+A : Cmaj9|Am9|Fmaj9|G7sus|Em7|Am9|Dm9|G7sus
+clarinet: G4E2D2|C6E2|A4G2E2|D8|B4G2E2|C4E4|A4F2E2|G8
+~ fig:kalimba@-3/0---2-1- broken:ep@-2 pad:warm@-1/3 bass:fretless@-3
+B : Fmaj9|Em7|Dm9|Cmaj9|Abmaj7|Eb/G|Dm7|G7sus
+vibes: a4c'4|g6e2|f4e2d2|g8|_a4_e4|g4_b4|a4f4|g8
+~ broken:nylon@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: &A
+piano@-2: g8|g8|a8|c'8|b8|g8|d8|f8
+~ broken:ep pad:slow/3 bass:fretless@-2 drops:musicbox@-8/1
+O -2 r30 : Fmaj9|Fm6|Cmaj9|Cadd9
+clarinet: A4G4|_A4F4|G8-|G8
+~ fig:kalimba@-3/0---2-1- pad:warm@-1/3
+
+// Father carries logs in, two at a time, whistling through his teeth.
+== Fireside Rosso 08 - Timber Trail ; A ; 72 ; 6
+I -2 : Amaj9|F#m9|Amaj9|F#m9
+~ wave:nylon@1/012321 pad:warm@-4/3
+A : Amaj9|F#m9|Dmaj9|E7sus|C#m7|F#m9|Bm9|E7sus|Amaj9|F#m9|Dmaj9|C#m7|Bm9|Dm6|Amaj9|E7sus
+pan: c'4a2|e3fa2|f3ab2|a6|g3ec2|f4a2|d3fa2|b6|c'4a2|e3fb2|a3fd2|e6|d3fb2|=f4a2|g6|f6
+~ wave:nylon@-1/012321 pad:warm@-1/3 bass:fretless@-2
+B : Dmaj9|C#m7|Bm9|Amaj9|Fmaj7|G|E7sus|E7
+cello: F4A2|G4E2|D4F2|E6|E4=C2|D4B,2|A,6|^G,6
+~ pad:slow/3 bass:fretless@-1 broken:ep@-1
+A' : &A
+clarinet: c4A2|E3FA2|F3AB2|A6|G3EC2|F4A2|D3FA2|B6|c4A2|E3FB2|A3FD2|E6|D3FB2|=F4A2|G6|F6
+ooh@-4: c6|c6|c6|A6|B6|c6|d6|d6|c6|c6|c6|B6|d6|d6|c6|A6
+~ wave:nylon/012321 pad:slow/3 bass:fretless@-2
+O -2 r30 : Dmaj9|Dm6|Amaj9|Aadd9
+pan: f3ab2|=f4a2|e6-|e6
+~ wave:nylon@-1/012321 pad:warm@-1/3
+
+// Standing between the grown-ups at a party, among all the coats.
+== Fireside Rosso 09 - Between Giants ; Ab ; 50 ; 8
+I -2 : Abmaj9|Dbmaj9|Abmaj9|Dbmaj9
+~ rise:ep@-1/2 pad:warm@-1/4
+A : Abmaj9|Fm9|Dbmaj9|Eb7sus|Cm7|Fm9|Bbm9|Eb7sus
+cello: C4E2G2|A6G2|F4E2C2|B,8|G4E2C2|A4F4|D4C2F2|A8
+~ broken:ep@-1 pad:warm/3 bass:contra@-1
+B : Dbmaj9|Cm7|Bbm9|Abmaj9|Dbmaj9|Cm7|Bbm7|Eb7sus
+clarinet: A4c2A2|G6E2|F4D2C2|E8|A4c2e2|e4B4|A4F4|F8
+~ broken:nylon@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+piano: c4e2g2|a6g2|f4e2c2|B8|g4e2c2|a4f4|d4c2f2|a8
+cello@-2: C8|C8|A,8|D8|E8|E8|F8|D8
+~ broken:ep@-1 pad:slow/3 bass:contra
+O -2 r30 : Dbmaj9|Dbm6|Abmaj9|Abadd9
+cello: F4A,4|_F4A,4|E8-|E8
+~ rise:ep@-1/2 pad:warm@-1/3
+
+// The tree house: nine planks, one window, and nobody can find you there.
+== Fireside Rosso 10 - Up the Trunk ; F ; 66 ; 6
+I -2 : Fmaj9|Bbmaj9|Fmaj9|Bbmaj9
+~ rise:ep@-1/1 pad:warm@-3/3
+A : Fmaj9|Gm9|F/A|Bbmaj9|C7sus|Dm9|Gm9|C7sus|Fmaj9|Gm9|F/A|Bbmaj9|Dm9|Bbm6|Fmaj9|C7sus
+vibes: c2f2a2|b4g2|c2f2c'2|a6|g2b2c'2|a4f2|d2g2b2|f6|c2f2a2|b4d'2|c'2a2f2|d6|e2f2a2|g4_d2|e6|f6
+~ rise:nylon@-2/2 pad:warm@-1/3 bass:fretless@-3
+B : Dbmaj9|Ab/C|Bbm9|Fmaj9/A|Gm9|C7sus|Fmaj9|Fmaj9
+clarinet: F4_A2|G4_E2|_D4C2|A6|B4A2|G4F2|A6-|A6
+~ pad:slow/3 bass:fretless@-1 broken:ep@-1
+A' : &A
+cello: C2F2A2|B4G2|C2F2c2|A6|G2B2c2|A4F2|D2G2B2|F6|C2F2A2|B4d2|c2A2F2|D6|E2F2A2|G4_D2|E6|F6
+musicbox@-4: a6|f6|a6|d'6|b6|f6|b6|b6|a6|f6|a6|a6|a6|g6|g6|b6
+~ broken:ep pad:slow/3 bass:fretless@-2
+O -2 r30 : Bbmaj9|Bbm6|Fmaj9|Fadd9
+vibes: d2f2a2|_d'4b2|a6-|a6
+~ rise:ep@-2/1 pad:warm@-1/3
+
+// The old wall at the end of the garden. On the other side somebody else's children are playing.
+== Fireside Rosso 11 - The Forest Wall ; Em ; 58 ; 6
+I -2 : Em9|Cmaj9|Em9|Cmaj9
+~ broken:ep pad:warm@-2/3 fall:musicbox@-6/4
+A : Em9|D/F#|Gmaj9|Cmaj9|Am9|Em/G|F#m7b5|B7sus|Em9|D/F#|Gmaj9|Cmaj9|Am9|D7sus|Gmaj9|B7
+nylon: B4e2|d4A2|B3AG2|E6|c4e2|g4e2|c3BA2|e6|B4e2|f4d2|d3cB2|G6|A3Bc2|G4c2|B6|A6
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3
+B : Cmaj9|D|Bm7|Em9|Cmaj9|D7sus|Gmaj9|Gmaj9
+clarinet: E4G2|F4A2|D4F2|G6|E4B2|c4A2|B6-|B6
+~ broken:nylon@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: B,4E2|D4A,2|B,3A,G,2|E6|C4E2|G4E2|C3B,A,2|E6|B,4E2|F4D2|D3CB,2|G,6|A,3B,C2|G,4C2|B,6|A,6
+vibes@-3: g6|a6|f6|g6|g6|b6|a6|a6|g6|a6|f6|g6|e6|a6|f6|f6
+~ broken:ep pad:slow/3 bass:fretless@-2
+O -2 r30 : Cmaj9|Cm6|Gmaj9|Gadd9
+nylon: G4B2|_e4c2|d6-|d6
+~ broken:ep@-1 pad:warm@-1/3 fall:musicbox@-7/4
+
+// Cushions on the floor, from the sofa to the door, and the carpet is lava.
+== Fireside Rosso 12 - Toadstool Hill ; G ; 66 ; 8
+I -2 : G69|Em9|G69|Em9
+~ fig:kalimba/0--1--2- pad:warm@-3/3
+A : G69|Em9|Cmaj9|D7sus|Bm7|Em9|Am9|D7sus
+ep+1: D2B6|G4E4|E2B4G2|A8|D2d4A2|B4G4|E2c4B2|G8
+~ fig:kalimba@-2/0--1--2- pad:warm@-1/3 bass:fretless@-2
+B : Cmaj9|G/B|Am9|Gmaj9|Ebmaj7|Bb/D|Am7|D7sus
+clarinet: E4G4|D6B,2|C4E2G2|F8|G4_B4|=F4D4|E4G4|A8
+~ broken:nylon@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+musicbox: d2b6|g4e4|e2b4g2|a8|d2d'4a2|b4g4|e2c'4b2|g8
+cello@-2: B,8|B,8|D8|D8|D8|B,8|G,8|C8
+~ fig:kalimba@-1/0--1--2- pad:slow/3 bass:fretless@-2 broken:ep@-1
+O -2 r30 : Cmaj9|Cm6|G69|Gadd9
+ep+1: E2B4G2|_E4A4|B8-|B8
+~ fig:kalimba@-2/0--1--2- pad:warm@-1/3
+
+// The third stair creaks. Everybody in this house knows how to step over it.
+== Fireside Rosso 13 - Crumbling Steps ; Gm ; 58 ; 7
+I -2 : Gm9|Ebmaj9|Gm9|Ebmaj9
+~ broken:nylon pad:warm@-2/3
+A : Gm9|F/A|Bbmaj9|Ebmaj9|Cm9|Gm/Bb|Am7b5|D7sus
+piano+1: D2G2B3|z2A2F3|D2F2A3|G7|E2G2d3|z2B2G3|C2E2A3|G7
+~ broken:nylon@-2 pad:warm@-1/3 bass:fretless@-3
+B : Ebmaj9|F|Dm7|Gm9|Ebmaj9|F7sus|Bbmaj9|D7sus
+clarinet: G4B3|c4A3|A4F3|B7|G4D3|F4G3|F7|G7
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+vibes: d2g2b3|z2a2f3|d2f2a3|g7|e2g2d'3|z2b2g3|c2e2a3|g7
+cello@-2: B,7|C7|D7|D7|E7|D7|E7|C7
+~ broken:ep pad:slow/3 bass:fretless@-2
+B' 1 : &B
+cello: G4B3|c4A3|A4F3|B7|G4D3|F4G3|F7|G7
+ooh@-3: d7|f7|f7|d7|d7|e7|d7|c7
+~ broken:nylon@-1 pad:slow@1/3 bass:contra
+O -2 r30 : Ebmaj9|Ebm6|Bbmaj9|Bbadd9
+piano+1: G2B2d3|_G4c3|A7-|A7
+~ broken:nylon@-1 pad:warm@-1/3
+
+// The cool side of the house, where the jam is kept.
+== Fireside Rosso 14 - Under the Wall ; Am ; 54 ; 8
+I -2 : Am9|Fmaj9|Am9|Fmaj9
+~ broken:ep pad:warm@-2/3 drone:cello@-4
+A : Am9|Em/G|Fmaj9|C/E|Dm9|Am/C|Bm7b5|E7sus
+clarinet: C4E2B2|G6E2|A4G2E2|G8|F4E2D2|E4C4|D4F2A2|B8
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3
+B : Fmaj9|G|Em7|Am9|Fmaj9|G7sus|Cmaj9|E7sus
+nylon: c4A2c2|d6B2|B4G4|e8|c4A4|d4f4|e8|d8
+~ broken:nylon@-3 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: C4E2B2|G6E2|A4G2E2|G8|F4E2D2|E4C4|D4F2A2|B8
+vibes@-3: b8|b8|e8|e8|a8|c'8|a8|a8
+~ broken:ep pad:slow/3 bass:fretless@-2
+O -2 r30 : Fmaj9|Fm6|Cmaj9|Cadd9
+clarinet: A4G4|_A4F4|G8-|G8
+~ broken:ep@-1 pad:warm@-1/3
+
+// It snowed again in April, once. We put our boots back on over our summer socks.
+== Fireside Rosso 15 - The Snowy Pass ; Db ; 52 ; 8
+I -2 : Dbmaj9|Gbmaj9|Dbmaj9|Gbmaj9
+~ drops:musicbox@-1/3 pad:warm@-1/3
+A : Dbmaj9|Bbm9|Gbmaj9|Ab7sus|Fm7|Bbm9|Ebm9|Ab7sus
+piano: A4F4|D6F2|B4A2F2|A8|c4A4|F6A2|G4F2E2|D8
+~ broken:piano@-3 pad:warm@-1/3 bass:fretless@-3 drops:musicbox@-6/2
+B : Gbmaj9|Fm7|Ebm9|Dbmaj9|Gbmaj9|Fm7|Ebm7|Ab7sus
+clarinet: B4d2B2|A6F2|G4F2B,2|F8|B4d2f2|e4c4|d4B4|A8
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+vibes: a4f4|d6f2|b4a2f2|a8|c'4a4|f6a2|g4f2e2|d8
+cello@-2: F8|F8|D8|D8|E8|D8|B,8|G,8
+~ broken:ep pad:slow/3 bass:fretless@-2
+O -2 r30 : Gbmaj9|Gbm6|Dbmaj9|Dbadd9
+piano: B4F4|=A4G4|_A8-|A8
+~ drops:musicbox@-2/3 pad:warm@-1/3 broken:piano@-3
+
+// A bean in a glass of water on the windowsill. This morning it has a leaf.
+== Fireside Rosso 16 - First Vines ; D ; 72 ; 6
+I -2 : Dadd9|Gmaj7/D|Dadd9|Gmaj7/D
+~ fig:kalimba@-1/0-1--- pad:warm@-4/3
+A -1 : Dadd9|Gmaj7/D|Dadd9|Gmaj7/D|Bm9|F#m7|Em9|A7sus
+kalimba: a3fd2|b6|a3f e2|d6|f3ab2|c'4a2|b3gf2|e6
+~ fig:nylon@-2/0-1-2- pad:warm@-1/3 bass:fretless@-4
+B 0 : Gmaj9|D/F#|Em9|Dmaj9|Gmaj9|F#m7|Em7|A7sus
+clarinet: B3AG2|A4F2|G3FE2|F6|B3Ad2|c4A2|G4B2|A6
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-2
+A' 0.5 : &A
+vibes: &A
+cello@-1: F6|D6|A,6|D6|D6|E6|G6|D6
+~ fig:nylon@-1/0-1-2- pad:slow/3 bass:fretless@-2
+B' 1 : &B
+cello: B,3A,G,2|A,4F2|G3FE2|F6|B,3A,D2|C4A,2|G,4B,2|A,6
+ooh@-3: d6|d6|f6|c6|d6|e6|d6|d6
+~ broken:nylon@-1 pad:slow@1/3 bass:contra
+C 0 : Bm9|Gmaj9|D/F#|A7sus|Bm9|Gmaj9|Em9|A7sus
+nylon: d4f2|b4a2|a4f2|e6|d4f2|b4d'2|g4f2|e6
+~ broken:ep pad:slow/3 bass:fretless@-2
+O -2 r30 : Gmaj9|Gm6|Dmaj9|Dadd9
+kalimba: b3af2|_b4g2|a6-|a6
+~ fig:nylon@-2/0-1-2- pad:warm@-1/3
+
+// On father's shoulders you can touch the ceiling.
+== Fireside Rosso 17 - Climbing Vines ; Bb ; 63 ; 6
+I -2 : Bbmaj9|Ebmaj9|Bbmaj9|Ebmaj9
+~ wave:ep/012321 pad:warm@-3/3
+A : Bbmaj9|Cm9|Bb/D|Ebmaj9|F7sus|Gm9|Cm9|F7sus|Bbmaj9|Cm9|Bb/D|Ebmaj9|Gm9|Ebm6|Bbmaj9|F7sus
+cello: F3Bc2|d4c2|B3FD2|G6|c3BF2|D4G2|E3Gd2|c6|F3Bc2|e4d2|d3BF2|B6|A3Bd2|c4_G2|A6|G6
+~ wave:ep@-2/012321 pad:warm@-1/3 bass:fretless@-3
+B : Gbmaj9|Db/F|Ebm9|Bbmaj9/D|Cm9|F7sus|Bbmaj9|Bbmaj9
+vibes: _g4_b2|_a4f2|f4_g2|f6|g4e2|c'4b2|a6-|a6
+~ pad:slow/3 bass:fretless@-1 broken:nylon@-1
+A' : &A
+clarinet: F,3B,C2|D4C2|B,3F,D2|G6|C3B,F,2|D4G,2|E3G,D2|C6|F,3B,C2|E4D2|D3B,F,2|B,6|B,3A,D2|C4_G,2|A,6|G,6
+musicbox@-4: a6|g6|f6|d'6|b6|b6|g6|b6|a6|g6|f6|f6|b6|e6|f6|b6
+~ wave:ep@-1/012321 pad:slow/3 bass:fretless@-2
+O -2 r30 : Ebmaj9|Ebm6|Bbmaj9|Bbadd9
+clarinet: G3Bd2|c4_G2|A6-|A6
+~ wave:ep@-2/012321 pad:warm@-1/3
+
+// Mother's hat with the paper flowers, the one she wore to dance.
+== Fireside Rosso 18 - Flower Crowns ; Eb ; 66 ; 6
+I -2 : Ebmaj9|Abmaj9|Ebmaj9|Abmaj9
+~ broken:nylon@1 pad:warm@-3/3
+A : Ebmaj9|Abmaj9|Gm7|Cm9|Fm9|Bb7sus|Ebmaj9|C7|Fm9|Bb7|Gm7|Cm9|Abmaj9|Abm6|Ebmaj9|Bb7sus
+clarinet: B4G2|c4E2|B4D2|E6|A4G2|F4E2|G6-|G4E2|c4A2|d4F2|B4G2|D6|c4B2|_c4F2|G6|F6
+~ broken:nylon@-1 pad:warm@-1/3 bass:fretless@-2
+B : Cbmaj7|Gb/Bb|Abm7|Ebmaj9/G|Fm9|Bb7sus|Ebmaj9|Ebmaj9
+strings-1: _G4E2|_D4B,2|_C4E2|D6|A4G2|F4E2|G6-|G6
+~ pad:slow/3 bass:cello broken:ep@-1
+A' : &A
+musicbox: b4g2|c'4e2|b4d2|e6|a4g2|f4e2|g6-|g4e2|c'4a2|d'4f2|b4g2|d6|c'4b2|_c'4f2|g6|f6
+cello@-1: D6|C6|D6|G6|C6|E6|D6|B,6|A,6|D6|D6|E6|C6|E6|D6|E6
+~ broken:nylon pad:slow/3 bass:fretless@-2
+O -2 r35 : Abmaj9|Abm6|Ebmaj9|Ebadd9
+clarinet: c4B2|_c4F2|G6-|G6
+~ broken:nylon@-1 pad:warm@-1/3
+
+// Warm. Warmer. Cold again. Everybody knows where it is, and nobody says.
+== Fireside Rosso 19 - Egg Hunt ; C ; 72 ; 6
+I -2 : C69|Am9|C69|Am9
+~ fig:marimba/0-12-1 pad:warm@-4/3
+A : C69|Am9|Fmaj9|G7sus|Em7|Am9|Dm9|G7sus|C69|Am9|Fmaj9|Em7|Dm9|Fm6|C69|G7sus
+ep+1: z2GA2c|B4G2|z2AGE2|D6|z2BGE2|C4E2|z2FA2c|A6|z2GA2c|e4B2|z2cAG2|B6|z2AFE2|_A4F2|G6|F6
+~ fig:marimba@-2/0-12-1 pad:warm@-1/3 bass:fretless@-2
+B : Fmaj9|Em7|Dm9|Cmaj9|Abmaj7|Eb/G|Dm7|G7sus
+clarinet: A4G2|B4E2|F4D2|E6|_A4C2|G4_E2|F4A2|G6
+~ broken:nylon@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+recorder: z2ga2c'|b4g2|z2age2|d6|z2bge2|c4e2|z2fa2c'|a6|z2ga2c'|e'4b2|z2c'ag2|b6|z2afe2|_a4f2|g6|f6
+cello@-2: E6|E6|C6|C6|D6|E6|F6|D6|E6|C6|C6|D6|D6|C6|E6|D6
+~ fig:marimba@-1/0-12-1 pad:slow/3 bass:fretless@-2 broken:ep@-2
+O -2 r30 : Fmaj9|Fm6|C69|Cadd9
+ep+1: z2AGE2|_A4F2|G6-|G6
+~ fig:marimba@-3/0-12-1 pad:warm@-1/3
+
+// Onion skins, a pot of red water, and eggs that must not touch.
+== Fireside Rosso 20 - Egg Bridges ; F ; 63 ; 8
+I -2 : Fmaj9|Dm9|Fmaj9|Dm9
+~ wave:nylon@-1/0-1-2-1- pad:warm@-3/3
+A : Fmaj9|Dm9|Bbmaj9|C7sus|Am7|Dm9|Gm9|C7sus
+vibes: c2a6|f4e2d2|d2a6|g8|e2c'6|a4g2f2|d2b6|f8
+~ wave:nylon@-2/0-1-2-1- pad:warm@-1/3 bass:fretless@-3
+B : Bbmaj9|Am7|Gm9|Fmaj9|Dbmaj7|Ab/C|Gm7|C7sus
+cello: D4F4|E6C2|B,4D2A2|G8|F4_A4|_E4C4|D4G4|F8
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+clarinet: C2A6|F4E2D2|D2A6|G8|E2c6|A4G2F2|D2B6|F8
+ooh@-4: e8|a8|f8|f8|g8|f8|f8|d8
+~ wave:ep@-1/0-1-2-1- pad:slow/3 bass:fretless@-2
+O -2 r30 : Bbmaj9|Bbm6|Fmaj9|Fadd9
+vibes: d2a6|_d8|e8|a8
+~ wave:nylon@-2/0-1-2-1- pad:warm@-1/3
+
+// The table still stands in the grass. The lamps are lit, and one more person is coming up the path with long ears.
+== Fireside Rosso 21 - Mushroom Meadow ; G ; 58 ; 6
+I -2 : Gmaj9|Cmaj9|Gmaj9|D7sus
+~ roll:nylon pad:warm@-2/3 drops:kalimba@-6/2
+A : Gmaj9|Bm7|Cmaj9|G/B|Am9|Em9|Cmaj9|D7sus|Gmaj9|Bm7|Cmaj9|G/B|Am9|Cm6|Gmaj9|D7sus
+piano: B4G2|F3AB2|e4d2|B6|c3BA2|G4B2|E3GB2|A6|B4G2|F3Ad2|e4g2|d6|c3Be2|_e4c2|B6|A6
+~ broken:piano@-3 pad:warm@-1/3 bass:fretless@-3
+B : Ebmaj7|F|Gmaj9|Em9|Cmaj9|D7sus|Gmaj9|Gmaj9
+cello: G4_B2|A4=F2|F6|G6|E4G2|A4G2|B6-|B6
+~ pad:slow@-1/3 bass:fretless@-2 broken:nylon@-1
+A' : &A
+clarinet: &A
+vibes@-3: d6|d6|g6|g6|g6|b6|g6|g6|d6|d6|b6|g6|g6|g6|f6|g6
+~ broken:ep pad:slow@1/3 bass:fretless@-1 drops:musicbox@-8/1
+O -3 r35 : Cmaj9|Cm6|Gmaj9|Gadd9
+piano: e4d2|_e4c2|B6-|B6
+~ roll:nylon@-1 pad:warm@-1/3 call:ocarina@-8/2

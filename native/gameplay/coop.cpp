@@ -93,7 +93,7 @@ std::string Text(const ScCmd& c) { return std::string(reinterpret_cast<const cha
 ScWhere Here(bool& inLevel) {
     ScWhere w{};
     int e = 0, l = 0;
-    inLevel = game::InLevel() && game::SessionLevel(e, l);
+    inLevel = game::InLevel() && game::SessionLevel(e, l) && e > 0;   // Classic Mode is for one
     if (inLevel) {
         w.episode = int16_t(e);
         w.level = int16_t(l);

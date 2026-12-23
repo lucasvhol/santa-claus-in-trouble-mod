@@ -10,6 +10,7 @@ target/
 *.bin
 *.xpk
 *.dds
+!native/resources/pictures/*.dds
 *.png
 *.ogg
 *.wav

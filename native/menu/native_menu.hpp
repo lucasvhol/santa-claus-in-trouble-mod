@@ -9,6 +9,7 @@
 
 namespace scit::menu {
 namespace front { struct View; }
+bool OwnTitle();                    // the main menu has the mod's title: the overlay draws it
 const front::View* FrontScreen();   // the way into a level (front.hpp), while it shows; the overlay draws it whole
 bool OwnsInput();                   // ... and the game gets no key and no button: they are all the screen's, until what closed it is let go
 
@@ -102,7 +103,7 @@ std::vector<MenuText> AllTexts();
 struct MenuPlace { std::wstring group, page; std::vector<std::wstring> rows; int shown = 0, buttons = 0; bool scrolls = false; std::vector<bool> headers; };   // v40: for the tests (v91: a page that scrolls holds any number; which rows are section headers)
 std::vector<MenuPlace> Outline();
 
-// v41: "Choose your levels": row 0-3 -> the chapter_levels setting, and choosing one.
+// v41: "Choose your levels": a row -> the chapter_levels setting, and choosing one.
 int LevelSet(int row);
 void UseLevels(int which);
 

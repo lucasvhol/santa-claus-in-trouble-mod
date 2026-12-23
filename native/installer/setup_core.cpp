@@ -1,6 +1,9 @@
 // See setup_core.hpp.
 #include "installer/setup_core.hpp"
+#include "audio/carol_places.hpp"
 #include "importer/importer.hpp"
+#include "importer/own_models.hpp"
+#include "core/choices.hpp"
 #include "core/config.hpp"
 #include "core/presets.hpp"
 #include "core/version_detect.hpp"
@@ -100,6 +103,45 @@ bool Matches(const std::wstring& n, const wchar_t* prefix, std::initializer_list
     return false;
 }
 
+// What scit-rosso.exe made of the player's copy of Rosso Rabbit in Trouble, apart from the levels in "hard": it wrote down every file.
+std::vector<fs::path> RossoFiles(const fs::path& dir) {
+    std::vector<fs::path> out;
+    const fs::path bin = dir / L"bin_win32";
+    std::ifstream list(bin / importer::kImportList);
+    for (std::string line; std::getline(list, line);) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        const bool inside = line.rfind("assets/", 0) == 0 || line.rfind("audio/", 0) == 0 || line.rfind("settings/", 0) == 0 || line.rfind("textures/", 0) == 0 || line.rfind("../scit-music/rosso/", 0) == 0;
+        if (inside && line.find("..", 2) == std::string::npos && Exists(bin / fs::path(line).make_preferred())) out.push_back(bin / fs::path(line).make_preferred());
+    }
+    if (Exists(bin / importer::kImportList)) out.push_back(bin / importer::kImportList);
+    return out;
+}
+// The four places of a level set that is played: a copy of a chapter, put there again when it is picked.
+std::vector<fs::path> SlotFiles(const fs::path& dir) {
+    std::vector<fs::path> out;
+    std::error_code ec;
+    const fs::path bin = dir / L"bin_win32";
+    for (fs::directory_iterator it(bin / L"levels", ec), end; !ec && it != end; it.increment(ec)) {
+        const std::wstring n = it->path().filename().wstring();
+        if (n.size() == 7 && Matches(n, L"60", { L".dat", L".lmd", L".txt" })) out.push_back(it->path());
+    }
+    ec.clear();
+    for (fs::directory_iterator it(bin / L"textures", ec), end; !ec && it != end; it.increment(ec))
+        if (Matches(it->path().filename().wstring(), L"lmaps_60", { L".dds" })) out.push_back(it->path());
+    if (Exists(bin / L"levels" / L"random_chapter.txt")) out.push_back(bin / L"levels" / L"random_chapter.txt");
+    return out;
+}
+bool Remove(const std::vector<fs::path>& all, std::wstring& error) {
+    bool ok = true;
+    for (const fs::path& p : all) {
+        std::error_code ec;
+        fs::remove_all(p, ec);
+        if (ec && ok) { ok = false; error = L"Couldn't remove " + p.filename().wstring() + L": " + Why(DWORD(ec.value())) + L"."; }
+    }
+    return ok;
+}
+void RemoveEmptyFolders(const fs::path& dir);
+
 // Everything the mod puts in the game's folder, as it is there now. The game's own levels, textures and menus are
 // inside its .pak files; what lies loose under bin_win32 by these names is the mod's.
 std::vector<fs::path> OwnFiles(const fs::path& dir, bool mine) {
@@ -108,27 +150,14 @@ std::vector<fs::path> OwnFiles(const fs::path& dir, bool mine) {
     for (const wchar_t* n : { L"scit-levels.exe", L"scit-rosso.exe", L"scit-random.exe", L"scit-enhanced.log", L"scit-enhanced.2.log", L"scit-shaders.bin", L"scit-enhanced-diag.txt", L"scit-shots" }) add(n);
     if (Exists(dir / kProxy) && IsOurProxy(dir / kProxy)) add(kProxy);
     for (const wchar_t* n : { kProxy, L"scit-levels.exe", L"scit-rosso.exe" }) { add(std::wstring(n) + kNew); add(std::wstring(n) + kOld); }
-    for (const wchar_t* n : kCarols) { add(n); add(std::wstring(n) + kNew); add(std::wstring(n) + kOld); }   // by name: the player may have put something next to them
+    for (const std::wstring& n : Music()) { add(n); add(n + kNew); add(n + kOld); }   // by name: the player may have put something next to them
+    for (const std::wstring& n : OldMusic()) add(n);
     const fs::path bin = L"bin_win32";
-    {   // what scit-rosso.exe made of the player's copy of Rosso Rabbit in Trouble: it wrote down every file
-        std::ifstream list(dir / bin / importer::kImportList);
-        for (std::string line; std::getline(list, line);) {
-            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
-            const bool inside = line.rfind("assets/", 0) == 0 || line.rfind("audio/", 0) == 0 || line.rfind("settings/", 0) == 0 || line.rfind("textures/", 0) == 0 || line.rfind("../scit-music/rosso/", 0) == 0;
-            if (inside && line.find("..", 2) == std::string::npos) add(bin / fs::path(line).make_preferred());
-        }
-        add(bin / importer::kImportList);
-    }
+    for (const fs::path& p : RossoFiles(dir)) out.push_back(p);
     for (const wchar_t* n : { L"hard", L"random_next", L"ui\\interface.cui", L"ui\\main.ctx", L"ui\\interface.cui.tmp", L"ui\\main.ctx.tmp",
                               L"levels\\random_chapter.txt", L"levels\\random_recent.txt" }) add(bin / n);
+    for (const fs::path& p : SlotFiles(dir)) if (p.filename() != L"random_chapter.txt") out.push_back(p);
     std::error_code ec;
-    for (fs::directory_iterator it(dir / bin / L"levels", ec), end; !ec && it != end; it.increment(ec)) {
-        const std::wstring n = it->path().filename().wstring();
-        if (n.size() == 7 && Matches(n, L"60", { L".dat", L".lmd", L".txt" })) out.push_back(it->path());
-    }
-    ec.clear();
-    for (fs::directory_iterator it(dir / bin / L"textures", ec), end; !ec && it != end; it.increment(ec))
-        if (Matches(it->path().filename().wstring(), L"lmaps_60", { L".dds" })) out.push_back(it->path());
     if (mine)
         for (const wchar_t* n : { kSettings, kBlizzardSettings, L"scit-blizzard.toml.tmp", L"scit-enhanced.toml.tmp", L"scit-my-settings.toml", L"scit-records.ini", L"scit-blizzard.ini", L"scit-ghosts" }) add(n);
     ec.clear();
@@ -152,6 +181,29 @@ std::string Entry(const std::string& line, const char* key) {   // "key"  "value
 }
 
 } // namespace
+
+namespace {
+void RemoveEmptyFolders(const fs::path& dir) {
+    for (const wchar_t* n : { L"bin_win32\\hard", L"bin_win32\\settings", L"bin_win32\\ui", L"bin_win32\\levels", L"bin_win32\\textures\\ui", L"bin_win32\\textures", L"bin_win32\\assets", L"bin_win32\\audio\\sounds", L"bin_win32\\audio", L"bin_win32\\settings", L"bin_win32", L"scit-music\\rosso", L"scit-music\\classic", L"scit-music\\midi", L"scit-music\\custom", L"scit-music\\carols", L"scit-music" })
+        RemoveDirectoryW((dir / n).c_str());
+}
+} // namespace
+
+// ---- the mod's own music ----
+std::vector<std::wstring> Music() {
+    std::vector<std::wstring> out;
+    for (int style = 0; style < 3; ++style)
+        for (const std::wstring& n : audio::music::CarolCatalog(style)) out.push_back(L"scit-music\\carols\\" + n);
+    return out;
+}
+std::vector<std::wstring> OldMusic() {
+    static const wchar_t* const names[] = {
+#include "installer/old_music.inc"
+    };
+    std::vector<std::wstring> out;
+    for (const wchar_t* n : names) out.push_back(std::wstring(L"scit-music\\carols\\") + n);
+    return out;
+}
 
 // ---- finding the game ----
 std::vector<fs::path> ParseLibraryFolders(const std::string& vdf) {
@@ -220,7 +272,8 @@ std::string FileProductVersion(const fs::path& file) {
 Look Inspect(const fs::path& dir) {
     Look l;
     l.game = Exists(dir / kExe);
-    for (int id = 0; id < random::kHardIds; ++id) if (random::HardExists(id) && !random::IsRosso(id)) { ++l.chapters; l.chaptersReady += ChapterReady(dir, id); }
+    for (int base : { random::kAdvent, random::kHome })   // the ones BuildChapters makes (not Long Night's)
+        for (int c = 1; c <= 7; ++c) if (random::HardExists(base + c)) { ++l.chapters; l.chaptersReady += ChapterReady(dir, base + c); }
     if (!l.game) return l;
     l.knownVersion = core::ComputeFileSha256((dir / kExe).wstring()) == g_exe;
     if (Exists(dir / kProxy)) l.proxy = IsOurProxy(dir / kProxy) ? Proxy::Ours : Proxy::Other;
@@ -231,6 +284,8 @@ Look Inspect(const fs::path& dir) {
     l.blizzard = Exists(dir / kBlizzardManifest);
     l.blizzardSettings = Exists(dir / kBlizzardSettings);
     l.running = !RunningFrom(dir, kExe).empty();
+    if (l.settings) l.extraLevels = core::LoadConfigFile((dir / kSettings).wstring()).config.extra_levels;
+    l.rosso = Exists(dir / L"bin_win32" / L"hard" / std::to_wstring(importer::kRossoChapters) / L"chapter.txt");
     const fs::path probe = dir / L"scit-setup-test.tmp";
     HANDLE h = CreateFileW(probe.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
     l.writable = h != INVALID_HANDLE_VALUE;
@@ -287,9 +342,28 @@ bool Install(const fs::path& dir, const std::vector<File>& files, const InstallO
     const wchar_t* const settings = blizzard ? kBlizzardSettings : kSettings;
     const wchar_t* const manifest = blizzard ? kBlizzardManifest : kManifest;
     const bool fresh = !Exists(dir / settings);
+    const std::string was = fresh ? std::string() : ReadAll(dir / settings);
+    if (!fresh && !blizzard && o.extraLevels >= 0) {   // everything else in it stays as the player set it
+        core::ModConfig c = core::LoadConfigFile((dir / settings).wstring()).config;
+        if (c.extra_levels != (o.extraLevels != 0)) {
+            c.extra_levels = o.extraLevels != 0;
+            if (!core::SaveConfigFileAtomic((dir / settings).wstring(), c)) { error = L"Couldn't write the settings file."; back(); return false; }
+        }
+    }
     if (fresh) {
         core::ModConfig c;
         core::presets::Apply(c, blizzard ? 0 : std::max(0, core::presets::Find(o.preset)));   // Blizzard alone plays the original game
+        if (!blizzard && o.start >= 0) {
+            c = core::ModConfig{};
+            if (o.start == 2) core::choices::SetDefaults(c);
+            else {
+                core::presets::Apply(c, 0);
+                core::choices::SetAllOriginal(c);
+                core::choices::SetGraphics(c, o.start);
+                c.choices_made = true;
+            }
+        }
+        if (o.extraLevels >= 0) c.extra_levels = o.extraLevels != 0;
         core::presets::NormalizeMasters(c);   // else the moves stay off until Mod Options was opened once
         // v65: Blizzard was part of the platform mod until now: what was set for it there comes along, once.
         if (blizzard && Exists(dir / kSettings)) core::CopyBlizzard(c, core::LoadConfigFile((dir / kSettings).wstring()).config);
@@ -299,11 +373,14 @@ bool Install(const fs::path& dir, const std::vector<File>& files, const InstallO
     for (const File& f : files) for (wchar_t ch : f.name + L"\r\n") list += char(ch);
     if (!WriteFileWhole(dir / manifest, list.data(), list.size(), error)) {
         if (fresh) DeleteFileW((dir / settings).c_str());
+        else { std::wstring ignore; WriteFileWhole(dir / settings, was.data(), was.size(), ignore); }
         back();
         return false;
     }
     for (const File& f : files) DeleteFileW((dir / (f.name + kOld)).c_str());
     DeleteFileW((dir / L"scit-random.exe").c_str());   // the builder's name in v9
+    const bool music = std::any_of(files.begin(), files.end(), [](const File& f) { return f.name.rfind(L"scit-music\\carols\\", 0) == 0; });
+    if (music && !Exists(dir / (blizzard ? kManifest : kBlizzardManifest))) for (const std::wstring& n : OldMusic()) DeleteFileW((dir / n).c_str());
     return true;
 }
 
@@ -336,9 +413,9 @@ bool Uninstall(const fs::path& dir, bool mine, std::wstring& error, Part part) {
         if (ec && ok) { ok = false; error = L"Couldn't remove " + p.filename().wstring() + L": " + Why(DWORD(ec.value())) + L"."; }
     }
     if (Exists(dir / kAside) && !Exists(dir / kProxy) && !Move(dir / kAside, dir / kProxy) && ok) { ok = false; error = L"Couldn't put back the other mod's d3d9.dll (it is there as d3d9.dll.before-scit)."; }
+    importer::RemoveOwnPieces(dir.wstring());   // and our lines in the game's two lists
     // Folders the mod made, if nothing else is in them (fs::remove leaves a folder that isn't empty).
-    for (const wchar_t* n : { L"bin_win32\\ui", L"bin_win32\\levels", L"bin_win32\\textures\\ui", L"bin_win32\\textures", L"bin_win32\\assets", L"bin_win32\\audio\\sounds", L"bin_win32\\audio", L"bin_win32\\settings", L"bin_win32", L"scit-music\\rosso", L"scit-music\\classic", L"scit-music\\midi", L"scit-music\\custom", L"scit-music\\carols", L"scit-music" })
-        RemoveDirectoryW((dir / n).c_str());
+    RemoveEmptyFolders(dir);
     return ok;
 }
 
@@ -388,13 +465,13 @@ bool ChapterReady(const fs::path& dir, int id) {   // as random_chapter.cpp's Ha
         if (key == "hard") ss >> hard;
         else if (key == "version") ss >> version;
     }
-    return hard == id && id != 0 && version == random::HardVersionOf(id) && Exists(at / L"levels" / L"601.dat");
+    return hard == id && id != 0 && version == random::HardVersionOf(id) && Exists(at / L"levels" / (L"60" + std::to_wstring(random::FirstLevelOf(id)) + L".dat"));
 }
 
 std::vector<int> MissingChapters(const fs::path& dir) {
     std::vector<int> out;
-    for (int base : { random::kMachinations, random::kHome, random::kHard2, random::kNewHard, 0 })
-        for (int c = 1; c <= 5; ++c) if (random::HardExists(base + c) && !ChapterReady(dir, base + c)) out.push_back(base + c);
+    for (int base : { random::kAdvent, random::kHome })
+        for (int c = 1; c <= 7; ++c) if (random::HardExists(base + c) && !ChapterReady(dir, base + c)) out.push_back(base + c);
     return out;
 }
 
@@ -474,8 +551,73 @@ Build BuildChapters(const fs::path& dir, const std::atomic<bool>& cancel, const 
         if (!ChapterReady(dir, r.id)) fs::remove_all(folder(r.id), ec);
     }
     CloseHandle(job);
+    if (result == Build::Done && !Exists(dir / kBlizzardManifest))   // the sets that gave way to the Advent calendar and The Long Way Home (Blizzard may still play them)
+        for (int id = 0; id < random::kHardIds; ++id) if (random::Retired(id)) fs::remove_all(folder(id), ec);
     RemoveDirectoryW(root.c_str());   // only if empty
     return result;
+}
+
+bool RemoveLevels(const fs::path& dir, std::wstring& error) {
+    if (Exists(dir / kBlizzardManifest)) return true;   // its own setting decides which of them it plays
+    StopBuilder(dir);
+    std::vector<fs::path> all;
+    for (int id = 0; id < random::kHardIds; ++id)
+        if (const fs::path p = dir / L"bin_win32" / L"hard" / std::to_wstring(id); random::HardExists(id) && !random::IsRosso(id) && Exists(p)) all.push_back(p);
+        else if (random::Retired(id) && Exists(p)) all.push_back(p);
+    if (all.empty()) return true;
+    for (const fs::path& p : SlotFiles(dir)) all.push_back(p);
+    if (const fs::path p = dir / L"bin_win32" / L"random_next"; Exists(p)) all.push_back(p);
+    const bool ok = Remove(all, error);
+    RemoveEmptyFolders(dir);
+    return ok;
+}
+
+// ---- Rosso Rabbit's levels ----
+bool HasRosso(const fs::path& folder) { return !folder.empty() && !importer::FindOldGames(folder.wstring()).rosso.empty(); }
+
+Build AddRosso(const fs::path& dir, const fs::path& from, const std::atomic<bool>& cancel, std::wstring& error) {
+    if (!HasRosso(from)) { error = L"Rosso Rabbit in Trouble isn't in that folder (its levels are in bb.xpk)."; return Build::Failed; }
+    ULARGE_INTEGER space{};
+    if (GetDiskFreeSpaceExW(dir.c_str(), &space, nullptr, nullptr) && space.QuadPart < 1ull << 30) { error = L"Rosso Rabbit's levels need about 1 GB of free space."; return Build::NoSpace; }
+    const fs::path exe = dir / L"scit-rosso.exe";
+    std::wstring cmd = L"\"" + exe.wstring() + L"\" \"" + dir.wstring() + L"\" \"" + from.wstring() + L"\"";
+    STARTUPINFOW st{};
+    st.cb = sizeof st;
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &st, &pi)) {
+        const DWORD e = GetLastError();
+        error = e == 4551 || e == ERROR_ACCESS_DISABLED_BY_POLICY ? std::wstring(L"Windows blocked scit-rosso.exe (Smart App Control or a similar rule).") : L"scit-rosso.exe couldn't start: " + Why(e) + L".";
+        return Build::Failed;
+    }
+    CloseHandle(pi.hThread);
+    bool stopped = false;
+    while (WaitForSingleObject(pi.hProcess, 100) != WAIT_OBJECT_0)
+        if (cancel && !stopped) { stopped = true; TerminateProcess(pi.hProcess, 1); }
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hProcess);
+    if (code == 0) return Build::Done;
+    std::wstring ignore;
+    RemoveRosso(dir, ignore);
+    if (stopped) return Build::Cancelled;
+    error = L"Rosso Rabbit's levels couldn't be made from that folder.";
+    return Build::Failed;
+}
+
+bool RemoveRosso(const fs::path& dir, std::wstring& error) {
+    const fs::path bin = dir / L"bin_win32";
+    std::vector<fs::path> all;
+    for (int id = 0; id < random::kHardIds; ++id)
+        if (const fs::path p = bin / L"hard" / std::to_wstring(id); random::IsRosso(id) && Exists(p)) all.push_back(p);
+    const std::vector<fs::path> list = RossoFiles(dir);
+    if (all.empty() && list.empty()) return true;
+    all.insert(all.end(), list.begin(), list.end());
+    for (const fs::path& p : SlotFiles(dir)) all.push_back(p);
+    const bool ok = Remove(all, error);
+    for (const wchar_t* n : { L"settings\\elements.txt", L"settings\\physics.txt", L"audio\\sound_sets.txt" })   // lists that were there before his
+        if (Exists(bin / (std::wstring(n) + L".before-rosso"))) Move(bin / (std::wstring(n) + L".before-rosso"), bin / n);
+    RemoveEmptyFolders(dir);
+    return ok;
 }
 
 } // namespace scit::setup

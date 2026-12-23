@@ -480,9 +480,8 @@ struct Target { uint8_t* elem; uint32_t flags; V3 ball[2]; float radius[2]; enem
 void Targets(std::vector<Target>& out) {
     out.clear();
     game::ForEachElement([&](const game::Element& e) {
-        uint32_t tf = 0;
         if ((e.flags & 3u) || !(game::IsCreatureBehaviour(e.behaviour) || e.behaviour == 12)) return true;
-        if (!game::ReadU32(e.type + game::kTypeFlags, tf) || !(tf & (1u << 28))) return true;
+        if (!game::IsCreatureType(e.type)) return true;
         if (IsFalling(e.elem)) return true;
         Target t{ e.elem, e.flags, {}, {}, enemy::Role::Rusher };
         float r0 = 0.f, r1 = 0.f, y0 = 0.f, y1 = 0.f;
@@ -2801,7 +2800,7 @@ int Touch(uint8_t* type, const float* pos) {
     game::ReadU32(type + game::kTypeFlags, tf);
     game::ReadU32(type + game::kTypeBehaviour, how);
     uint8_t* elem = reinterpret_cast<uint8_t*>(const_cast<float*>(pos)) - game::kElemPos;
-    const bool creature = (tf & (1u << 28)) != 0;
+    const bool creature = game::IsCreatureType(type);
     if (creature && IsFalling(elem)) return 1;   // v61: going down
     // The creature brain's own rules first: nothing of theirs right after a start, and a staggered one is harmless.
     if ((creature || how == game::kBehaviourBullet) && gameplay::creature_ai::Sheltered()) return 1;

@@ -106,8 +106,10 @@ bool g_skipPending = false;
 bool g_hardReady[scit::random::kHardIds] = {};   // v10: bin_win32\hard\<id> holds that chapter, current version
 int g_building = 0;          // the Hard chapter being built (0: none / a Random chapter)
 int g_want = 0;              // a Hard chapter the player picked before it was ready: built first
+bool g_ownPieces = false;    // the pieces of our own are where the game reads them (importer/own_models.hpp): the Advent levels are made of them
 bool HardOk(int c) {
     Info i;
+    if (scit::random::OfOwnPieces(c) && !g_ownPieces) return false;
     return ReadInfo(HardDir(c) + L"\\chapter.txt", i) && i.hard == c && i.version == scit::random::HardVersionOf(c) &&
            Exists(HardDir(c) + L"\\levels\\60" + std::to_wstring(scit::random::FirstLevelOf(c)) + L".dat");
 }
@@ -120,8 +122,8 @@ const std::vector<int>& HardIds() {
             for (int id = scit::random::kRosso + 1; scit::random::IsRosso(id); ++id) v.push_back(id);
             return v;
         }
-        for (int base : { scit::random::kNight, 0, scit::random::kNewHard, scit::random::kHard2, scit::random::kMachinations, scit::random::kHome })
-            for (int c = 1; c <= 5; ++c) if (scit::random::HardExists(base + c)) v.push_back(base + c);
+        for (int base : { scit::random::kAdvent, scit::random::kNight, scit::random::kHome })
+            for (int c = 1; c <= 7; ++c) if (scit::random::HardExists(base + c) && (!scit::random::OfOwnPieces(base + c) || g_ownPieces)) v.push_back(base + c);
         return v;
     }();
     return ids;
@@ -130,7 +132,7 @@ const std::vector<int>& HardIds() {
 void LookForRosso() { for (int id = scit::random::kRosso + 1; scit::random::IsRosso(id); ++id) g_hardReady[id] = HardOk(id); }
 std::string HardName(int id) {
     if (scit::random::IsRosso(id)) return scit::random::HardChapterTitle(id);
-    return std::string(scit::random::IsMachinations(id) ? "Machinations" : scit::random::IsNight(id) ? "Long Night" : scit::random::IsHome(id) ? "Homeward" : scit::random::IsHard2(id) ? "Journeys" : scit::random::IsNewHard(id) ? "Towers" : "Remixes") + " chapter " + std::to_string(scit::random::HardChapterOf(id));
+    return std::string(scit::random::IsAdvent(id) ? "Advent Calendar" : scit::random::IsNight(id) ? "Long Night" : "The Long Way Home") + " chapter " + std::to_string(scit::random::HardChapterOf(id));
 }
 
 void Notify(const std::string& text, double seconds) {
@@ -232,9 +234,16 @@ void LaunchHard(double now) {
     else g_building = 0;
 }
 
+// Rewrapped alone, without its own levels (the installer asks).
+bool Steam() {
+    const auto& c = core::PluginMain::Instance().GetConfig();
+    return !core::kDefinitive && c.edition == 1 && !c.extra_levels;
+}
+
 void Launch(double now) {
     if (core::kDefinitive) { g_noBuilder = true; return; }
     if (!g_want && core::BlizzardOnly(core::PluginMain::Instance().GetConfig()) && core::PluginMain::Instance().UserConfig().chapter_levels == 0) return;   // v64: it has no extra chapters; v69: unless one of the sets was chosen on Play Blizzard
+    if (!g_want && Steam()) return;   // the player installed the game's own levels only
     if (!Exists(Builder())) {
         if (!g_noBuilder) Log("scit-levels.exe is missing next to the game: Hard chapters can't be built");
         g_noBuilder = true;
@@ -382,7 +391,7 @@ void ApplyRossoLook(int c) {
 int g_toneShown = -1;   // v29: what the files in the slot have: 1 the chapter's own look, 0 the original level's, -1 not known
 void ApplyHardTheme(int c) {
     if (scit::random::IsRosso(c)) { ApplyRossoLook(c); return; }
-    const bool tone = core::PluginMain::Instance().GetConfig().chapter_tone, own = tone || scit::random::IsNight(c);   // chapter_tone controls Remixes, Towers, Journeys and Homeward uniformly
+    const bool tone = core::PluginMain::Instance().GetConfig().chapter_tone, own = (tone && !scit::random::IsAdvent(c)) || scit::random::IsNight(c);   // (chapter_tone: The Long Way Home without its own light)
     g_toneShown = tone;
     const auto look = [c](int level) { return scit::random::Theme(scit::random::IsHome(c) ? c : scit::random::HardChapterOf(c), GameDir(), level); };
     const scit::random::HardTheme t = look(1);
@@ -555,6 +564,7 @@ bool StartHard(int c) {
         g_hardReady[c] = false;
         return false;
     }
+    if (scit::random::OfOwnPieces(c) && !g_ownPieces) { Notify(HardName(c) + ": its pieces could not be written to the game folder (see scit-enhanced.log)", 8.0); return false; }
     g_want = c;
     if (g_noBuilder) Notify("The extra chapters: scit-levels.exe is missing (reinstall the mod)", 6.0);
     else if (g_fails >= 3) Notify(HardName(c) + " could not be built (see scit-enhanced.log)", 6.0);
@@ -567,6 +577,7 @@ std::wstring HardStatus(int c) {
     if (!scit::random::HardExists(c)) return L"";
     if (g_hardReady[c]) return L"Ready";
     if (scit::random::IsRosso(c)) return L"Not imported";
+    if (scit::random::OfOwnPieces(c) && !g_ownPieces) return L"The game folder can't be written to";
     if (g_noBuilder) return L"Builder missing";
     if (g_building == c && g_proc) {
         wchar_t b[48];
@@ -579,6 +590,10 @@ std::wstring HardStatus(int c) {
 }
 
 std::wstring HardThemeName(int c) { return scit::random::Theme(c, GameDir()).name; }
+
+void OwnPieces(bool there) { g_ownPieces = there; }
+
+void Tell(const std::string& text, double seconds) { Notify(text, seconds); }
 
 std::string IdText(int id) { return HardName(id); }
 
@@ -602,11 +617,9 @@ std::wstring HardStageName(int id, int level) {
 int HardId(int c) {
     if (core::PluginMain::Instance().GetConfig().chapter_levels == 6) return scit::random::IsRosso(scit::random::kRosso + c) ? scit::random::kRosso + c : 0;
     if (core::kDefinitive) return 0;
-    if (core::PluginMain::Instance().GetConfig().chapter_levels == 5) return scit::random::HardExists(scit::random::kMachinations + c) ? scit::random::kMachinations + c : 0;
+    if (core::PluginMain::Instance().GetConfig().chapter_levels == 8) return scit::random::HardExists(scit::random::kAdvent + c) ? scit::random::kAdvent + c : 0;
     if (core::PluginMain::Instance().GetConfig().chapter_levels == 4) return scit::random::HardExists(scit::random::kHome + c) ? scit::random::kHome + c : 0;
-    if (core::PluginMain::Instance().GetConfig().chapter_levels == 3) return scit::random::HardExists(scit::random::kHard2 + c) ? scit::random::kHard2 + c : 0;
-    const int id = scit::random::kNewHard + c;
-    return core::PluginMain::Instance().GetConfig().hard_new && scit::random::HardExists(id) ? id : c;
+    return 0;
 }
 
 int CurrentHard() { return g_current.hard; }

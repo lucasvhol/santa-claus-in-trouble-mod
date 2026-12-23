@@ -54,13 +54,23 @@ struct SetItem {
     Row row;
     int choice = -1;     // a section's name: the choice whose option stands beside it
     const wchar_t* part = nullptr;   // which option of a choice brings it
-    bool info = false, press = false;
+    bool info = false, press = false, cards = false;
 };
 struct SetCategory { const wchar_t* name; const wchar_t* about; std::vector<SetItem> items; bool hero = false; };
 std::vector<SetItem*> g_setShown;
 int g_setCat = 0;
 std::set<std::wstring> g_setTaken;   // the old pages' rows that are here
 
+// Menu names have capitals: "Late jump window" -> "Late Jump Window".
+std::wstring Titled(std::wstring s) {
+    static const std::set<std::wstring> little = { L"a", L"an", L"and", L"at", L"by", L"for", L"in", L"of", L"on", L"or", L"the", L"to", L"up", L"with", L"fps", L"ms" };
+    for (size_t at = 0; at < s.size();) {
+        const size_t end = std::min(s.find(L' ', at), s.size());
+        if (at == 0 || !little.count(s.substr(at, end - at))) s[at] = wchar_t(towupper(s[at]));
+        at = end + 1;
+    }
+    return s;
+}
 int HowTheyAct() { const auto& c = Cfg(); return c.creature_where == 0 || c.creature_fight == 0 ? 0 : std::clamp(c.creature_fight, 1, 2); }
 
 std::vector<SetCategory>& SetCategories() {
@@ -93,7 +103,7 @@ std::vector<SetCategory>& SetCategories() {
         const auto part = [](SetItem& i, const wchar_t* of) { i.part = of; };
         const auto info = [&](const wchar_t* label, const wchar_t* value, const wchar_t* help) { std::wstring s = value; put(Help(Row{ label, [s] { return s; }, [](int) {} }, help)).info = true; };
 
-        category(L"Play style", L"The four choices, the same as before a level, and assists.");
+        category(L"Play Style", L"The four choices, the same as before a level, and assists.");
         head(L"How you play");
         for (int w = 0; w < ch::kCount; ++w) {
             Names names;
@@ -104,7 +114,7 @@ std::vector<SetCategory>& SetCategories() {
             put(std::move(r));
         }
         Row orig{ L"Set everything to original", [&c] { return std::wstring(ch::AllOriginal(c) ? L"It is" : L"Set"); }, [&c](int) { ch::SetAllOriginal(c); } };
-        put(Help(std::move(orig), L"Sets the four choices and the assists as the game was released. Scores count for the leaderboards then. The camera and Santa's looks stay.")).press = true;
+        put(Help(std::move(orig), L"Sets the four choices and the assists as the game was released. Scores count for the leaderboards then. Graphics and the camera stay.")).press = true;
         head(L"Assists");
         take(L"Helpers", L"Gift finder (LB/Tab)", L"Present finder", { L"Off", L"Hidden", L"Nearest" });
         take(L"Helpers", L"Checkpoint travel", L"Checkpoint travel");
@@ -164,7 +174,7 @@ std::vector<SetCategory>& SetCategories() {
         category(L"Santa", L"How he looks and moves. This never changes how the game plays.");
         v.back().hero = true;
         head(L"Look");
-        take(L"Look", L"Suit finish", L"Model", { L"HD", L"Rewrapped" });
+        take(L"Look", L"Suit finish", L"Model", { L"Original", L"Rewrapped" });
         put(SuitRow(L"Suit"));
         g_setTaken.insert(L"Look/Suit colour");
         head(L"Animation");
@@ -172,6 +182,19 @@ std::vector<SetCategory>& SetCategories() {
         take(L"Look", L"Feet on the ground", L"Foot placement");
         head(L"Extra");
         take(L"Look", L"Present combo", L"Present streak effects");
+
+        category(L"Graphics", L"How the levels and Santa look. It only changes the looks.");
+        Row looks = Choice(L"Graphics", { L"Original", L"Rewrapped" }, [&c] { return ch::GetGraphics(c); }, [&c](int i) { ch::SetGraphics(c, i); }, L"Own");
+        looks.help = [&c] { return std::wstring(L"Sets scenery, Santa's model and his animations together. It only changes the looks."); };
+        put(std::move(looks)).cards = true;
+        const auto lit = [&c] { return c.world_enabled == 2; };
+        head(L"Rewrapped scenery");
+        shownWhen(put(HelpEach(Choice(L"Time of day", { L"Night", L"Day" }, [&c] { return c.santa_sky ? 1 : 0; }, [&c](int i) { c.santa_sky = i == 1; }), [&c] { return c.santa_sky ? 1 : 0; },
+                               { L"Santa's levels at night, as in the original game.", L"Santa's levels on a clear winter day. The Long Way Home keeps its own light." })), lit);
+        const wchar_t* scenery = L"Visuals & World";
+        shownWhen(take(scenery, L"Mist below", L"Mist"), lit);
+        shownWhen(take(scenery, L"Far props", L"Distant props", { L"Show", L"Hide" }), lit);
+        shownWhen(take(scenery, L"Dark corners", L"Dark areas", { L"Original", L"Lighter", L"Lightest" }), lit);
 
         category(L"Camera", L"First or Third Person, who turns the camera, and where it stands.");
         head(L"View");
@@ -182,29 +205,7 @@ std::vector<SetCategory>& SetCategories() {
         take(L"Camera", L"Field of view", L"Field of view");
         take(L"Camera", L"Distance", L"Distance");
         take(L"Camera", L"Height", L"Height");
-                part(take(L"Camera", L"Smooth follow", L"Camera smoothing"), L"Modern");
-
-        category(L"World", L"The sky and the land round the levels.");
-        head(L"Environment");
-        Row world{ L"Scenery", [&c] { return OnOff(c.world_enabled == 2); }, [&c](int) { c.world_enabled = c.world_enabled == 2 ? 1 : 2; } };   // 1: only Blizzard's, which has a place for it of its own
-        world.names = { L"Original", L"Rewrapped" };
-        world.pick = [&c] { return c.world_enabled == 2 ? 1 : 0; };
-        put(Help(std::move(world), L"Rewrapped: a sky all the way round, mist and a valley below. Original: the dark depths of the original game."));
-        const auto lit = [&c] { return c.world_enabled == 2; };
-        const wchar_t* scenery = L"Visuals & World";
-        shownWhen(take(scenery, L"Whole sky", L"Full sky"), lit);
-        SetItem& below = take(scenery, L"Mist below", L"Mist");
-        shownWhen(below, lit);
-        const auto misty = [lit, pick = below.row.pick] { return lit() && pick && pick() != 0; };
-        shownWhen(take(scenery, L"Mist tone", L"Mist colour", { L"Original", L"Darker" }), misty);
-        shownWhen(take(scenery, L"Mist surface", L"Mist layers", {}, L"Soft, slowly drifting sheets show where the mist begins."), misty);
-        shownWhen(take(scenery, L"Valley floor", L"Valley floor", {}, L"The houses and trees below the path stand on snowy ground that fades into the mist."), misty);
-        shownWhen(take(scenery, L"Solid undersides", L"Closed undersides"), lit);
-        shownWhen(take(scenery, L"Floating props", L"Ground under props"), lit);
-        shownWhen(take(scenery, L"Far props", L"Distant props", { L"Show", L"Hide" }), lit);
-        shownWhen(take(scenery, L"Dark corners", L"Dark areas", { L"Original", L"Lighter", L"Lightest" }), lit);
-        head(L"Extra chapters");
-        take(L"On-screen info", L"Chapter colours", L"Lighting", { L"Original", L"Rewrapped" });
+        part(take(L"Camera", L"Smooth follow", L"Camera smoothing"), L"Modern");
 
         category(L"Controls", L"Mouse, controller, and what every button does.");
         head(L"Mouse and keyboard");
@@ -228,8 +229,8 @@ std::vector<SetCategory>& SetCategories() {
         info(L"Dash / hold to sprint", L"Shift  /  RB", L"With Elf or Reindeer moves.");
         info(L"Sack attack", L"F  /  X", L"With Elf or Reindeer moves.");
         info(L"Belly slide", L"Ctrl  /  B", L"With Reindeer moves, while running.");
-        info(L"Present finder", L"Tab  /  LB", L"With Present finder, under Play style.");
-        info(L"Checkpoint travel", L"E  /  Y", L"With Checkpoint travel, under Play style.");
+        info(L"Present finder", L"Tab  /  LB", L"With Present Finder, under Play Style.");
+        info(L"Checkpoint travel", L"E  /  Y", L"With Checkpoint Travel, under Play Style.");
 
         category(L"Display", L"The picture, and what the mod shows on it.");
         head(L"Picture");
@@ -243,7 +244,10 @@ std::vector<SetCategory>& SetCategories() {
         take(L"Display", L"Vertical sync", L"Vertical sync");
         Row keep{ L"Keep these settings", [] { return Fmt(L"Keep (%.0f s)", std::max(0., displayUntil - Now())); }, [](int) { displayUntil = 0; }, [] { return displayUntil > 0; } };
         put(Help(std::move(keep), L"Press this to keep it. Otherwise it goes back to how it was.")).press = true;
-        take(L"Display", L"Frame rate limit", L"Frame rate limit");
+        static const std::vector<int> fps = { 30, 60, 75, 90, 120, 144 };   // always one: without it the game heats the computer for nothing
+        put(Help(Choice(L"Frame rate limit", { L"30 fps", L"60 fps", L"75 fps", L"90 fps", L"120 fps", L"144 fps" }, [&c] { return IndexOf(fps, c.fps_limit); }, [&c](int i) { c.fps_limit = fps[size_t(i)]; }),
+                 L"The most frames per second the game draws."));
+        g_setTaken.insert(L"Display/Frame rate limit");
         take(L"Display", L"Texture filtering", L"Texture filtering");
         Row shadows{ L"Shadows", [] { return std::to_wstring(opt::Get(0xB8)); }, [](int dir) { opt::Send(dir > 0 ? opt::kShadowUp : opt::kShadowDown); } };
         shadows.names = { L"Low", L"Good", L"Best" };
@@ -309,14 +313,15 @@ void FillSettings(fr::View& p) {
         if (r.visible && !r.visible()) continue;
         if (r.header && !g_setShown.empty() && g_setShown.back()->row.header) { g_setShown.pop_back(); p.rows.pop_back(); }   // a section with nothing in it
         R d;
-        d.label = Utf8(LabelOf(r));
-        d.value = r.value ? Utf8(r.value()) : "";
-        for (const auto& n : r.names) d.names.push_back(Utf8(n));
+        d.label = Utf8(Titled(LabelOf(r)));
+        d.value = r.value ? Utf8(r.pick ? Titled(r.value()) : r.value()) : "";
+        for (const auto& n : r.names) d.names.push_back(Utf8(Titled(n)));
         d.now = r.pick ? r.pick() : -1;
         if (r.header) {
             d.kind = R::Head;
             if (it.choice >= 0) { const int o = ch::Get(Cfg(), it.choice); d.value = o < 0 ? "Own" : Utf8(ch::At(it.choice).option[o].name); }
         } else if (it.info) d.kind = R::Info;
+        else if (it.cards) d.kind = R::Cards;
         else if (it.press || r.action || r.open) d.kind = R::Press;
         else if (r.sliderValue || r.readRail) {
             d.kind = R::Rail;
@@ -343,14 +348,18 @@ void FillSettings(fr::View& p) {
 
     p.boxTag.clear();
     p.more.clear();
+    int set = -1, chapter = 0, level = 0;
+    if (!LevelHere(set, chapter, level)) set = game::InLevel() ? kClassic : -1;
+    FillBoard(p, set);
     if (displayUntil > 0) {
         p.boxTitle = "Keep the new picture?";
-        p.box = "It goes back to how it was in " + std::to_string(int(std::max(0., displayUntil - Now()) + 0.5)) + " seconds. To keep it, choose \"Keep the new picture\" in the list.";
+        p.box = "It goes back to how it was in " + std::to_string(int(std::max(0., displayUntil - Now()) + 0.5)) + " seconds. To keep it, choose \"Keep These Settings\" in the list.";
         return;
     }
     if (p.focus >= fr::kRow0 && p.focus - fr::kRow0 < int(g_setShown.size())) {
         const SetItem& it = *g_setShown[size_t(p.focus - fr::kRow0)];
-        p.boxTitle = Utf8(LabelOf(it.row));
+        p.boxTitle = Utf8(Titled(LabelOf(it.row)));
+        if (it.cards) p.boxTitle = Utf8(it.row.value());
         p.box = it.row.help ? Utf8(it.row.help()) : "";
         if (it.part) p.boxTag = "part of " + Utf8(it.part);
     } else {
@@ -377,7 +386,7 @@ void ChangeSetting(int focus, int dir, int part) {
     if (kind == R::Head || kind == R::Info) return;
     Row& r = it->row;
     if (r.display) { if (!displayUntil) oldDisplay = Cfg(); displayUntil = Now() + 15.; }
-    if ((kind == R::Pills || kind == R::Swatches) && part >= 0) { for (size_t n = 0; n < r.names.size() && r.pick() != part; ++n) r.step(1); }
+    if ((kind == R::Pills || kind == R::Swatches || kind == R::Cards) && part >= 0) { for (size_t n = 0; n < r.names.size() && r.pick() != part; ++n) r.step(1); }
     else if (r.open) r.open();
     else r.step(kind == R::Step && part >= 0 ? (part ? 1 : -1) : dir);
     SettingChanged(*it, true);
@@ -409,7 +418,7 @@ void LeaveSettings() {
 }
 bool g_setPause = false, g_setMouse = false;   // opened over a paused level; the pointer was used last
 bool OpenSettings(int category = -1) {
-    if (g_front) return true;
+    if (g_front && g_front != fr::kPause) return true;
     if (!g_available || g_open || !game::Desk()) return false;
     g_setPause = game::InLevel();
     SetGameMenusEnabled(false);
@@ -465,7 +474,7 @@ bool SettingsFrame(float px, float py, int over, int part, bool click, bool held
     if (click && over >= fr::kCat0 && over < fr::kCat0 + int(v.cats.size())) { PlayMenuSound(0); ChooseCategory(over - fr::kCat0, false); return true; }
     if (click && over >= fr::kRow0) {
         const auto kind = v.rows[size_t(over - fr::kRow0)].kind;
-        if (kind != fr::View::Row::Rail && (kind != fr::View::Row::Swatches || part >= 0)) ChangeSetting(over, 1, part);   // a slider only by its own line
+        if (kind != fr::View::Row::Rail && ((kind != fr::View::Row::Swatches && kind != fr::View::Row::Cards) || part >= 0)) ChangeSetting(over, 1, part);   // a slider only by its own line
         return true;
     }
     if (back && v.focus >= fr::kRow0 && !g_setMouse) { PlayMenuSound(0); FrontFocus(fr::kCat0 + g_setCat, false); return true; }   // first back to the categories
@@ -476,7 +485,8 @@ bool SettingsFrame(float px, float py, int over, int part, bool click, bool held
 void CheckSettings() {
     const std::vector<std::wstring> out = { L"Play", L"Mod Options", L"Game mode", L"Play Blizzard", L"Keys", L"More keys", L"Weapon keys", L"Key settings", L"Co-op", L"Co-op style", L"Together", L"Preview", L"Sound",
         L"Behaviour/Fighting", L"Behaviour/Where", L"Strength/Knockback", L"Strength/Damage", L"Helpers/Race your best run", L"Display/World look", L"On-screen info/Lock-on cues", L"Visuals & World/World look",
-        L"Visuals & World/Effects", L"Visuals & World/Hit effects", L"Visuals & World/Shot trails", L"Visuals & World/Bullet holes", L"Visuals & World/Walls & items", L"Display/Keep changes" };
+        L"Visuals & World/Effects", L"Visuals & World/Hit effects", L"Visuals & World/Shot trails", L"Visuals & World/Bullet holes", L"Visuals & World/Walls & items", L"Display/Keep changes",
+        L"Visuals & World/Whole sky", L"Visuals & World/Mist tone", L"Visuals & World/Mist surface", L"Visuals & World/Valley floor", L"Visuals & World/Solid undersides", L"Visuals & World/Floating props", L"On-screen info/Chapter colours" };   // the last ones: always on (choices::KeepFixes)
     const auto& taken = g_setTaken;
     int rows = 0;
     for (const auto& k : SetCategories()) for (const auto& i : k.items) rows += !i.row.header;

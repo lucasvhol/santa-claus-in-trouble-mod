@@ -204,6 +204,8 @@ struct ModConfig {
     // The four choices before a level (core/choices.hpp). bells: 0 none, 1 some to find, 2 one at the start as well.
     int bells = 0;
     bool choices_made = false;     // the settings have been put into the four choices (once, see choices::Translate)
+    bool classic_row = false;      // Classic Mode all in a row, as the game has it; false: any of its levels
+    bool extra_levels = true;      // the mod's own levels are installed (the installer asks): false: they are neither shown nor made
     int last_set = 0, last_chapter = -1, last_level = 0;   // Continue: the level played last (chapter_levels, and both from 0; -1: none yet)
     // v64: which of the two mods is installed. 0 the platform mod and Blizzard, 1 the platform mod alone, 2 Blizzard alone: the
     // original game with the fixes, and none of the platform mod's changes or menus. v65: not in the file: each mod has
@@ -212,9 +214,8 @@ struct ModConfig {
     float ta_target_factor = 1.0f; // Time Attack: x the computed target times
     // v9 Random chapter: what "Random" in the chapter select plays (false: a new chapter, true: the last one again).
     bool random_replay = false;
-    int  chapter_levels = 0;       // v28: what the chapter selection starts: 0 original, 1 Hard, 2 Remix, 3 Hard 2 (v30), 4 Homeward, 5 Machinations, 6 Rosso Rabbit
-    bool chapter_tone = true;      // v29: Hard and Remix chapters have their own light, sky, fog and snowfall (false: the original level's)
-    bool hard_new = true;          // v27: the Hard list shows the new levels (false: Remix, the original levels made longer)
+    int  chapter_levels = 0;       // which levels the chapters are: 0 original, 4 The Long Way Home, 6 Rosso Rabbit, 8 the Advent calendar; 1, 2, 3 and 5 are no more (the Definitive edition: 7 Classic, 8 the second game)
+    bool chapter_tone = true;      // v29: The Long Way Home has its own light, sky, fog and snowfall (false: the original level's)
     bool coop_loopback = false;    // v11: co-op with your own echo (developer test, not in the menu)
     bool menu_tour = false;        // v16: photograph every Mod Options screen once (developer check)
     bool coop_open = true;         // v16: friends may join me through Steam while I play alone

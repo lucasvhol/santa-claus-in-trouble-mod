@@ -385,9 +385,9 @@ void Frame(bool newLevel, bool paused, double dtReal) {
     if (!creature_ai::Quiet()) {
         for (Act& a : g_acts) a.here = false;
         game::ForEachElement([&](const game::Element& e) {
-            uint32_t tf = 0, id = 0;
+            uint32_t id = 0;
             if ((e.flags & 3u) || !(game::IsCreatureBehaviour(e.behaviour) || e.behaviour == 12)) return true;
-            if (!game::ReadU32(e.type + game::kTypeFlags, tf) || !(tf & (1u << 28))) return true;
+            if (!game::IsCreatureType(e.type)) return true;
             game::ReadU32(e.type + game::kTypeId, id);
             id = brain::KindOf(id);   // Rosso's creatures as the game's own
             const Role role = shooter::enemy::RoleOf(id, e.behaviour == 12);

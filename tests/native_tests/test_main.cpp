@@ -1,4 +1,5 @@
 #include "rendering/backdrop_math.hpp"
+#include "rendering/home_party.hpp"
 #include "rendering/backdrop_plan.hpp"
 #include "performance/watchdog.hpp"
 #include "gameplay/free_camera.hpp"
@@ -31,6 +32,7 @@
 #include <functional>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <map>
 #include "menu/native_menu.hpp"
 #include "overlay/game_skin.hpp"
@@ -49,6 +51,8 @@
 #include "random/levelgen.hpp"
 #include "random/blueprint.hpp"
 #include "random/hard_version.hpp"
+#include "random/own_pieces.hpp"
+#include "importer/own_models.hpp"
 #include "gameplay/ghost.hpp"
 #include "gameplay/ride_math.hpp"
 #include "gameplay/strafe.hpp"
@@ -56,6 +60,7 @@
 #include "rendering/camera_math.hpp"
 #include "net/scit_coop.h"
 #include "audio/audio_config.hpp"
+#include "audio/hall.hpp"
 #include "audio/music_player.hpp"
 #include "core/plugin_main.hpp"
 #include "core/version_text.hpp"
@@ -556,7 +561,7 @@ int TestMenuFiles() {
     CHECK(view("Blizzard campaigns", { "FrameCampaign" }, many({}, "Set", 0, 7), { "TitleSets", "Help", "Note", "Back" }));
     CHECK(view("Rosso's chapters", { "FrameSix" }, many({}, "Set", 0, 6), { "TitleSets", "Help", "Note", "Back" }));
     CHECK(view("Blizzard chapters", { "FrameChapters" }, many({}, "Set", 0, 5), { "TitleSets", "Help", "Note", "Back" }));
-    CHECK(view("levels", { "FrameSets" }, many({}, "Set", 0, scit::menu::kSetRows), { "TitleSets", "Help", "Note", "Back" }));
+    CHECK(view("levels", { "FrameSets" }, many({}, "Set", 0, scit::menu::kLevelSets), { "TitleSets", "Help", "Note", "Back" }));
     for (int n = 1; n <= 8; ++n) {
         CHECK(view("list", { "FrameHub" + std::to_string(n) }, many({}, "Hub", 0, n), { "Title", "Help", "Note", "Back" }));
         CHECK(view("page", { "FramePage" + std::to_string(n) }, many(many({}, "Label", 0, n), "Value", 0, n), { "Pages", "Help", "Note", "Back" }));
@@ -618,21 +623,31 @@ int TestMenuFiles() {
                 if(e.name=="Blizzard")CHECK(edition==5 && e.cmd==scit::menu::kCmdBlizzard);
             }
         }
-        {   // The platform mod alone, the new way: eight buttons in the plan's order, none over another, and the last level's name under Continue.
+        {   // The platform mod alone, the new way: six buttons in the plan's order and four of Extras in the same place, none over another, and the last level's name under Continue.
             CHECK(scit::menu::BuildMenuFiles(ctx,cui,c3,u3,6).ok);
             auto front=windows(u3);
             auto& all=front["MainMenu"];
             std::vector<El> rows;
             for(const auto& e:all) if(e.name!="TitleLogo" && e.name!="GoOnInfo") rows.push_back(e);
             std::sort(rows.begin(),rows.end(),[](const El& a,const El& b){return a.y<b.y;});
-            const std::vector<std::string> order={"GoOn","NewGame","Coop","Options","Leaderboards","Help","Credits","QuitGame"};
+            const std::vector<std::string> more={"Leaderboards","Help","Credits","ExtrasBack"};
+            std::vector<El> extras;
+            for(const auto& e:rows) if(std::find(more.begin(),more.end(),e.name)!=more.end()) extras.push_back(e);
+            std::erase_if(rows,[&](const El& e){return std::find(more.begin(),more.end(),e.name)!=more.end();});
+            CHECK(extras.size()==more.size());
+            for(size_t k=0;k<extras.size();++k){
+                CHECK(extras[k].name==more[k] && extras[k].x==rows[0].x);
+                if(k) CHECK(extras[k].y>=extras[k-1].y+extras[k-1].h+4);
+            }
+            CHECK(extras.back().cmd==uint32_t(scit::menu::kCmdExtrasBack));
+            const std::vector<std::string> order={"GoOn","NewGame","Coop","Options","Extras","QuitGame"};
             CHECK(rows.size()==order.size());
             for(size_t k=0;k<rows.size();++k){
                 CHECK(rows[k].name==order[k] && rows[k].x==rows[0].x);
                 if(k) CHECK(rows[k].y>=rows[k-1].y+rows[k-1].h+(k==1?26:4));
             }
             CHECK(rows.back().y+rows.back().h<=604);
-            CHECK(rows[0].cmd==uint32_t(scit::menu::kCmdGoOn) && rows[1].cmd==0 && rows[2].cmd==uint32_t(scit::menu::kCmdCoopMain) && rows[3].cmd==uint32_t(scit::menu::kCmdModOptionsMain));
+            CHECK(rows[0].cmd==uint32_t(scit::menu::kCmdGoOn) && rows[1].cmd==0 && rows[2].cmd==uint32_t(scit::menu::kCmdCoopMain) && rows[3].cmd==uint32_t(scit::menu::kCmdModOptionsMain) && rows[4].cmd==uint32_t(scit::menu::kCmdExtras));
             const std::string word("C\0o\0n\0t\0i\0n\0u\0e\0", 16);
             CHECK(c3.find(word)!=std::string::npos);
             CHECK(front["IngameMenu"].size()==windows(u3)["IngameMenu"].size() && !front["IngameMenu"].empty());
@@ -708,7 +723,7 @@ int TestSettingsScreen() {
     using R = fr::View::Row;
     int bad = 0;
     const auto want = [&](bool ok, const char* what) { if (!ok) { ++bad; std::printf("Settings screen: %s\n", what); } };
-    for (int count = 1; count <= 40; ++count) for (int hero = 0; hero < 2; ++hero) {
+    for (int cards = 0; cards < 2; ++cards) for (int count = 1; count <= (cards ? 7 : 40); ++count) for (int hero = 0; hero < 2 - cards; ++hero) {
         fr::View v;
         v.screen = fr::kSettings;
         v.hero = hero != 0;
@@ -717,21 +732,26 @@ int TestSettingsScreen() {
         for (int i = 0; i < count; ++i) {
             R r;
             r.kind = i % 7 == 0 ? R::Head : i % 7 == 1 ? R::Switch : i % 7 == 2 ? R::Pills : i % 7 == 3 ? R::Step : i % 7 == 4 ? R::Rail : i % 7 == 5 ? R::Press : R::Info;
+            if (cards) r.kind = i == 0 ? R::Cards : i == 1 ? R::Head : R::Pills;   // Graphics: two pictures, then their rows
             if (r.kind == R::Pills) r.names.assign(size_t(2 + i % 3), "o");
+            if (r.kind == R::Cards) r.names.assign(2, "o");
             v.rows.push_back(r);
         }
         const int first = fr::FirstRow(v);
         int f = fr::Step(v, fr::kCat0 + 3, 1, 0);
-        want(count == 1 ? f == fr::kCat0 + 3 && first < 0 : f == fr::kRow0 + first, "right goes from a category to its first row");
+        want(count == 1 && !cards ? f == fr::kCat0 + 3 && first < 0 : f == fr::kRow0 + first, "right goes from a category to its first row");
         if (count == 1) continue;
         // Down through all of them, then up again: each one shows whole, inside the list, and the pointer finds it there.
         for (int dy : { 1, -1 }) for (int n = 0; n < 60; ++n) {
             const int i = f - fr::kRow0;
             fr::Reveal(v, i);
-            const fr::Box b = fr::RowBox(v, i), k = fr::ValueBox(v, i), all = fr::In(350, fr::kListTop, 1018, fr::kListH);
+            const fr::Box b = fr::RowBox(v, i), k = fr::ValueBox(v, i), all = fr::In(350, fr::kListTop, 1018, fr::ListH(v));
             want(b.w > 0.f && b.y >= all.y && b.y + b.h <= all.y + all.h, "the row with the focus shows whole");
-            want(k.x > b.x + 100.f && k.x + k.w <= b.x + b.w && k.y >= b.y && k.y + k.h <= b.y + b.h, "its value stands inside it");
+            const bool card = v.rows[size_t(i)].kind == R::Cards;
+            want((card || k.x > b.x + 100.f) && k.x + k.w <= b.x + b.w && k.y >= b.y && k.y + k.h <= b.y + b.h, "its value stands inside it");
             want(!hero || b.x + b.w < fr::kSetHero.x, "the rows end before Santa");
+            want(b.y + b.h <= fr::StoryBox(v).y, "the rows end above the words");
+            if (card) for (int n = 0; n < 2; ++n) { const fr::Box q = fr::CardBox(v, i, n); int at = -1; want(q.x >= b.x && q.x + q.w <= b.x + b.w + 0.1f && fr::At(v, q.x + q.w * 0.5f, q.y + q.h * 0.5f, at) == f && at == n, "the pointer finds each picture"); }
             want(v.top >= 0 && v.top <= fr::LastTop(v), "the list does not go past its end");
             int part = -1;
             want(fr::At(v, k.x + k.w - 1.f, b.y + b.h * 0.5f, part) == f, "the pointer finds the row");
@@ -742,15 +762,17 @@ int TestSettingsScreen() {
             want(fr::Step(v, f, 1, 0) == f && fr::Step(v, f, -1, 0) == f, "left and right change a row and do not leave it");
             const int to = fr::Step(v, f, 0, dy);
             if (to == f) break;
-            want(to > fr::kRow0 && v.rows[size_t(to - fr::kRow0)].kind != R::Head, "a section's name never has the focus");
+            want(to >= fr::kRow0 + (cards ? 0 : 1) && v.rows[size_t(to - fr::kRow0)].kind != R::Head, "a section's name never has the focus");
             f = to;
         }
         want(f == fr::kRow0 + first, "down and up again ends where it began");
         fr::Reveal(v, first);
         want(v.top == 0, "the first section's name shows again at the top");
+        if (cards && count <= 6) want(fr::LastTop(v) == 0, "Graphics shows whole, without scrolling");
         for (int c = 0; c < 9; ++c) { int part; const fr::Box b = fr::CatBox(c); want(fr::At(v, b.x + 5.f, b.y + 5.f, part) == fr::kCat0 + c && b.y + b.h < fr::kHints.y, "the categories stand above the foot"); }
     }
     want(fr::kSetStory.y >= fr::In(0, fr::kListTop + fr::kListH, 1, 1).y && fr::kSetStory.y + fr::kSetStory.h < fr::kFootBackBox.y, "the words stand between the list and the foot");
+    want(fr::kCardStory.y + fr::kCardStory.h < fr::kFootBackBox.y && fr::kFootBoard.x + fr::kFootBoard.w <= fr::kFootBackBox.x && fr::kHints.x + fr::kHints.w <= fr::kFootBoard.x, "the foot has its places");
     return bad;
 }
 int TestChoices() {
@@ -795,6 +817,32 @@ int TestChoices() {
             CHECK(ch::AllOriginal(*c) && clean(*c));
         }
     }
+    {   // Graphics: one choice for the scenery, his model and his movements, and no part of what the leaderboards look at.
+        ModConfig k;
+        ch::SetAllOriginal(k);
+        for (int o : { 1, 0, 1 }) {
+            ch::SetGraphics(k, o);
+            CHECK(ch::GetGraphics(k) == o && ch::AllOriginal(k) && ch::NotOriginal(k).empty());
+            const auto back = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(k)).config;
+            CHECK(ch::GetGraphics(back) == o && clean(back));
+        }
+        k.plusSuit = false;
+        CHECK(ch::GetGraphics(k) == ch::kOwn);
+        k.fps_limit = 0; k.world_sky = false; k.world_dark_mist = true;
+        ch::KeepFixes(k);
+        CHECK(k.fps_limit == 144 && k.world_sky && !k.world_dark_mist);
+        k.fps_limit = 60;
+        ch::KeepFixes(k);
+        CHECK(k.fps_limit == 60);
+        ch::Set(k, ch::kMoves, 1);
+        k.gift_finder = true;
+        CHECK(ch::NotOriginal(k) == "Moves, Assists");
+        CHECK(!ModConfig{}.classic_row);
+        k.extra_levels = false; k.santa_sky = 1; k.classic_row = true; k.last_set = 7; k.last_chapter = 2; k.last_level = 1;
+        const auto back = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(k)).config;
+        CHECK(back.classic_row && back.last_set == 7 && back.last_chapter == 2 && back.last_level == 1);
+        CHECK(!back.extra_levels && back.santa_sky == 1 && ModConfig{}.extra_levels);
+    }
     {   // What was set before the choices were there.
         ModConfig k;
         k.game_mode = 0;
@@ -808,18 +856,26 @@ int TestChoices() {
     for (int i = 0; i < ch::kCount; ++i) for (int o = 0; o < ch::At(i).options; ++o) CHECK(ch::At(i).option[o].name[0] && ch::At(i).option[o].line[0] && ch::At(i).option[o].about[0]);
 
     // The pages: the arrows reach everything there is and never lead to nothing; the pointer finds each item in its middle; nothing overlaps.
-    for (int screen = fr::kSets; screen <= fr::kGo; ++screen) for (int chapters : { 5, 6 }) for (int levels : { 3, 4 }) {
+    const std::vector<std::vector<int>> installed = { { 2 }, { 2, 0, 1 }, { 2, 5 }, { 2, 5, 1 } };   // Steam only, with Rosso, with ours, with both
+    for (int screen : { fr::kSets, fr::kLevels, fr::kGo, fr::kPause }) for (int chapters : { 3, 5, 6 }) for (int levels : { 2, 3, 4 }) for (size_t inst = 0; inst < installed.size(); ++inst) {
         fr::View v;
         v.screen = screen; v.chapters = chapters; v.levels = levels; v.chosen = 1;
+        v.order = chapters == 3 ? 0 : -1;   // Classic Mode: three chapters, and the choice below them
+        for (size_t g = 0; g < installed[inst].size(); ++g) for (int i = 0; i < installed[inst][g]; ++i) v.set[v.sets++].group = int(g);
+        const auto places = fr::PlaceSets(v);
         for (int i = 0; i < fr::kChoiceRows; ++i) v.choice[i].name.assign(i ? 3 : 2, "x");
         std::vector<std::pair<int, fr::Box>> items;
-        if (screen == fr::kSets) for (int i = 0; i < fr::kSetCount; ++i) items.push_back({ fr::kSet0 + i, fr::SetBox(i) });
+        if (screen == fr::kSets) for (int i = 0; i < v.sets; ++i) { items.push_back({ fr::kSet0 + i, places.box[i] }); CHECK(places.box[i].y + places.box[i].h <= fr::kFootBackBox.y && places.box[i].h >= 100.f); }
         else if (screen == fr::kLevels) {
             for (int i = 0; i < chapters; ++i) items.push_back({ fr::kChapter0 + i, fr::ChapterBox(chapters, i) });
             for (int i = 0; i < levels; ++i) items.push_back({ fr::kLevel0 + i, fr::LevelBox(i) });
+            if (v.order >= 0) { items.push_back({ fr::kOrder, fr::kOrderBox }); CHECK(fr::kOrderBox.y + fr::kOrderBox.h < fr::kLegend.y && fr::ChapterBox(3, 2).y + 72.f < fr::kOrderHead.y); }
+        } else if (screen == fr::kPause) {
+            for (int i = 0; i < fr::kPauseButtons; ++i) items.push_back({ fr::kPause0 + i, fr::PauseBox(i) });
+            items.push_back({ fr::kHow, fr::kHowBox });
         } else {
             for (int i = 0; i < fr::kChoiceRows; ++i) items.push_back({ fr::kChoice0 + i, fr::ChoiceBox(i) });
-            items.push_back({ fr::kLook, fr::kLookBox }); items.push_back({ fr::kAnim, fr::kAnimBox }); items.push_back({ fr::kCam, fr::kCamBox }); items.push_back({ fr::kBack, fr::kBackBox });
+            items.push_back({ fr::kGraphics, fr::kGraphicsBox }); items.push_back({ fr::kCam, fr::kCamBox }); items.push_back({ fr::kBack, fr::kBackBox });
             items.push_back({ fr::kOriginal, fr::kOriginalBox }); items.push_back({ fr::kStart, fr::kStartBox });
         }
         const auto known = [&](int id) { for (const auto& i : items) if (i.first == id) return true; return false; };
@@ -827,7 +883,8 @@ int TestChoices() {
             const fr::Box& b = items[i].second;
             int part = -1;
             CHECK(fr::At(v, b.x + b.w * 0.5f, b.y + b.h * 0.5f, part) == items[i].first);
-            CHECK(b.x >= fr::kPanel.x + fr::kBorder && b.x + b.w <= fr::kPanel.x + fr::kPanel.w - fr::kBorder && b.y + b.h <= fr::kPanel.y + fr::kPanel.h - fr::kBorder);
+            const fr::Box& page = fr::PanelOf(screen);
+            CHECK(b.x >= page.x + fr::kBorder && b.x + b.w <= page.x + page.w - fr::kBorder && b.y + b.h <= page.y + page.h - fr::kBorder);
             for (size_t j = i + 1; j < items.size(); ++j) {
                 const fr::Box& o = items[j].second;
                 CHECK(b.x + b.w <= o.x || o.x + o.w <= b.x || b.y + b.h <= o.y || o.y + o.h <= b.y);
@@ -841,6 +898,12 @@ int TestChoices() {
         }
         CHECK(seen.size() == items.size());
         CHECK(known(fr::Step(v, fr::kNobody, 0, 1)));
+    }
+    {   // a button that can't be used is passed over
+        fr::View v;
+        v.screen = fr::kPause;
+        v.off[fr::kCheckpoint] = v.off[fr::kRestart] = true;
+        CHECK(fr::Step(v, fr::kPause0, 0, 1) == int(fr::kPause0) + int(fr::kPauseSettings) && fr::Step(v, int(fr::kPause0) + int(fr::kPauseSettings), 0, -1) == fr::kPause0);
     }
     int part = -1;
     fr::View go;
@@ -1054,10 +1117,11 @@ int TestMenuV17() {
         GetModuleFileNameW(nullptr, me, MAX_PATH);
         std::wstring at = me;
         at = at.substr(0, at.find_last_of(L"\\/")) + (scit::core::kDefinitive ? L"\\santa-rosso-records.ini" : L"\\scit-records.ini");
-        std::ofstream(at) << "hard_21_2_0 = 1 61.5\nhard_1_2_0 = 4 99\nlevel_2_2_4 = 0 50\n";
+        std::ofstream(at) << "hard_21_2_0 = 1 61.5\nhard_1_2_0 = 4 99\nlevel_2_2_4 = 0 50\nhard_31_2_0 = 0 134\nway_31_3_0 = 2 300\n";
         namespace gm = scit::gameplay::modes;
         CHECK(gm::BestRank(21, 0, 2, 0) == 1 && gm::BestRank(1, 0, 2, 0) == 4 && gm::BestRank(0, 2, 2, 4) == 0);
         CHECK(gm::BestRank(21, 0, 2, 4) == -1 && gm::BestRank(11, 0, 2, 0) == -1 && gm::BestRank(0, 1, 2, 4) == -1);
+        CHECK(gm::BestRank(31, 0, 2, 0) == -1 && gm::BestRank(31, 0, 3, 0) == 2);   // a time of Homeward does not count for The Long Way Home
         DeleteFileW(at.c_str());
     }
 
@@ -3399,13 +3463,13 @@ int TestCreatures() {
                 }
             }
         }
-        const int first[] = { 0, 0, scit::random::kNewHard, scit::random::kHard2, scit::random::kMachinations, scit::random::kHome, scit::random::kRosso };
-        CHECK(scit::menu::LevelSet(6) == 6);
-        for (int row = 0; row < (scit::core::kDefinitive ? 0 : 7); ++row) {
+        const int first[] = { 0, scit::random::kAdvent, scit::random::kHome, scit::random::kRosso }, chapters[] = { 5, 7, 5, 6 };
+        CHECK(scit::menu::LevelSet(scit::core::kDefinitive ? 6 : 3) == 6);
+        for (int row = 0; row < (scit::core::kDefinitive ? 0 : 4); ++row) {
             scit::menu::UseLevels(scit::menu::LevelSet(row));
             CHECK((c.chapter_levels == 0) == (row == 0));
             CHECK(scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.chapter_levels == c.chapter_levels);   // remembered
-            if (row) for (int ch = 1; ch <= (row == 6 ? 6 : 5); ++ch) {
+            if (row) for (int ch = 1; ch <= chapters[row]; ++ch) {
                 CHECK(scit::gameplay::random_chapter::HardId(ch) == first[row] + ch);
                 CHECK(scit::random::HardExists(first[row] + ch));
             }
@@ -3552,86 +3616,137 @@ static int TestPlans(std::initializer_list<int> chapters) {
         std::vector<sr::BlueprintReport> reports;
         std::string e;
         CHECK(sr::BuildBlueprints([&g](const std::string& p, std::string& o) { return g.Read(p, o); }, plan, built, reports, e));
-        CHECK(reports.size() == 4);
-        if (sr::IsMachinations(ch)) {
-            std::string et, pt;
-            CHECK(g.Read("settings/elements.txt", et) && g.Read("settings/physics.txt", pt));
-            const auto elements = levelwalk::LoadElements(et, pt);
-            for (const auto& report : reports) {
-                level::Level lv;
-                std::string raw;
-                CHECK(level::Unpack(built.files.at("levels/" + std::to_string(report.number) + ".dat"), raw, &lv, e));
-                int caps = 0, wheels = 0, blades = 0, candy = 0, pushes = 0, swings = 0;
-                for (const auto& rec : lv.records) {
-                    const auto& name = elements.Get(rec.element).name;
-                    wheels += name.rfind("Cogwheel_", 0) == 0;
-                    blades += name == "Propeller_3_Horz";
-                    pushes += name == "Pusher_A" || name == "Pusher_B";
-                    swings += name.rfind("Swing_", 0) == 0;
-                    candy += name.rfind("Capsule_", 0) == 0 && name.find("Rotating") != std::string::npos;
-                    if (name != "Snow_Platform_Small") continue;
-                    CHECK(elements.Get(rec.element).Standable());
-                    bool supported = false;
-                    for (const auto& b : lv.records) {
-                        const auto& model = elements.Get(b.element);
-                        if ((model.name != "House_02" && model.name != "House_05") || b.a.x != rec.a.x || b.a.z != rec.a.z) continue;
-                        float top = -1e9f;
-                        for (const auto& box : model.boxes) top = std::max(top, b.a.y + box.y1);
-                        supported = top <= rec.a.y && top > rec.a.y - 0.5f;
-                    }
-                    CHECK(supported);
-                    ++caps;
-                }
-                CHECK(report.length > 300 && report.saves >= 6 && caps >= 2);
-                CHECK(wheels && blades && candy && pushes && swings);
-            }
-        }
+        CHECK(int(reports.size()) == 5 - sr::FirstLevelOf(ch));
         for (auto& r : reports) {
             for (auto& why : r.problems) std::printf("  plan %d: %s\n", r.number, why.c_str());
-            CHECK(r.problems.empty() && r.presents[0] == 60 && r.presents[1] == 30 && r.presents[2] == 10 && r.length > 180.f);
-            CHECK(!sr::IsHome(ch) || (r.narrow >= 30 && r.wide >= 20 && r.nearby >= 50 && r.length > 540.f && r.saves >= 6));   // v50: narrow ways and wide places both
-            CHECK(!sr::IsHard2(ch) || (r.narrow >= 60 && r.nearby >= 50));   // v30: as narrow and as full as the originals
+            CHECK(r.problems.empty() && r.presents[0] == 60 && r.presents[1] == 30 && r.presents[2] == 10 && r.length > (sr::IsChristmasDay(ch) ? 150.f : 180.f));
+            CHECK(!sr::IsAdvent(ch) || (sr::IsChristmasDay(ch) ? r.creatures == 0 && r.saves >= 3 : r.creatures >= 5 && r.saves >= 5));
+            CHECK(!sr::IsHome(ch) || (r.nearby >= 50 && r.length > 470.f && r.saves >= 8 && r.creatures >= 12));   // as long as the original levels (their median is 472 m)
         }
     }
     return 0;
 }
-int TestPlans1() { return TestPlans({ 11, 12, 13 }); }
-int TestPlans2() { return TestPlans({ 14, 15 }); }
-int TestPlans3() { return TestPlans({ 21, 22, 23 }); }
-int TestPlans4() { return TestPlans({ 24, 25 }); }
-int TestPlans5() { return TestPlans({ 31, 32, 33 }); }   // v50: Homeward
-int TestPlans6() { return TestPlans({ 34, 35 }); }
-int TestMachinations() { return TestPlans({ 51, 52, 53, 54, 55 }); }
-
-int TestRemix() {   // apart from TestRandomV9, for the time it takes
-    wchar_t exe[MAX_PATH] = {};
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    std::wstring dir(exe);
-    for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));
-    scit::random::GameData g;
-    std::string err;
-    if (!g.Open(dir, err)) { std::printf("  (remix: game paks not found, skipped)\n"); return 0; }
-    // v10 Hard chapters: the same files every time, every level walkable, longer than its original,
-    // fewer checkpoints, one origin per record.
-    {
-        const levelgen::ReadFn read = [&g](const std::string& path, std::string& out) { return g.Read(path, out); };
-        levelgen::Library lib;
-        CHECK(lib.Load(read, err));
-        levelgen::Chapter a, b;
-        CHECK(levelgen::BuildHardChapter(lib, 1, a, err) && levelgen::BuildHardChapter(lib, 1, b, err));
-        CHECK(a.files == b.files && a.levels.size() == 4);
-        int detours = 0, thinned = 0, backwards = 0;
-        for (const auto& l : a.levels) {
-            CHECK(l.routeOk && l.overlaps == 0);
-            CHECK(int(l.origin.size()) == l.records && l.slotOf.size() == l.origin.size());
-            detours += !l.detour.empty();
-            thinned += l.hard.find("checkpoints taken out") != std::string::npos;
-            // v77: a level played backwards has its one-way movers turned (1-3 has two; the one at the start stood 30 m away)
-            if (l.detour.find("reversed") != std::string::npos) { ++backwards; CHECK(l.detour.find(" 0 one-way movers turned") == std::string::npos && l.detour.find("one-way movers turned") != std::string::npos); }
+// The Long Way Home, a chapter each
+int TestHome1() { return TestPlans({ 31 }); }
+int TestHome2() { return TestPlans({ 32 }); }
+int TestHome3() { return TestPlans({ 33 }); }
+int TestHome4() { return TestPlans({ 34 }); }
+int TestHome5() { return TestPlans({ 35 }); }
+// The Advent calendar: its levels (no design problem: the exit, every checkpoint and all presents with the original moves), its doors,
+// and the pieces of our own they are made of.
+int TestAdvent1() { return TestPlans({ 61 }); }
+int TestAdvent2() { return TestPlans({ 62 }); }
+int TestAdvent3() { return TestPlans({ 63 }); }
+int TestAdvent4() { return TestPlans({ 64 }); }
+int TestAdvent5() { return TestPlans({ 65 }); }
+int TestAdvent6() { return TestPlans({ 66, 67 }); }
+int TestAdvent() {
+    namespace sr = scit::random;
+    namespace own = scit::random::own;
+    CHECK(!sr::HardExists(60) && !sr::HardExists(68) && !sr::IsAdvent(68) && !sr::IsAdvent(71) && sr::IsNewHard(61) && sr::IsChristmasDay(67) && sr::KeepsNight(67) && sr::KeepsNight(33) && !sr::KeepsNight(66) && !sr::KeepsNight(1));
+    CHECK(sr::FirstLevelOf(61) == 1 && sr::FirstLevelOf(66) == 1 && sr::FirstLevelOf(67) == 4 && sr::HardChapterTitle(61) == "Village Eve" && sr::HardChapterTitle(67) == "Christmas Day" && sr::HardLevelNames(67) == "-, -, -, Christmas Day");
+    std::set<std::string> doors;
+    for (int id = 61; id <= 67; ++id) {
+        CHECK(sr::HardExists(id) && sr::IsAdvent(id));
+        std::istringstream names(sr::HardLevelNames(id));
+        int l = 0;
+        for (std::string n; std::getline(names >> std::ws, n, ',');) { ++l; if (l >= sr::FirstLevelOf(id)) CHECK(n.size() > 5 && n.size() < 22 && doors.insert(n).second); }
+        CHECK(l == 4);
+    }
+    CHECK(doors.size() == 25 && doors.count("Candy Cane Thicket") && doors.count("The Great Fir"));
+    {   // Continue and the chapter list keep the set
+        scit::core::ModConfig c;
+        c.last_set = 8; c.last_chapter = 0; c.last_level = 2; c.chapter_levels = 8;
+        const auto back = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config;
+        CHECK(back.chapter_levels == 8 && (scit::core::kDefinitive || (back.last_set == 8 && back.last_chapter == 0 && back.last_level == 2)));
+    }
+    CHECK(sr::AdventDoor(61, 1) == 1 && sr::AdventDoor(62, 2) == 6 && sr::AdventDoor(66, 4) == 24 && sr::AdventDoor(67, 4) == 25);
+    for (const wchar_t* story : scit::menu::stories::kAdvent) CHECK(std::wcslen(story) > 40 && std::wcslen(story) < 130);
+    for (const wchar_t* story : scit::menu::stories::kHome) CHECK(std::wcslen(story) > 40 && std::wcslen(story) < 130);
+    for (const wchar_t* story : scit::menu::stories::kHomeChapters) CHECK(std::wcslen(story) > 40 && std::wcslen(story) < 130);
+    for (int old : { 1, 3, 5 }) {   // a set that is no more: the calendar
+        scit::core::ModConfig c;
+        c.chapter_levels = old;
+        CHECK(scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.chapter_levels == (scit::core::kDefinitive ? old : 8));
+    }
+    {   // the Remixes: The Long Way Home
+        scit::core::ModConfig c;
+        c.chapter_levels = 2;
+        CHECK(scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.chapter_levels == (scit::core::kDefinitive ? 2 : 4));
+    }
+    // The lists: our block goes in once, comes out whole, and everybody else's lines stay as they are.
+    for (const std::string& list : { std::string("Element (1, \"A\", Decoration)\n{\n}\n"), std::string("Element (1, \"A\", Decoration)\r\n{\r\n}\r\n// Rosso Rabbit in Trouble\r\nElement (500, \"RR_A\", Decoration)\r\n{\r\n}\r\n"), std::string("one line") }) {
+        const std::string with = own::With(list, own::kElements);
+        CHECK(with.size() > list.size() && with.find(list.substr(0, list.find_last_not_of("\r\n") + 1)) == 0 && own::With(with, own::kElements) == with);
+        const std::string back = own::Without(with);
+        CHECK(back.substr(0, back.find_last_not_of("\r\n") + 1) == list.substr(0, list.find_last_not_of("\r\n") + 1) && own::Without(list) == list);
+    }
+    // Numbers of our own (430-498 and 2000-2099), nobody else's; every model there, readable, with every file a list names.
+    const auto files = scit::importer::OwnPieceFiles();
+    const auto pieces = levelwalk::LoadElements(own::kElements, own::kPhysics);
+    int count = 0;
+    for (size_t at = 0; (at = std::string(own::kElements).find("Element (", at)) != std::string::npos; at += 9) {
+        const int id = std::atoi(own::kElements + at + 9);
+        CHECK(((id >= 430 && id <= 498) || (id >= 2000 && id < 2100)) && !pieces.Get(uint32_t(id)).name.empty());
+        ++count;
+    }
+    CHECK(count == 105);
+    const std::string text = own::kElements;
+    for (size_t at = 0; (at = text.find("Resource \"", at)) != std::string::npos;) {
+        at += 10;
+        const std::string name = text.substr(at, text.find('"', at) - at);
+        static const std::set<std::string> game = { "deco_fir_tree.crf", "wintertroll_01.crf", "yeti_01.crf", "snowman_01.crf", "penguin_01.crf", "hedgehog_01.crf", "raven_01.crf" };
+        CHECK(game.count(name) || files.count("assets/" + name));   // (the big tree's firs and the creatures are the game's)
+    }
+    for (const auto& [name, data] : files) CHECK(data.size() > 1000 && (name.rfind("assets/sc_", 0) == 0 || name.rfind("textures/sc_", 0) == 0));
+    {   // Into a game folder and out again: only the game's own archive is left; with Rosso's lines in the lists those stay.
+        namespace fs = std::filesystem;
+        wchar_t exe[MAX_PATH] = {};
+        GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        const fs::path game = fs::path(exe).parent_path().parent_path().parent_path().parent_path(), dir = fs::path(exe).parent_path() / L"own-pieces-test", bin = dir / L"bin_win32";
+        std::error_code ec;
+        fs::remove_all(dir, ec);
+        fs::create_directories(dir, ec);
+        if (fs::exists(game / L"data_win32.pak") && (CreateHardLinkW((dir / L"data_win32.pak").c_str(), (game / L"data_win32.pak").c_str(), nullptr) || fs::copy_file(game / L"data_win32.pak", dir / L"data_win32.pak", ec))) {
+            const auto slurp = [](const fs::path& p) { std::ifstream in(p, std::ios::binary); std::stringstream s; s << in.rdbuf(); return s.str(); };
+            std::string note;
+            CHECK(scit::importer::EnsureOwnPieces(dir.wstring(), note) && note.find("models made") != std::string::npos);
+            const std::string et = slurp(bin / L"settings" / L"elements.txt"), pt = slurp(bin / L"settings" / L"physics.txt");
+            const auto elements = levelwalk::LoadElements(et, pt);
+            CHECK(elements.Get(445).name == "Rising_Trunk" && elements.Get(445).Moves() && elements.Get(445).Standable() && !elements.Get(1).name.empty());
+            for (const auto& f : files) CHECK(fs::exists(bin / f.first));
+            CHECK(scit::importer::EnsureOwnPieces(dir.wstring(), note = "") && note == "up to date");
+            std::ofstream(bin / L"settings" / L"elements.txt", std::ios::binary) << own::Without(et) << "\n\n// Rosso Rabbit in Trouble\nElement (500, \"RR_A\", Decoration)\n{\n}\n";   // his importer ran in between
+            CHECK(scit::importer::EnsureOwnPieces(dir.wstring(), note = "") && slurp(bin / L"settings" / L"elements.txt").find("RR_A") != std::string::npos && slurp(bin / L"settings" / L"elements.txt").find("Rising_Trunk") != std::string::npos);
+            fs::remove(bin / L"assets" / L"sc_trunk.crf");   // one is missing: made again
+            CHECK(scit::importer::EnsureOwnPieces(dir.wstring(), note = "") && fs::exists(bin / L"assets" / L"sc_trunk.crf"));
+            scit::importer::RemoveOwnPieces(dir.wstring());
+            CHECK(slurp(bin / L"settings" / L"elements.txt").find("RR_A") != std::string::npos && slurp(bin / L"settings" / L"elements.txt").find("Rising_Trunk") == std::string::npos && !fs::exists(bin / L"settings" / L"physics.txt"));
+            for (const auto& f : files) CHECK(!fs::exists(bin / f.first));
+            fs::remove(bin / L"settings" / L"elements.txt");
+            CHECK(scit::importer::EnsureOwnPieces(dir.wstring(), note = ""));
+            scit::importer::RemoveOwnPieces(dir.wstring());
+            int left = 0;
+            for (const auto& f : fs::recursive_directory_iterator(dir)) left += f.is_regular_file();
+            CHECK(left == 1);   // the archive
         }
-        CHECK(backwards == 1);
-        CHECK(detours >= 2 && thinned >= 3);
-        std::printf("  hard: chapter 1 the same twice, %d of 4 levels with a detour, %d with fewer checkpoints\n", detours, thinned);
+        fs::remove_all(dir, ec);
+    }
+    {   // Door 25: the lights wait until he is near, all are on after a few seconds, and the rockets keep coming.
+        namespace pl = scit::rendering::backdrop::plan;
+        CHECK(pl::LitAt(-1.0, 0.f) == 0.f && pl::LitAt(0.0, 20.f) == 0.f && pl::LitAt(0.4, 0.f) == 1.f && pl::LitAt(pl::kPartyLights + 0.36, 40.f) == 1.f && pl::LitAt(1.2, 5.f) > pl::LitAt(1.2, 20.f));
+        CHECK(pl::RocketsUntil(0.5) == 0 && pl::RocketsUntil(10.0) >= 10 && pl::RocketsUntil(60.0) > pl::RocketsUntil(30.0));
+        std::vector<pl::Glow> sky;
+        pl::Fireworks(1.0, {}, sky);
+        CHECK(sky.empty());
+        for (double t = 2.0; t < 40.0; t += 0.05) {
+            sky.clear();
+            pl::Fireworks(t, { 100.f, 20.f, -50.f }, sky);
+            CHECK(sky.size() < 1700);
+            for (const auto& g : sky) CHECK(g.y > 21.f && g.y < 80.f && std::fabs(g.x - 100.f) < 40.f && g.z > -50.f - 8.f && g.size > 0.f && g.colour >> 24);
+        }
+        for (uint32_t id : { 470u, 471u, 497u, 2000u, 2008u }) CHECK(own::IsThing(id));
+        CHECK(own::IsGuest(2003) && !own::IsGuest(470) && !own::IsThing(472) && scit::gameplay::brain::KindOf(472) == 367);
     }
     return 0;
 }
@@ -3708,26 +3823,21 @@ int TestRandomV9() {
     scit::core::ModConfig c;
     c.random_replay = true;
     CHECK(scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.random_replay);
-    // v27: the new Hard levels next to the Remix ones.
-    CHECK(c.hard_new && scit::core::ParseConfigToml("").config.hard_new);
-    c.hard_new = false;
-    CHECK(!scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.hard_new);
     {
         namespace sr = scit::random;
-        CHECK(sr::HardExists(1) && sr::HardExists(5) && sr::HardExists(11) && !sr::HardExists(0) && !sr::HardExists(6) && !sr::HardExists(10) && !sr::HardExists(16));
-        CHECK(sr::HardVersionOf(1) == sr::kHardVersion && sr::HardVersionOf(11) > 0 && sr::HardVersionOf(11) != sr::HardVersionOf(1));
-        CHECK(sr::HardChapterOf(3) == 3 && sr::HardChapterOf(13) == 3 && sr::IsNewHard(11) && !sr::IsNewHard(5));
-        CHECK(sr::HardLevelNames(1).empty() && sr::HardLevelNames(11) == "Twin Towers, The High Wall, The Great Tower, The Castle");
-        CHECK(sr::HardExists(21) && sr::HardExists(22) && sr::HardExists(23) && !sr::HardExists(26) && !sr::HardExists(20) && !sr::HardExists(17) && !sr::HardExists(7));
-        CHECK(!sr::HardExists(30) && !sr::HardExists(36) && sr::IsHome(31) && !sr::IsHard2(31) && sr::IsNewHard(35) && sr::HardChapterOf(34) == 4 && sr::HardChapterTitle(35) == "First Light");
-        CHECK(sr::HardChapterOf(22) == 2 && sr::IsHard2(21) && !sr::IsHard2(15) && sr::HardChapterTitle(21) == "Whispering Woods" && sr::HardChapterTitle(23) == "Glimmer Caves");
-        for (int id : { 11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 31, 32, 33, 34, 35, 51, 52, 53, 54, 55 }) {   // v28: all five are there, with a name and four level names each; v30: Hard 2
+        for (int id : { 0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 21, 22, 23, 24, 25, 26, 51, 52, 53, 54, 55, 56 }) CHECK(!sr::HardExists(id) && !sr::HardVersionOf(id) && sr::HardChapterTitle(id).empty() && sr::HardLevelNames(id).empty());   // the Remixes, Towers, Journeys and Machinations are no more
+        for (int id : { 1, 5, 11, 25, 51 }) CHECK(sr::Retired(id));
+        CHECK(std::string(sr::RecordName(31)) == "way" && std::string(sr::RecordName(61)) == "hard" && std::string(sr::RecordName(41)) == "hard" && std::string(sr::RecordName(71)) == "hard");   // Homeward's times are not the new levels'
+        CHECK(!sr::Retired(0) && !sr::Retired(31) && !sr::Retired(41) && !sr::Retired(61) && !sr::Retired(71));
+        CHECK(sr::HardVersionOf(31) > 0 && sr::HardVersionOf(31) != sr::HardVersionOf(32));
+        CHECK(sr::HardChapterOf(33) == 3 && sr::IsNewHard(31) && !sr::IsNewHard(5));
+        CHECK(!sr::HardExists(30) && !sr::HardExists(36) && sr::IsHome(31) && sr::HardChapterOf(34) == 4 && sr::HardChapterTitle(35) == "Christmas Morning" && sr::HardChapterTitle(2).empty());
+        for (int id : { 31, 32, 33, 34, 35, 61, 62, 63, 64, 65, 66, 67 }) {   // all there, with a name and four level names each
             const std::string names = sr::HardLevelNames(id);
             CHECK(sr::HardExists(id) && !sr::HardChapterTitle(id).empty() && std::count(names.begin(), names.end(), ',') == 3);
         }
-        CHECK(sr::HardChapterTitle(12) == "Frostbite Wilds" && sr::HardChapterTitle(2).empty());
         CHECK(scit::core::ParseConfigToml("").config.chapter_levels == 0);
-        for (int which : { 2, 3, 4 }) {
+        for (int which : { 4, 8 }) {
             c.chapter_levels = which;
             CHECK(scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.chapter_levels == which);
         }
@@ -3974,20 +4084,20 @@ int TestHardThemesV12() {
         if (scaled) in >> s;
         return (0.2126f * r + 0.7152f * g + 0.0722f * b) * s;
     };
-    const auto lumOk = [&](const scit::random::HardTheme& h) {
+    const auto lumOk = [&](const scit::random::HardTheme& h, bool morning = false) {   // (Christmas morning is a day: bright all round)
         float tot = 0.f, fog = 0.f;
         for (const auto& [k, v] : h.lines) {
             if (k.rfind("AmbientLightColor", 0) == 0 || k == "DirectionalLightColor") tot += themeLum(v, true);
             if (k == "FogColor") fog = themeLum(v, false);
         }
-        return tot <= 1.35f && fog <= 0.25f;
+        return morning ? tot <= 1.45f && fog <= 0.75f : tot <= 1.35f && fog <= 0.25f;
     };
     for (int c = 1; c <= 5; ++c) { CHECK(!scit::random::Theme(c).name.empty() && !scit::random::Theme(c).lines.empty()); CHECK(lumOk(scit::random::Theme(c))); }
-    for (int c = 31; c <= 35; ++c)   // v50: Homeward, every level's own sky: the same keys, readable numbers
+    for (int c = 31; c <= 35; ++c)   // The Long Way Home, every level's own sky: the same keys, readable numbers
         for (int l = 1; l <= 4; ++l) {
             const auto h = scit::random::Theme(c, L"", l);
             CHECK(!h.name.empty() && h.lines.size() >= 8);
-            CHECK(lumOk(h));
+            CHECK(lumOk(h, c == 35));
             for (const auto& [key, value] : h.lines) { std::istringstream in(value); float f = 0; int n = 0; while (in >> f) ++n; CHECK(in.eof() && n == (key.rfind("Sky", 0) == 0 ? 6 : key.find("Ranges") != std::string::npos || key.find("Angles") != std::string::npos ? 2 : key[0] == 'F' || key[0] == 'S' ? 3 : 4)); }
         }
     CHECK(scit::random::Theme(35, L"", 4).lines != scit::random::Theme(35, L"", 3).lines);
@@ -4082,7 +4192,9 @@ static int TestScoreGuard() {
 // v35: the soundtrack on a stand-in for FMOD: sounds with a length, channels that move on with the clock.
 namespace fake {
 struct Sound { std::string name; double len; bool soft = false; double busy = 0; bool seeking = false; };   // soft: opened in the background; busy: until then
-struct Channel { Sound* s = nullptr; double at = 0; bool paused = true, loop = false, on = false; float vol = 1.f; };
+struct Dsp { int type = 0; struct Channel* channel = nullptr; bool on = true; };
+struct Channel { Sound* s = nullptr; double at = 0; bool paused = true, loop = false, on = false; float vol = 1.f; std::vector<Dsp*> chain; };   // chain: the last effect first, as FMOD counts
+static std::vector<std::unique_ptr<Dsp>> g_dsps;
 static double g_now = 100;
 static bool g_level = false;
 static std::map<std::string, double> g_len;
@@ -4102,7 +4214,7 @@ static int __stdcall Play(void*, void* s, void*, int paused, void** ch) {
     g_waits += static_cast<Sound*>(s)->soft && static_cast<Sound*>(s)->busy > g_now;
     for (auto& c : g_channels) if (c->s == s) c->on = false;   // a stream plays once at a time
     g_channels.push_back(std::make_unique<Channel>());
-    *g_channels.back() = { static_cast<Sound*>(s), 0, paused != 0, false, true, 1.f };
+    *g_channels.back() = { static_cast<Sound*>(s), 0, paused != 0, false, true, 1.f, {} };
     *ch = g_channels.back().get();
     return 0;
 }
@@ -4118,6 +4230,11 @@ static int __stdcall GetPosition(void* c, unsigned* v, unsigned) { if (auto* p =
 static int __stdcall SetPosition(void* c, unsigned v, unsigned) { ++g_seeks; if (auto* p = Live(c)) { p->at = v / 1000.0; g_waits += !p->s->soft; p->s->busy = g_now + 0.12; p->s->seeking = true; return 0; } return 30; }
 static int __stdcall OpenState(void* s, int* st, unsigned*, bool*, bool*) { *st = static_cast<Sound*>(s)->busy > g_now ? (static_cast<Sound*>(s)->seeking ? 7 : 1) : 0; return 0; }
 static int __stdcall GetLength(void* s, unsigned* v, unsigned) { *v = unsigned(static_cast<Sound*>(s)->len * 1000); return 0; }
+static int __stdcall MakeDsp(void*, int type, void** d) { g_dsps.push_back(std::make_unique<Dsp>(Dsp{ type })); *d = g_dsps.back().get(); return 0; }
+static int __stdcall SetDsp(void*, int, float) { return 0; }
+static int __stdcall AddDsp(void* c, int at, void* d) { auto* p = Live(c); if (!p) return 30; static_cast<Dsp*>(d)->channel = p; p->chain.insert(p->chain.begin() + at, static_cast<Dsp*>(d)); return 0; }
+static int __stdcall RemoveDsp(void* c, void* d) { auto* p = static_cast<Channel*>(c); std::erase(p->chain, static_cast<Dsp*>(d)); return p->on ? 0 : 30; }
+static int __stdcall ReleaseDsp(void* d) { static_cast<Dsp*>(d)->on = false; return 0; }
 static void Run(double seconds) {   // 50 frames a second
     for (int i = 0; i < int(seconds * 50 + 0.5); ++i) {
         g_now += 0.02;
@@ -4137,7 +4254,8 @@ static int TestMusic() {
     namespace mu = scit::audio::music;
     auto p = [](auto* f) { return reinterpret_cast<uintptr_t>(f); };
     static mu::TestHooks h{ p(fake::Create), p(fake::Play), p(fake::Stop), p(fake::IsPlaying), p(fake::SetMode), p(fake::Release), p(fake::SetPaused), p(fake::GetVolume), p(fake::SetVolume),
-                            p(fake::GetPosition), p(fake::SetPosition), p(fake::GetLength), p(fake::OpenState), [] { return fake::g_now; }, [] { return fake::g_level; }, {}, {} };
+                            p(fake::GetPosition), p(fake::SetPosition), p(fake::GetLength), p(fake::OpenState), [] { return fake::g_now; }, [] { return fake::g_level; }, {}, {}, false, nullptr,
+                            p(fake::MakeDsp), p(fake::SetDsp), p(fake::AddDsp), p(fake::RemoveDsp), p(fake::ReleaseDsp) };
     h.classic = { { L"C:\\m\\01. M02b.mp3", false }, { L"C:\\m\\02. Main.mp3", false }, { L"C:\\m\\03. Menu.mp3", true } };
     h.midi = { { L"C:\\m\\a.mid", false }, { L"C:\\m\\b.mid", false }, { L"C:\\m\\c.mid", false } };
     fake::g_len = { { "playlist01.mp3", 600 }, { "01. M02b.mp3", 293 }, { "02. Main.mp3", 444 }, { "03. Menu.mp3", 31 }, { "a.mid", 60 }, { "b.mid", 60 }, { "c.mid", 60 } };
@@ -4273,138 +4391,118 @@ static int TestMusic() {
     fake::Run(1);
     CHECK(fake::Heard() && fake::g_released >= 6);
 
-    // v52 Carols: a piece for every place. The right one plays, another level brings another, the end of a level its own,
-    // and the menus theirs; in one place the piece goes round and round.
+    // The mod's own soundtracks: a piece for every place. The right one plays, another level brings another, the end of a level its own,
+    // and the menus theirs; in one place the piece goes round and round, in its hall.
     {
         namespace st = scit::setup;
-        std::set<std::wstring> shipped, used;
-        for (const wchar_t* n : st::kCarols) shipped.insert(std::wstring(n).substr(std::wstring(n).find_last_of(L'\\') + 1));
-        auto name = [](const wchar_t* w) { const std::wstring s = w; return std::string(s.begin(), s.end()); };
-        for (int home = 0; home < 2; ++home)
-            for (int c = 1; c <= 5; ++c)
-                for (int l = 1; l <= 4; ++l) {
-                    const mu::CarolPlace at{ true, false, home != 0, c, l };
-                    CHECK(shipped.count(mu::CarolFile(at)) && used.insert(mu::CarolFile(at)).second);   // each level its own, and in the installer
-                    mu::CarolPlace done = at;
-                    done.complete = true;
-                    CHECK(shipped.count(mu::CarolFile(done)) && (std::wstring(mu::CarolFile(done)) == mu::kCarolTheEnd) == (home && c == 5 && l == 4));
+        using mu::LevelSet;
+        auto name = [](const std::wstring& w) { return std::string(w.begin(), w.end()); };
+        std::vector<std::wstring> shipped;
+        for (const std::wstring& n : st::Music()) shipped.push_back(n.substr(n.find_last_of(L'\\') + 1));
+        const std::set<std::wstring> all(shipped.begin(), shipped.end());
+        CHECK(shipped.size() == size_t(3 * mu::kPieces) && all.size() == shipped.size());
+        for (int style = 0; style < 3; ++style) {
+            std::set<std::wstring> used;
+            const auto at = [&](LevelSet set, int n, bool done = false) { return mu::CarolFile({ true, done, set, n }, style); };
+            const int count[4] = { 20, 20, 25, 21 };
+            for (int set = 0; set < 4; ++set) {
+                for (int n = 1; n <= count[set]; ++n) {
+                    const std::wstring f = at(LevelSet(set), n), end = at(LevelSet(set), n, true);
+                    CHECK(all.count(f) && used.insert(f).second && f.rfind(std::wstring(mu::kStyleNames[style]) + L" ", 0) == 0);   // each level its own, and in the installer
+                    CHECK(all.count(end) && (end.find(L" Ending - ") != std::wstring::npos) == (n == count[set] || (set == 2 && n == 24)));
                 }
-        CHECK(used.size() == 40 && shipped.count(mu::kCarolMenu) && shipped.count(mu::kCarolComplete) && !used.count(mu::kCarolMenu) && !used.count(mu::kCarolComplete));
-        CHECK(std::wstring(mu::CarolFile({ true, false, false, 9, 9 })) == mu::kCarolLevels[0] && std::wstring(mu::CarolFile({})) == mu::kCarolMenu);
-        CHECK(std::wstring(mu::CarolFile({ true, false, true, 5, 4 })) == L"Homeward 20 - Silent Night.mid");
-        for (const std::wstring& n : shipped) fake::g_len[std::string(n.begin(), n.end())] = 20;
-
-        {   // Nocturne Carols (source 7): 40 unique level tracks (20 main + 20 dedicated Homeward), menu, results, finale — all shipped.
-            std::set<std::wstring> w;
-            for (int home = 0; home < 2; ++home)
-                for (int c = 1; c <= 5; ++c)
-                    for (int l = 1; l <= 4; ++l) {
-                        const mu::CarolPlace at{ true, false, home != 0, c, l };
-                        const std::wstring fn = mu::CarolFile(at, true);
-                        CHECK(shipped.count(fn) && fn.rfind(L"Winter ", 0) == 0 && w.insert(fn).second);
-                    }
-            CHECK(w.size() == 40 && !w.count(mu::kWinterMenu) && !w.count(mu::kWinterComplete) && !w.count(mu::kWinterTheEnd));
-            CHECK(shipped.count(mu::kWinterMenu) && shipped.count(mu::kWinterComplete) && shipped.count(mu::kWinterTheEnd));
-            CHECK(std::wstring(mu::CarolFile({}, true)) == mu::kWinterMenu && std::wstring(mu::CarolFile({ true, true, true, 5, 4 }, true)) == mu::kWinterTheEnd);
-            CHECK(mu::CleanTrackName(L"Winter Home 04 - Deck the Halls.mid") == L"Deck the Halls");
-        }
-        {   // Fireside Carols (source 8): 40 unique level tracks (20 main + 20 Homeward), menu, results, finale — all shipped.
-            std::set<std::wstring> f;
-            for (int home = 0; home < 2; ++home)
-                for (int c = 1; c <= 5; ++c)
-                    for (int l = 1; l <= 4; ++l) {
-                        const mu::CarolPlace at{ true, false, home != 0, c, l };
-                        const std::wstring fn = mu::CarolFileByStyle(at, mu::kStyleFireside);
-                        CHECK(shipped.count(fn) && fn.rfind(L"Fireside ", 0) == 0 && f.insert(fn).second);
-                    }
-            CHECK(f.size() == 40 && !f.count(mu::kFiresideMenu) && !f.count(mu::kFiresideComplete) && !f.count(mu::kFiresideTheEnd));
-            CHECK(shipped.count(mu::kFiresideMenu) && shipped.count(mu::kFiresideComplete) && shipped.count(mu::kFiresideTheEnd));
-            CHECK(std::wstring(mu::CarolFileByStyle({}, mu::kStyleFireside)) == mu::kFiresideMenu);
-            CHECK(std::wstring(mu::CarolFileByStyle({ true, true, false, 2, 1 }, mu::kStyleFireside)) == mu::kFiresideComplete);
-            CHECK(std::wstring(mu::CarolFileByStyle({ true, true, true, 5, 4 }, mu::kStyleFireside)) == mu::kFiresideTheEnd);
-            CHECK(mu::CleanTrackName(L"Winter 06 - God Rest Ye Merry Gentlemen.mid") == L"God Rest Ye Merry Gentlemen");
-            CHECK(mu::CleanTrackName(L"Fireside Home 01 - Twelve Days of Christmas.mid") == L"Twelve Days of Christmas");
-            CHECK(mu::CleanTrackName(L"Homeward 03 - Good King Wenceslas.mid") == L"Good King Wenceslas");
-        }
-        {   // v92 Machinations (chapters 51-55): in every soundtrack 20 tunes of their own, none shared with the main levels or
-            // Homeward, all shipped; the end of 5-4 plays the wind-up finale, the end of any other stage the results.
-            const wchar_t* const prefix[3] = { L"Machinations ", L"Winter Machinations ", L"Fireside Machinations " };
-            const wchar_t* const finale[3] = { mu::kCarolMachinesEnd, mu::kWinterMachinesEnd, mu::kFiresideMachinesEnd };
-            const wchar_t* const results[3] = { mu::kCarolComplete, mu::kWinterComplete, mu::kFiresideComplete };
-            for (int style = 0; style < 3; ++style) {
-                std::set<std::wstring> m, others;
-                for (int home = 0; home < 2; ++home)
-                    for (int c = 1; c <= 5; ++c)
-                        for (int l = 1; l <= 4; ++l) others.insert(mu::CarolFileByStyle({ true, false, home != 0, c, l }, style));
-                for (int c = 1; c <= 5; ++c)
-                    for (int l = 1; l <= 4; ++l) {
-                        mu::CarolPlace at{ true, false, false, c, l };
-                        at.machinations = true;
-                        const std::wstring fn = mu::CarolFileByStyle(at, style);
-                        CHECK(shipped.count(fn) && fn.rfind(prefix[style], 0) == 0 && m.insert(fn).second && !others.count(fn));
-                        at.complete = true;
-                        CHECK(std::wstring(mu::CarolFileByStyle(at, style)) == (c == 5 && l == 4 ? finale[style] : results[style]));
-                    }
-                CHECK(m.size() == 20 && shipped.count(finale[style]) && !m.count(finale[style]));
-                const auto catalog = mu::CarolCatalog(style);
-                const std::set<std::wstring> listed(catalog.begin(), catalog.end());
-                CHECK(listed.count(finale[style]) && std::all_of(m.begin(), m.end(), [&](const std::wstring& f) { return listed.count(f) == 1; }));
-                CHECK(catalog.size() == (style == 0 ? 63u : 64u) && listed.size() == catalog.size());
+                used.insert(at(LevelSet(set), count[set], true));
+                CHECK(at(LevelSet(set), 0) == at(LevelSet(set), 1) && at(LevelSet(set), 99) == at(LevelSet(set), 1) && at(LevelSet(set), 99, true) == at(LevelSet(set), 1, true));   // nobody knows it: the first
             }
-            mu::CarolPlace plain{ true, false, false, 2, 1 }, mach = plain;
-            mach.machinations = true;
-            CHECK(!(plain == mach) && std::wstring(mu::CarolFile(mach)) == L"Machinations 05 - Patapan.mid");
-            CHECK(std::wstring(mu::CarolFile(mach, true)) == L"Winter Machinations 05 - Patapan.mid");
-            CHECK(mu::CleanTrackName(L"Machinations Finale - Wind-Up Soldiers.mid") == L"Wind-Up Soldiers");
-            CHECK(mu::CleanTrackName(L"Fireside Machinations 20 - O Holy Night.mid") == L"O Holy Night");
-            CHECK(shipped.size() == 191 && std::size(st::kCarols) == 191);   // 128 + 3 x (20 + a finale)
+            used.insert(mu::CarolFile({}, style));
+            used.insert(at(LevelSet::Night, 2));
+            used.insert(at(LevelSet::Santa, 3, true));
+            CHECK(used.size() == size_t(mu::kPieces) && std::includes(all.begin(), all.end(), used.begin(), used.end()));
+            const auto list = mu::CarolCatalog(style);
+            CHECK(std::set<std::wstring>(list.begin(), list.end()) == used && list.size() == used.size());
         }
+        {   // The pieces, their names and the levels' own names belong together.
+            const auto same = [](const std::string& list, const wchar_t* const* names, int from) {
+                std::istringstream in(list);
+                int n = from;
+                for (std::string one; std::getline(in, one, ','); ++n) {
+                    one.erase(0, one.find_first_not_of(' '));
+                    if (one != "-" && std::wstring(one.begin(), one.end()) != names[n]) { std::printf("  music: %s has the piece %ls\n", one.c_str(), names[n]); return false; }
+                }
+                return n > from;
+            };
+            for (int c = 1; c <= 5; ++c) CHECK(same(scit::random::HardLevelNames(scit::random::kHome + c), mu::kHomePieces, (c - 1) * 4));
+            for (int c = 1; c <= 7; ++c) CHECK(same(scit::random::HardLevelNames(scit::random::kAdvent + c), mu::kDoorPieces, c == 7 ? 21 : (c - 1) * 4));   // door 25 is alone, on the last place of its chapter
+            for (int c = 1; c <= 6; ++c) CHECK(same(scit::random::HardLevelNames(scit::random::kRosso + c), mu::kRossoPieces, (c - 1) * 4 - (c == 5 ? 2 : c == 6 ? 3 : 0)));
+        }
+        {   // From the chapters' numbers to the places.
+            using mu::PlaceInChapter;
+            CHECK((PlaceInChapter(31, 1) == mu::CarolPlace{ true, false, LevelSet::Home, 1 }) && (PlaceInChapter(35, 4) == mu::CarolPlace{ true, false, LevelSet::Home, 20 }));
+            CHECK((PlaceInChapter(61, 2) == mu::CarolPlace{ true, false, LevelSet::Advent, 2 }) && (PlaceInChapter(66, 4) == mu::CarolPlace{ true, false, LevelSet::Advent, 24 }) && PlaceInChapter(67, 4).number == 25);
+            CHECK(PlaceInChapter(41, 1).set == LevelSet::Night && (PlaceInChapter(0, 3) == mu::CarolPlace{ true, false, LevelSet::Santa, 0 }));
+            int n = 0;
+            for (int id = 71; id <= 76; ++id)
+                for (int l = scit::random::FirstLevelOf(id); l <= 4; ++l) CHECK((PlaceInChapter(id, l) == mu::CarolPlace{ true, false, LevelSet::Rosso, ++n }));
+            CHECK(n == 21);
+        }
+        {   // The installer's list of files is in the order of Music(), and every one is there.
+            std::ifstream rc(std::string(SCIT_SOURCE_DIR) + "/native/installer/setup.rc.in");
+            size_t n = 0;
+            for (std::string line; std::getline(rc, line);) {
+                const size_t k = line.find("/assets/carols/");
+                if (k == std::string::npos) continue;
+                CHECK(n < shipped.size() && line == std::to_string(110 + n) + " RCDATA \"@CMAKE_CURRENT_SOURCE_DIR@/assets/carols/" + name(shipped[n]) + "\"");
+                std::ifstream f(std::string(SCIT_SOURCE_DIR) + line.substr(k, line.size() - k - 1), std::ios::binary);
+                char head[4] = {};
+                f.read(head, 4);
+                CHECK(f && std::string(head, 4) == "MThd");
+                ++n;
+            }
+            CHECK(n == shipped.size());
+        }
+        CHECK(mu::CleanTrackName(L"C:\\x\\scit-music\\carols\\Nocturne Door 09 - Icicle Cave.mid") == L"Icicle Cave" && mu::CleanTrackName(L"Starlight Menu - First Star.mid") == L"First Star");
+        CHECK(mu::CleanTrackName(L"01 - A song of mine.mp3") == L"01 - A song of mine");
+        CHECK(mu::OwnPiece(L"C:\\x\\scit-music\\carols\\Fireside 03 - The Mountain Road.mid") && !mu::OwnPiece(L"C:\\x\\scit-music\\midi\\Fireside 03.mid") && !mu::OwnPiece(L"C:\\x\\scit-music\\carols\\Winter 03.mid") && !mu::OwnPiece(L""));
+
+        for (const std::wstring& n : shipped) fake::g_len[name(n)] = 20;
         static mu::CarolPlace where;
         h.place = [] { return where; };
+        const auto now = [&] { return name(mu::CarolFile(where, mu::kStyleStarlight)); };
+        const auto go = [&](mu::CarolPlace p) { where = p; fake::Run(3); };
         cfg.music_source = mu::kCarols;
         fake::g_level = false;
         fake::g_waits = 0;
-        fake::Run(3);
-        CHECK(fake::Hears(name(mu::kCarolMenu).c_str(), 0, 3));
+        go({});
+        CHECK(fake::Hears("Starlight Menu - First Star.mid", 0, 3));
         fake::g_level = true;
-        where = { true, false, false, 2, 4 };
-        fake::Run(3);
-        CHECK(fake::Hears("Greensleeves.mid", 0, 3));
-        CHECK(std::fabs(fake::Heard()->vol - 0.5f * 4.0f) < 1e-3f);   // v53: MIDI plays louder than the game's volume says
+        go({ true, false, LevelSet::Santa, 8 });
+        CHECK(fake::Hears("Starlight 08 - The Giant Trees.mid", 0, 3));
+        CHECK(std::fabs(fake::Heard()->vol - 0.5f * 5.6f) < 1e-3f);   // MIDI plays louder than the game's volume says
         const int before2 = fake::g_plays;
         fake::Run(50);   // 20 s long: it goes round, nothing else is started
-        CHECK(fake::Hears("Greensleeves.mid", 0, 20) && fake::g_plays == before2);
-        where.complete = true;
-        fake::Run(3);
-        CHECK(fake::Hears(name(mu::kCarolComplete).c_str(), 0, 3));
-        where = { true, false, false, 3, 1 };
-        fake::Run(3);
-        CHECK(fake::Hears("We Three Kings.mid", 0, 3));
-        where = { true, false, true, 5, 4 };
-        fake::Run(3);
-        CHECK(fake::Hears("Homeward 20 - Silent Night.mid", 0, 3));
-        where.complete = true;
-        fake::Run(3);
-        CHECK(fake::Hears(name(mu::kCarolTheEnd).c_str(), 0, 3));
-        where = { true, false, false, 5, 4 };   // v92: Machinations 55-4, then its end
-        where.machinations = true;
-        fake::Run(3);
-        CHECK(fake::Hears("Machinations 20 - O Holy Night.mid", 0, 3));
-        where.complete = true;
-        fake::Run(3);
-        CHECK(fake::Hears(name(mu::kCarolMachinesEnd).c_str(), 0, 3));
+        CHECK(fake::Hears("Starlight 08 - The Giant Trees.mid", 0, 20) && fake::g_plays == before2);
+        for (const mu::CarolPlace& p : { mu::CarolPlace{ true, true, LevelSet::Santa, 8 }, mu::CarolPlace{ true, false, LevelSet::Santa, 9 }, mu::CarolPlace{ true, false, LevelSet::Home, 20 }, mu::CarolPlace{ true, true, LevelSet::Home, 20 },
+                                         mu::CarolPlace{ true, false, LevelSet::Advent, 24 }, mu::CarolPlace{ true, true, LevelSet::Advent, 24 }, mu::CarolPlace{ true, false, LevelSet::Rosso, 21 }, mu::CarolPlace{ true, false, LevelSet::Night, 1 } }) {
+            go(p);
+            CHECK(fake::Hears(now().c_str(), 0, 3));
+            // Its hall: an echo with a limiter behind it, on this channel; the ones of channels that are gone are gone too.
+            const auto* c2 = fake::Heard();
+            int here = 0, lost = 0;
+            for (const auto& d : fake::g_dsps) { here += d->on && d->channel == c2; lost += d->on && !d->channel->on; }
+            CHECK(here == 2 && lost == 0 && c2->chain.size() == 2 && c2->chain[0]->type == scit::audio::hall::kLimiterType && c2->chain[1]->type == scit::audio::hall::kDspType);
+        }
         fake::g_level = false;
+        go({});
+        CHECK(fake::Hears("Starlight Menu - First Star.mid", 0, 6) && fake::g_waits == 0);
+        cfg.music_source = mu::kMidi;   // another soundtrack and back: the player's own files have no hall
         fake::Run(3);
-        CHECK(fake::Hears(name(mu::kCarolMenu).c_str(), 0, 3) && fake::g_waits == 0);
-        cfg.music_source = mu::kMidi;   // another soundtrack and back
+        CHECK(fake::Heard() && fake::Heard()->s->name.rfind("long", 0) == 0 && fake::Heard()->chain.empty() && std::fabs(fake::Heard()->vol - 0.5f * 3.0f) < 1e-3f);
+        cfg.music_source = mu::kWinter;
         fake::Run(3);
-        CHECK(fake::Heard() && fake::Heard()->s->name.rfind("long", 0) == 0);
-        cfg.music_source = mu::kCarols;
-        fake::Run(3);
-        CHECK(fake::Hears(name(mu::kCarolMenu).c_str(), 0, 6));
+        CHECK(fake::Hears("Nocturne Menu - First Star.mid", 0, 6));
         cfg.music_source = mu::kClassic;   // and an mp3 after it is back at the game's volume
         fake::Run(3);
-        CHECK(fake::Heard() && std::fabs(fake::Heard()->vol - 0.5f) < 1e-3f);
+        CHECK(fake::Heard() && std::fabs(fake::Heard()->vol - 0.5f) < 1e-3f && fake::Heard()->chain.empty());
         h.place = nullptr;
     }
     cfg = before;
@@ -4517,7 +4615,7 @@ static int TestInstaller() {
         CHECK(cfg.loaded_from_file && !cfg.had_parse_errors && cfg.config.preset == preset && scit::core::presets::Detect(cfg.config) == scit::core::presets::Find(preset));
         CHECK(cfg.config.gameplay_enabled == (std::string(preset) == "Recommended") && cfg.config.camera_enabled == cfg.config.gameplay_enabled);   // in force from the first start
         const st::Look l = st::Inspect(dir);
-        CHECK(l.game && l.knownVersion && l.proxy == st::Proxy::Ours && l.settings && !l.running && l.writable && l.chapters == 26 && l.chaptersReady == 0);
+        CHECK(l.game && l.knownVersion && l.proxy == st::Proxy::Ours && l.settings && !l.running && l.writable && l.chapters == 12 && l.chaptersReady == 0);
         CHECK(FolderNow(dir).size() == vanilla.size() + 4);   // two programs, the settings, the list
         CHECK(st::Uninstall(dir, true, err) && FolderNow(dir) == vanilla);
     }
@@ -4610,11 +4708,19 @@ static int TestInstaller() {
     Put(dir / L"scit-enhanced.toml", "[Gameplay]\npreset = \"Classic\"\n");
     CHECK(st::Install(dir, files(dll), {}, err) && FolderNow(dir)["scit-enhanced.toml"] == "[Gameplay]\npreset = \"Classic\"\n");
 
-    // v35: the carols come and go with the mod; a player's music is added, never replaced, and stays.
-    const std::string song = "MThd a carol";
+    // The mod's own music comes and goes with it, and what came with older versions goes when it arrives (not while Blizzard is in the same folder);
+    // a player's music is added, never replaced, and stays.
+    const std::string song = "MThd a carol", piece = "scit-music/carols/Starlight Menu - First Star.mid";
     auto withCarols = files(dll);
-    for (const wchar_t* n : st::kCarols) withCarols.push_back({ n, song.data(), song.size() });
-    CHECK(st::Install(dir, withCarols, {}, err) && FolderNow(dir)["scit-music/carols/Silent Night.mid"] == song);
+    for (const std::wstring& n : st::Music()) withCarols.push_back({ n, song.data(), song.size() });
+    CHECK(st::OldMusic().size() == 191);
+    for (const std::wstring& n : st::OldMusic()) Put(dir / n, "an old one");
+    CHECK(st::Install(dir, files(dll), {}, err) && FolderNow(dir).count("scit-music/carols/Silent Night.mid"));   // nothing new to put there: they stay
+    Put(dir / L"scit-blizzard-manifest.txt", "SCIT Blizzard");
+    CHECK(st::Install(dir, withCarols, {}, err) && FolderNow(dir)["scit-music/carols/Silent Night.mid"] == "an old one" && FolderNow(dir)[piece] == song);
+    fs::remove(dir / L"scit-blizzard-manifest.txt");
+    CHECK(st::Install(dir, withCarols, {}, err) && FolderNow(dir)[piece] == song);
+    for (const std::wstring& n : st::OldMusic()) CHECK(!fs::exists(dir / n));
     const fs::path from = root / L"my music";
     for (const wchar_t* n : { L"01. M02b.mp3", L"02. Main.MP3", L"03. Menu.mp3", L"cover.jpg", L"inside/not this.mp3" }) Put(from / n, "new");
     Put(dir / L"scit-music" / L"classic" / L"02. Main.mp3", "was here");
@@ -4626,10 +4732,10 @@ static int TestInstaller() {
     Put(dir / L"scit-music" / L"carols" / L"mine.mid", "mine");
     CHECK(st::Uninstall(dir, true, err));
     left = FolderNow(dir);
-    CHECK(left.count("scit-music/classic/01. M02b.mp3") && left.count("scit-music/carols/mine.mid") && !left.count("scit-music/carols/Silent Night.mid"));
+    CHECK(left.count("scit-music/classic/01. M02b.mp3") && left.count("scit-music/carols/mine.mid") && !left.count(piece));
     fs::remove_all(dir / L"scit-music" / L"classic");
     fs::remove(dir / L"scit-music" / L"carols" / L"mine.mid");
-    CHECK(st::Install(dir, withCarols, {}, err) && st::Uninstall(dir, true, err) && !FolderNow(dir).count("scit-music/carols/Silent Night.mid") && !fs::exists(dir / L"scit-music" / L"carols"));
+    CHECK(st::Install(dir, withCarols, {}, err) && st::Uninstall(dir, true, err) && !FolderNow(dir).count(piece) && !fs::exists(dir / L"scit-music" / L"carols"));
     // A folder that can't be made: nothing stays behind.
     fs::remove_all(dir / L"scit-music");
     Put(dir / L"scit-music", "a file in the way");
@@ -4671,14 +4777,85 @@ static int TestInstaller() {
     CHECK(st::Uninstall(dir, true, err) && FolderNow(dir) == other);
 
     // Chapters: an old design or a half-written one isn't ready.
-    const int id = 21, v = scit::random::HardVersionOf(id);
-    const fs::path hard = dir / L"bin_win32" / L"hard" / L"21";
-    Put(hard / L"chapter.txt", "seed 1\nhard 21\nversion " + std::to_string(v) + "\n");
+    const int id = 61, v = scit::random::HardVersionOf(id);
+    const fs::path hard = dir / L"bin_win32" / L"hard" / L"61";
+    Put(hard / L"chapter.txt", "seed 1\nhard 61\nversion " + std::to_string(v) + "\n");
     CHECK(!st::ChapterReady(dir, id));
     Put(hard / L"levels" / L"601.dat", "level");
-    CHECK(st::ChapterReady(dir, id) && st::MissingChapters(dir).size() == 24);
-    Put(hard / L"chapter.txt", "seed 1\nhard 21\nversion " + std::to_string(v + 1) + "\n");
-    CHECK(!st::ChapterReady(dir, id) && st::MissingChapters(dir).size() == 25);
+    CHECK(st::ChapterReady(dir, id) && st::MissingChapters(dir).size() == 11);
+    Put(hard / L"chapter.txt", "seed 1\nhard 61\nversion " + std::to_string(v + 1) + "\n");
+    CHECK(!st::ChapterReady(dir, id) && st::MissingChapters(dir).size() == 12);
+    fs::remove_all(dir / L"bin_win32" / L"hard");
+    fs::remove(dir / L"d3d9.dll");
+
+    if (!scit::core::kDefinitive) {   // Which levels: the game's own, or Rewrapped's as well; changed later, with everything else as it was.
+        namespace ch = scit::core::choices;
+        const auto load = [&] { return scit::core::LoadConfigFile((dir / L"scit-enhanced.toml").wstring()).config; };
+        for (int start = 0; start < 3; ++start) {
+            st::InstallOptions o;
+            o.start = start; o.extraLevels = 0;
+            CHECK(st::Install(dir, files(dll), o, err));
+            const auto k = load();
+            CHECK(k.choices_made && ch::AllOriginal(k) == (start < 2) && ch::GetGraphics(k) == (start ? 1 : 0) && !k.extra_levels && !st::Inspect(dir).extraLevels);
+            CHECK(scit::core::EvaluateLeaderboardCompatibility(k).leaderboard_compatible == (start < 2));
+            CHECK(st::Uninstall(dir, true, err));
+        }
+        st::InstallOptions o;
+        o.start = 2; o.extraLevels = 1;
+        CHECK(st::Install(dir, files(dll), o, err) && load().extra_levels);
+        auto k = load();
+        ch::Set(k, ch::kMoves, 2);
+        k.camera_smoothing = 0.2f;
+        CHECK(scit::core::SaveConfigFileAtomic((dir / L"scit-enhanced.toml").wstring(), k));
+        const auto chapter = [&](int n) {
+            Put(dir / L"bin_win32" / L"hard" / std::to_wstring(n) / L"chapter.txt", "seed 1\nhard " + std::to_string(n) + "\nversion " + std::to_string(scit::random::HardVersionOf(n)) + "\n");
+            Put(dir / L"bin_win32" / L"hard" / std::to_wstring(n) / L"levels" / L"601.dat", "level");
+        };
+        const auto rosso = [&] {
+            for (int n : { 71, 76 }) chapter(n);
+            Put(dir / L"bin_win32" / L"settings" / L"elements.txt", "his");
+            Put(dir / L"bin_win32" / L"settings" / L"elements.txt.before-rosso", "somebody's");
+            Put(dir / L"bin_win32" / L"assets" / L"carrot.crf", "his");
+            Put(dir / L"scit-music" / L"rosso" / L"one.ogg", "his");
+            Put(dir / L"bin_win32" / L"scit-rosso.txt", "assets/carrot.crf\nsettings/elements.txt\n../scit-music/rosso/one.ogg\n../../outside.txt\nhard/71/chapter.txt\n");
+        };
+        Put(root / L"outside.txt", "safe");
+        for (int n : { 1, 31, 35, 61 }) chapter(n);   // (1: a Remix of before, no chapter any more)
+        rosso();
+        Put(dir / L"scit-records.ini", "records");
+        Put(dir / L"bin_win32" / L"levels" / L"601.dat", "a copy");
+        st::Look l = st::Inspect(dir);
+        CHECK(l.extraLevels && l.rosso && l.chaptersReady == 3);
+        // Ours out: his stay.
+        o.extraLevels = 0;
+        CHECK(st::Install(dir, files(dll2), o, err) && st::RemoveLevels(dir, err));
+        l = st::Inspect(dir);
+        CHECK(!l.extraLevels && l.rosso && l.chaptersReady == 0 && !FolderNow(dir).count("bin_win32/hard/1/levels/601.dat") && FolderNow(dir).count("bin_win32/hard/76/levels/601.dat") && !FolderNow(dir).count("bin_win32/levels/601.dat"));
+        CHECK(ch::Get(load(), ch::kMoves) == 2 && std::fabs(load().camera_smoothing - 0.2f) < 1e-4f && FolderNow(dir)["scit-records.ini"] == "records" && FolderNow(dir)["savegame0000.bin"] == "save");
+        // An update that says nothing about them leaves it so.
+        CHECK(st::Install(dir, files(dll), {}, err) && !st::Inspect(dir).extraLevels);
+        // His out, by the list he came with, and what was there before him comes back. Nothing outside is touched.
+        CHECK(st::RemoveRosso(dir, err) && !st::Inspect(dir).rosso);
+        const auto now = FolderNow(dir);
+        CHECK(now.count("bin_win32/settings/elements.txt") && now.at("bin_win32/settings/elements.txt") == "somebody's" && !now.count("bin_win32/assets/carrot.crf") && !now.count("scit-music/rosso/one.ogg") && !now.count("bin_win32/scit-rosso.txt") && !fs::exists(dir / L"bin_win32" / L"hard"));
+        CHECK(fs::exists(root / L"outside.txt"));
+        CHECK(st::RemoveRosso(dir, err) && st::RemoveLevels(dir, err) && FolderNow(dir) == now);   // nothing there: nothing happens
+        fs::remove_all(dir / L"bin_win32" / L"settings");
+        // His in, ours back.
+        o.extraLevels = 1;
+        rosso();
+        chapter(31);
+        CHECK(st::Install(dir, files(dll), o, err) && st::Inspect(dir).extraLevels && st::Inspect(dir).rosso);
+        // Beside Blizzard the level files stay: it plays them too.
+        st::InstallOptions b;
+        b.part = st::Part::Blizzard;
+        CHECK(st::Install(dir, files(dll), b, err) && st::RemoveLevels(dir, err) && st::Inspect(dir).chaptersReady == 1);
+        // His game isn't in the folder: said in words, nothing changed.
+        const auto was = FolderNow(dir);
+        std::atomic<bool> go{ false };
+        CHECK(!st::HasRosso(root / L"my music") && st::AddRosso(dir, root / L"my music", go, err) == st::Build::Failed && err.find(L"bb.xpk") != std::wstring::npos && FolderNow(dir) == was);
+        CHECK(st::Uninstall(dir, true, err, st::Part::Blizzard) && st::Uninstall(dir, true, err) && !fs::exists(dir / L"bin_win32" / L"hard"));
+    }
     if (DefinitiveInstaller(root)) return 1;
     fs::remove_all(root);
     std::printf("  installer: install, update, roll back, set aside, uninstall\n");
@@ -5979,14 +6156,64 @@ int TestBackdrop() {
         const auto normal = bd::mist::Make(own, sky, strength, true, 1.f);
         const auto dark = bd::mist::Make(own, sky, strength, true, 1.f, true);
         CHECK(dark.heightFrom == normal.heightFrom && dark.heightSpan == normal.heightSpan);
-        for (int i = 0; i < 3; ++i) CHECK(std::fabs(dark.colour[i] - normal.colour[i] / 2) <= 0.002f);
+        for (int i = 0; i < 3; ++i) CHECK(std::fabs(dark.colour[i] - normal.colour[i] * 0.72f) <= 0.002f);   // v99: a night is dark blue as it is
     }
     scit::core::ModConfig settings, copy;
     CHECK(!settings.world_dark_mist);
     settings.world_dark_mist = true;
     scit::core::CopyShared(copy, scit::core::ParseConfigToml(scit::core::SerializeConfigToml(settings)).config);   // v90: shared, no longer Blizzard's
     CHECK(copy.world_dark_mist);
-    CHECK(std::fabs(soft.heightFrom + soft.heightSpan - (-0.5f)) < 0.11f);
+    CHECK(std::fabs(soft.heightFrom + soft.heightSpan - (-1.3f)) < 0.11f);   // v99: a night's lies deeper than a day's
+    {
+        bd::mist::Fog haze = own;
+        haze.colour[0] = 0.6f; haze.colour[1] = 0.75f; haze.colour[2] = 0.82f;
+        const auto day = bd::mist::Make(haze, sky, 1, true, 1.f);
+        CHECK(std::fabs(day.heightFrom + day.heightSpan - (-0.5f)) < 0.11f && day.heightSpan < soft.heightSpan);
+        for (int i = 0; i < 3; ++i) CHECK(std::fabs(day.colour[i] - haze.colour[i]) < 1e-6f);
+        // Blue, and well under the light of the path (its snow has about 0.35 0.47 0.6).
+        CHECK(bright.colour[2] > 2.5f * bright.colour[1] && bright.colour[1] >= bright.colour[0] && bright.colour[2] < 0.2f);
+        const auto snowNight = bd::plan::SnowAtNight(bright.colour);
+        for (int i = 0; i < 3; ++i) CHECK(snowNight.c[i] > bright.colour[i]);
+        CHECK(snowNight.c[1] < 0.2f && snowNight.c[2] < 0.42f);
+    }
+    {   // v99: villages: a flat field of 200 x 200 m with a path across its middle.
+        bd::plan::Field f;
+        f.nx = f.nz = 51; f.cell = 4.f;
+        f.level.resize(51 * 51); f.nearAll.assign(51 * 51, 100.f); f.nearKept = f.nearAll; f.heightAll.assign(51 * 51, -5.f); f.heightKept = f.heightAll;
+        for (int k = 0; k < 51; ++k) for (int i = 0; i < 51; ++i) f.level[size_t(k) * 51 + i] = std::fabs(float(i - 25)) * 4.f;
+        bd::plan::Valley v = bd::plan::MakeValley(f, 0.f, -20.f, false), again = v;
+        const std::vector<float> before = v.h;
+        const auto all = bd::plan::Villages(f, v, 0.f), twice = bd::plan::Villages(f, again, 0.f);
+        CHECK(all.size() > 3 && all.size() == twice.size());
+        for (size_t i = 0; i < all.size(); ++i) {
+            CHECK(all[i].x == twice[i].x && all[i].y == twice[i].y);          // the same every time
+            CHECK(std::fabs(all[i].x - 100.f) > 11.f && all[i].y < -6.f);     // away from the path, and far below it
+            CHECK(all[i].y > v.deep + 1.f);                                   // on its hill, not in the thick of the mist
+        }
+        for (size_t c = 0; c < before.size(); ++c) CHECK(v.h[c] >= before[c] && (f.level[c] > 5.f || v.h[c] == before[c]));
+        std::vector<bd::plan::Corner> ground, built;
+        std::vector<bd::plan::Glow> glows;
+        const float snow[3] = { 0.1f, 0.14f, 0.3f };
+        bd::plan::Ground(v, snow, ground, 0.9f);
+        const auto plainGround = ground;
+        bd::plan::BuildVillages(all, v, snow, ground, built, glows);
+        CHECK(glows.size() == all.size() * 4 && built.size() % 3 == 0 && !built.empty());
+        int lit = 0, warm = 0;
+        for (const auto& c : built) lit += (c.colour >> 24) == 0x1F;
+        for (size_t c = 0; c < ground.size(); ++c) { warm += ground[c].colour != plainGround[c].colour; CHECK((ground[c].colour >> 24) == 0xFF); }
+        CHECK(lit == int(all.size()) * 6 * 6 && warm > 0);                    // six windows each
+        const float eye[3] = { 100.f, 5.f, 100.f };
+        const auto shine = bd::plan::Shine(glows, eye);
+        CHECK(!shine.empty() && shine.size() % 36 == 0);
+        for (const auto& c : shine) CHECK(std::isfinite(c.x) && std::isfinite(c.y) && std::isfinite(c.z));
+        const auto sheets = bd::Sheets(eye, -20.f);
+        CHECK(sheets.size() == 18);
+        for (const auto& c : sheets) CHECK(c.y > -20.f && c.y < -15.f);
+        CHECK(sheets.front().y < sheets.back().y);                            // from above: the lowest first
+        int n = 0;
+        const auto cloud = bd::CloudPixels(n);
+        CHECK(n == 128 && cloud.size() == 128 * 128 && *std::max_element(cloud.begin(), cloud.end()) > *std::min_element(cloud.begin(), cloud.end()) + 60);
+    }
     CHECK(bright.heightFrom + bright.heightSpan > soft.heightFrom + soft.heightSpan);
     const bd::mist::Fog old = bd::mist::Make(own, sky, 1);
     CHECK(std::fabs(old.heightFrom - (-15.f)) < 0.01f);   // without a route: as v84
@@ -6040,6 +6267,80 @@ int TestWatchdog() {
 }
 
 // v98: Rosso's scenery: a flower gets a stem down into the mist, a wall with nothing below a column, never one across a floor under it.
+// v100: nothing of Santa's levels hangs over the valley cut off: walls, houses, tall canes, toys and hills go on down, and the black
+// the game lays over their feet is taken out of its pictures.
+int TestFeet() {
+    namespace bp = scit::rendering::backdrop::plan;
+    using Edge = levelwalk::Edge;
+    // A house's foot with a notch in it: one ring round it, a hand wider.
+    const std::vector<Edge> foot = { { -3, -2, 3, -2 }, { 3, -2, 3, 2 }, { 3, 2, -3, 2 }, { -3, 2, -3, -2 } };
+    const std::vector<Edge> ring = bp::Plinth(foot);
+    CHECK(ring.size() >= 4);
+    float x0 = 9, x1 = -9, z0 = 9, z1 = -9;
+    for (const Edge& e : ring) { x0 = std::min({ x0, e.ax, e.bx }); x1 = std::max({ x1, e.ax, e.bx }); z0 = std::min({ z0, e.az, e.bz }); z1 = std::max({ z1, e.az, e.bz }); }
+    CHECK(std::fabs(x0 + 3.12f) < 0.02f && std::fabs(x1 - 3.12f) < 0.02f && std::fabs(z0 + 2.12f) < 0.02f && std::fabs(z1 - 2.12f) < 0.02f);
+    // One of each, 12 m over the ground: all of them reach the bottom, in one make each, and none is left out.
+    bp::Plan p;
+    p.route = true;
+    p.routeLow = 10.f;
+    const struct { bp::Kind kind; int picture; } all[] = { { bp::Kind::Wall, bp::kRock }, { bp::Kind::House, bp::kSquared }, { bp::Kind::Pole, bp::kStripes }, { bp::Kind::Stand, bp::kSquared }, { bp::Kind::Hill, bp::kSnow } };
+    for (const auto& a : all) {
+        bp::Prop q;
+        const float x = 40.f * float(p.props.size());
+        q.kind = a.kind; q.picture = a.picture; q.floating = true; q.pos = { x, 12, 0 };
+        q.box = { x - 3, x + 3, -2, 2, 12, 22 };
+        if (a.kind != bp::Kind::Stand && a.kind != bp::Kind::Hill) for (Edge e : ring) { e.ax += x; e.bx += x; q.foot.push_back(e); }
+        p.props.push_back(q);
+    }
+    std::vector<bp::Corner> out;
+    std::vector<bp::Range> ranges;
+    std::vector<bp::Base> kinds;
+    bp::Bases(p, -9.5f, false, out, nullptr, &ranges, &kinds);
+    CHECK(kinds.size() == p.props.size() && ranges.size() == p.props.size() && out.size() % 3 == 0);
+    for (const bp::Range& r : ranges) {
+        CHECK(kinds[r.prop] != bp::Base::None && r.count > 0 && size_t(r.first) + r.count <= out.size());
+        float low = 1e9f, high = -1e9f;
+        for (uint32_t i = r.first; i < r.first + r.count; ++i) {
+            low = std::min(low, out[i].y); high = std::max(high, out[i].y);
+            CHECK((out[i].colour >> 24) == (bp::kOwnWall >> 24));   // the game's own stones and light
+            CHECK(std::isfinite(out[i].x) && std::isfinite(out[i].z) && std::fabs(out[i].x - p.props[r.prop].pos.x) < 60.f);
+        }
+        CHECK(low <= -9.f && high >= 11.9f && high < 22.f);
+    }
+    // The pictures: an overlay's alpha goes down in its black patch and nowhere else; a hill's own picture turns to snow below.
+    const auto dds = [](const char* kind, uint32_t w, uint32_t h, const std::string& block) {
+        std::string d(128, '\0');
+        memcpy(&d[12], &h, 4); memcpy(&d[16], &w, 4); memcpy(&d[84], kind, 4);
+        d[28] = 1;
+        for (uint32_t i = 0; i < w / 4 * (h / 4); ++i) d += block;
+        return d;
+    };
+    const uint8_t over[16] = { 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, rock[8] = { 0x00, 0x20, 0x00, 0x10, 0x1B, 0, 0, 0 };
+    std::string d = dds("DXT5", 64, 64, std::string(reinterpret_cast<const char*>(over), 16));
+    bp::SoftenFade(d, 0.5f, 0.f, 1.f, 0.25f, 0.2f);
+    for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) CHECK(uint8_t(d[128 + size_t(y * 16 + x) * 16]) == (x >= 8 && y < 4 ? 51 : 255));
+    d = dds("DXT1", 64, 256, std::string(reinterpret_cast<const char*>(rock), 8));
+    const std::string was = d;
+    const float snow[3] = { 0.5f, 0.6f, 0.7f };
+    bp::SnowyFoot(d, snow);
+    CHECK(d.size() == was.size() && !d.compare(0, 128 + 16 * 8 * 40, was, 0, 128 + 16 * 8 * 40));   // the rock stays as it is
+    uint16_t last = 0;
+    memcpy(&last, &d[d.size() - 8], 2);
+    CHECK(std::abs(int(last >> 11) - 16) <= 1 && std::abs(int(last >> 5 & 63) - 38) <= 1 && std::abs(int(last & 31) - 22) <= 1);
+    std::string other = dds("DXT5", 16, 16, std::string(16, 'x'));
+    const std::string same = other;
+    bp::SnowyFoot(other, snow);
+    CHECK(other == same);
+    // A hill's snow is the valley's once the light is on it, never lighter than the game's own.
+    for (const bool day : { false, true }) {
+        const float light[16] = { 0.4f, 0.6f, 1.2f, 0, 0.8f, 0.7f, 0.6f, 0, 0, 1, 0, 0, 0.2f, 0.3f, 0.8f, 0 }, mist[3] = { 0.03f, 0.04f, 0.12f };
+        float c[3];
+        bp::HillSnow(day ? bp::Colours(false, true) : bp::NightColours(mist), light, c);
+        for (float v : c) CHECK(v > 0.f && v <= 0.761f);
+    }
+    return 0;
+}
+
 int TestRossoScenery() {
     namespace bp = scit::rendering::backdrop::plan;
     bp::Plan p;
@@ -6093,14 +6394,18 @@ int main(int argc, char** argv) {
         GROUP(TestModesV8),
         GROUP(TestCreatures),
         GROUP(TestRandomV9),
-        GROUP(TestRemix),
-        GROUP(TestPlans1),
-        GROUP(TestPlans2),
-        GROUP(TestPlans3),
-        GROUP(TestPlans4),
-        GROUP(TestPlans5),
-        GROUP(TestPlans6),
-        GROUP(TestMachinations),
+        GROUP(TestHome1),
+        GROUP(TestHome2),
+        GROUP(TestHome3),
+        GROUP(TestHome4),
+        GROUP(TestHome5),
+        GROUP(TestAdvent),
+        GROUP(TestAdvent1),
+        GROUP(TestAdvent2),
+        GROUP(TestAdvent3),
+        GROUP(TestAdvent4),
+        GROUP(TestAdvent5),
+        GROUP(TestAdvent6),
         GROUP(TestHardThemesV12),
         GROUP(TestScoreGuard),
         GROUP(TestRide),
@@ -6110,6 +6415,7 @@ int main(int argc, char** argv) {
         GROUP(TestInstaller),
         GROUP(TestBackdrop),
         GROUP(TestWatchdog),
+        GROUP(TestFeet),
         GROUP(TestRossoScenery),
     };
 #undef GROUP

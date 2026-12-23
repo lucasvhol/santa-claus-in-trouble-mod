@@ -4,8 +4,10 @@ An unofficial, open-source mod for **Santa Claus in Trouble (HD)** on Steam. Not
 
 - **The original game stays the original game.** Pick *Classic* and it plays exactly as it did.
 - **New animations and moves** for Santa: 3D movement, dash, ledge grabs, a sack swing. Each one can be switched on its own.
-- **Four new sets of chapters**: Towers, Journeys, Homeward (Santa's way home, from sunset to Christmas morning) and Remix, five chapters each, next to the original levels. *Start Game*
-  asks which ones you want to play.
+- **An Advent calendar of new levels**: 24 doors with a new idea behind each one, from toadstools that throw you up to an airship ride and a sleigh
+  run. All of them can be finished, with every present, with the original run and double jump; the new moves open short cuts. There are also
+  20 levels of *The Long Way Home*: every present is delivered, and Santa walks home from sunset to Christmas morning, past a clock tower, a
+  lighthouse, a snowed-in train and a fair where nobody can stop the carousels. *Start Game* asks which levels you want to play.
 - **Rosso Rabbit's levels**, if you own the old game *Rosso Rabbit in Trouble*: run `scit-rosso.exe` once and they are among the levels, with creatures that fight back.
 - **First person**: *View* on the Play page shows the platform game through Santa's eyes, with its own rules.
 - **New ways to play**: Adventure (hearts, lock-on, creatures that fight back), Creature Hunt, Full Hunt, Time Attack against your own ghost,
@@ -22,7 +24,7 @@ You need the game on Steam, in its version of July 2023 (the current one).
 2. Close the game and run it. It finds the game by itself.
 3. Choose how the game should play at first, then **Install**.
 
-The extra chapters take about 950 MB. They are made on your PC from the game's own files: during the installation
+The extra chapters take about 900 MB. They are made on your PC from the game's own files: during the installation
 (a few minutes) or in the background while you play. Start the game from Steam as usual; the title screen shows the
 mod's version in the bottom right corner.
 
@@ -52,9 +54,10 @@ Windows blocks the mod and it can't be used.
 
 - **Leaderboards**: *Original* and *Original + new look* send scores as the game does. Once you play with anything that changes
   the gameplay, or in the mod's own chapters, no scores are sent until you start the game again.
-- **Music**: *Mod Options > All settings > Sound* plays the game's music, the mod's own Christmas carols, one for every level (*Carols*) or shuffled (*Christmas
-  MIDI*), or your own files: *Add my music* in the installer copies them to `scit-music` in the game's folder. Own files in
-  `scit-music\midi` replace the carols.
+- **Music**: *Mod Options > All settings > Sound* plays the game's music, one of the mod's own soundtracks, or your own files.
+  *Starlight* (wonder and hope), *Nocturne* (longing and mystery) and *Fireside* (comfort and memories) each have a piece
+  composed for every level; *Christmas MIDI* shuffles them. *Add my music* in the installer copies your own files to
+  `scit-music` in the game's folder. Files in `scit-music\midi` take the place of the mod's in *Christmas MIDI*.
 - **The soundtrack of the 2002 game isn't included.** It belongs to its makers, who still sell the game. If you have it, *Add my
   music* brings it in as *Classic*: *Main* first, then the others, and a file with "menu" in its name in the menus.
 - **Other mods that use `d3d9.dll`** (ReShade, DXVK) can't be active at the same time. The installer offers to set them aside.
@@ -77,7 +80,11 @@ pip install pefile
 python -m unittest discover -s tests -v
 ```
 
-The carols in `assets/carols` are old tunes in arrangements written for this mod (`tools/make_carols.py`), under the same licence.
+The music in `assets/carols` was composed for this mod (`tools/scores`, played into files by `tools/make_music.py`) and has the same licence.
+Santa's levels each hide an old carol; none of those tunes is under copyright (`tools/carol_tunes.py` says who wrote each).
+
+The game's name, its logo in the mod's title picture and the two screenshots in `native/resources/pictures` belong to the game's makers and are not under
+that licence.
 
 The build also makes the installer, `build/win32-relwithdebinfo/SCIT-HD-Enhanced-Setup.exe`. The version is set once, at the
 top of `CMakeLists.txt`. Pushing the tag `v<version>` builds it on GitHub and prepares a draft release.

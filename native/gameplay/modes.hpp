@@ -22,6 +22,7 @@ struct View {
     bool active = false;        // in a level, in a mode with a HUD
     int presents_total = 0, presents_found = 0;
     int creatures_total = 0, creatures_defeated = 0;
+    int colour_total[3]{}, colour_found[3]{};   // the presents: purple, yellow, coloured
     double time = 0.0, target = 0.0;   // Time Attack: running time and the level's target (s)
     // results (at the exit, until the level is left)
     bool results = false;
@@ -41,6 +42,7 @@ Medals MedalsOf(int hard, int episode, int level);     // as BestRank's; read fr
 int RecordMode(const core::ModConfig& c);   // the mode the bests go by
 void Frame(const core::ModConfig& c, double dt);
 View Get();
+void CountHere(View& v);   // the presents and creatures of the level now: for the ten of 2002, that have no records
 // v31: the best rank ever in this mode on a level (0 S .. 4 D), -1 = never finished. hard: the Hard chapter's id, or 0 and the episode.
 int BestRank(int hard, int episode, int level, int mode);
 // v9: this level's run gets no rank or record (it was skipped).

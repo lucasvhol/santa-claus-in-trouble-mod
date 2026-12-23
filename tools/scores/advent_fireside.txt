@@ -1,0 +1,471 @@
+// Fireside for the Advent calendar: the evenings of December, one by one, from the window seat.
+
+// The first candle on the wreath, and three that are still waiting.
+== Fireside Door 01 - Candle Lane ; D ; 60 ; 6
+I -3 : Dmaj9|Gmaj9|Dmaj9|Gmaj9
+~ broken:piano@-1 pad:warm@-4/3
+A : Dmaj9|Gmaj9|Dmaj9|A7sus|Bm7|Gmaj9|Em9|A7sus|Dmaj9|Gmaj9|F#m7|Bm7|Em9|Gm6|Dmaj9|A7sus
+piano: A4F2|B3AF2|A4d2|e6|f4d2|B3Bd2|G4B2|A6|A4F2|B3AF2|c4e2|d6|B3AG2|_B4G2|A6|G6
+~ broken:piano@-3 pad:warm@-1/3 bass:fretless@-4
+B : Gmaj9|F#m7|Em9|Dmaj9|Gmaj9|F#m7|Em7|A7sus
+clarinet: B4d2|c4A2|G3AB2|F6|B4d2|f4e2|d4B2|e6
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: &A
+vibes@-3: f6|f6|f6|g6|a6|f6|f6|d6|f6|f6|a6|f6|g6|g6|f6|e6
+~ broken:ep pad:slow/3 bass:fretless@-2 drops:musicbox@-5/1
+O -2 r30 : Gmaj7|Gm6|Dmaj9|Dadd9
+piano: B3AF2|_B4G2|A6-|A6
+~ broken:piano@-2 pad:warm@-1/3
+
+// Wet mittens on the radiator.
+== Fireside Door 02 - Snowball Yard ; F ; 76 ; 6
+I -2 : Fmaj9|Dm9|Gm9|C7sus
+~ fig:pizz@-1/0--1-- pad:warm@-3/3
+A : Fmaj9|Dm9|Gm9|C7sus|Am7|Dm9|Gm9|C7sus|Fmaj9|Dm9|Bbmaj9|Am7|Gm9|Bbm6|Fmaj9|C7sus
+clarinet: A2cAF2|D6|B2dBG2|F6|c2ecA2|F4A2|D2GAB2|G6|A2cAF2|A4d2|c2dcA2|G6|B2dBG2|_d4B2|A6|G6
+~ fig:pizz@-3/0--1-- pad:warm@-1/3 bass:fretless@-2 broken:ep@-2
+B : Bbmaj9|Am7|Gm9|Fmaj9|Dbmaj7|Ab/C|Gm7|C7sus
+cello: D4F2|E4C2|D4B,2|C6|F4_A2|_E4C2|D4G2|F6
+~ pad:slow/3 bass:fretless@-1 broken:nylon
+A' : &A
+musicbox: a2c'af2|d6|b2d'bg2|f6|c'2e'c'a2|f4a2|d2gab2|g6|a2c'af2|a4d'2|c'2d'c'a2|g6|b2d'bg2|_d'4b2|a6|g6
+clarinet@-3: c6|A6|D6|B6|c6|A6|F6|B6|c6|F6|D6|c6|D6|F6|E6|D6
+~ fig:pizz@-3/0--1-- pad:slow/3 bass:fretless@-2 broken:ep@-1
+B' 0 : &B
+vibes: d4f2|e4c2|d4B2|c6|f4_a2|_e4c2|d4g2|f6
+~ pad:slow@1/3 bass:fretless@-1 broken:ep
+O -2 r30 : Bbmaj7|Bbm6|Fmaj9|Fadd9
+clarinet: B2dBF2|_D6|C6-|C6
+~ broken:ep@-1 pad:warm@-1/3
+
+// Home over the roofs, before the soup gets cold.
+== Fireside Door 03 - Rooftop Run ; Bb ; 72 ; 8
+I -2 : Bbmaj9|Gm9|Ebmaj9|F7sus
+~ wave:nylon@1/01232123 pad:warm@-3/3
+A : Bbmaj9|Gm9|Ebmaj9|F7sus|Dm7|Gm7|Cm9|F7sus|Bbmaj9|Gm9|Ebmaj9|Ebm6|Dm7|Gm9|Cm9|F7sus
+vibes: f8|d4B2A2|G8-|G4B2c2|d6f2|B8|e4d2c2|c8|f8|d4B2A2|G4B4|c4_G4|A4d2f2|B4d4|G8|F8
+~ wave:nylon@-1/01232123 pad:warm@-1/3 bass:fretless@-3
+B : Gbmaj7|Db/F|Ebm9|Bbmaj9|Gbmaj7|Ab|Cm7|F7sus
+clarinet: _d4B4|_A6F2|_G4F4|A8|_d4B4|c4e4|d4G4|c8
+~ pad:slow/3 bass:cello broken:ep@-1
+A' : &A:7|F7sus
+cello: &A:7|B8
+ooh@-4: a8|b8|b8|b8|a8|g8|g8|e8
+~ wave:nylon/01232123 pad:slow/3 bass:fretless@-2
+O -2 r30 : Ebmaj7|Ebm6|Bbmaj9|Bbadd9
+vibes: G4B4|_G4B4|A8|F8
+~ wave:nylon@-1/01232123 pad:warm@-1/3
+
+// The gramophone by the ice. The record has a scratch, and nobody minds.
+== Fireside Door 04 - Skating Pond ; G ; 72 ; 6
+I -2 : Gmaj9|Em9|Am9|D7sus
+~ broken:ep pad:warm@-3/3
+A : Gmaj9|Em9|Am9|D7|Bm7|Em9|Am9|D7sus|Gmaj9|Em9|Am9|D7|Cmaj9|Cm6|Gmaj9|D7sus
+clarinet: B6-|B2A2G2|E6-|E2F2A2|d6-|d2B2G2|c6-|c4A2|B6-|B2d2g2|e6-|e2c2A2|G4B2|_e4c2|B6|A6
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-2
+B : Ebmaj7|Bb/D|Cm9|Gmaj9/B|Ebmaj7|Bb/D|Am7|D7sus
+nylon: _B4G2|=F6|_E4D2|A6|_B4_e2|d4_B2|G4E2|G6
+~ pad:slow/3 bass:cello broken:ep@-2
+A' : &A
+cello: &A
+musicbox@-4: d'6|b6|c'6|a6|d'6|b6|g6|e6|d'6|g6|c'6|f6|e6|g6|f6|g6
+~ broken:ep pad:slow@1/3 bass:fretless@-1
+O -2 r30 : Cmaj7|Cm6|Gmaj9|Gadd9
+clarinet: E4G2|_E4G2|B6-|B6
+~ broken:ep pad:warm@-1/3
+
+// Jumping on the big bed: allowed for once, because it is December.
+== Fireside Door 05 - Toadstool Bounce ; Eb ; 72 ; 6
+I -2 : Eb69|Cm9|Eb69|Cm9
+~ fig:kalimba@-1/0-2--1 pad:warm@-3/3
+A : Eb69|Cm9|Abmaj9|Bb7sus|Gm7|Cm9|Fm9|Bb7sus|Eb69|Cm9|Abmaj9|Gm7|Fm9|Abm6|Eb69|Bb7sus
+ep: B2b4-|b4g2|c2c'4|a4f2|B2b4-|b4g2|A2a4|e6|B2b4-|b4g2|c2c'4|b4d2|A2a4|_c'4a2|g6|f6
+~ fig:kalimba@-3/0-2--1 pad:warm@-1/3 bass:fretless@-2
+B : Cbmaj7|Gb/Bb|Abm7|Ebmaj9/G|Cbmaj7|Gb/Bb|Fm7|Bb7sus
+cello: _G4E2|_D6|_C4E2|D6|_G4B2|_D4_G2|A4F2|E6
+~ pad:slow/3 bass:fretless@-1 broken:nylon
+A' : &A
+clarinet: &A
+vibes@-3: g6|e6|g6|e6|d6|g6|g6|a6|g6|e6|g6|f6|c6|e6|c6|e6
+~ fig:kalimba@-2/0-2--1 pad:slow/3 bass:fretless@-1 broken:ep@-2
+O -2 r30 : Abmaj7|Abm6|Eb69|Ebadd9
+ep: A2a4|_A2a4|g6-|g6
+~ fig:kalimba@-2/0-2--1 pad:warm@-1/3
+
+// The sweet jar on the top shelf.
+== Fireside Door 06 - Candy Cane Thicket ; C ; 60 ; 8
+I -2 : Cmaj9|Abmaj7/C|Cmaj9|Abmaj7/C
+~ broken:ep pad:warm@-3/3
+A : Cmaj9|Abmaj7|Em7|Cmaj9|Fmaj9|Dbmaj7|Dm9|G7sus
+musicbox: e4g2b2|c'4_a4|b4g2e2|g8|a4c'2a2|_a4f4|f4e2a2|g8
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3
+B : Am9|Fmaj9|C/E|G/D|Am9|Fmaj9|Dm9|G7sus
+clarinet: c4B2G2|A6C2|E4G2c2|B8|c4B2G2|A4c4|e4d2A2|c8
+~ broken:nylon pad:slow@-1/3 bass:fretless@-2
+A' : &A
+vibes: &A
+cello@-3: G8|_E8|D8|E8|E8|C8|C8|D8
+~ broken:ep pad:slow/3 bass:fretless@-2
+C 0 : Abmaj7|Eb/G|Fm9|C/E|Abmaj7|Eb/G|Dm7|G7sus
+strings-1: _e4c4|_B4G4|_A4F4|e8|_e4c4|_B4_e4|d4f4|c8
+~ pad:slow@1/3 bass:cello broken:harp@-1
+O -2 r30 : Cmaj9|Abmaj7/C|Cmaj9|Cadd9
+musicbox: e4g2b2|c'4_a4|g8-|g8
+~ broken:ep pad:warm@-1/3
+
+// The house breathes too, when everybody is asleep in it.
+== Fireside Door 07 - Rising Trunks ; A ; 52 ; 8
+I -2 : Aadd9|Dmaj9|Aadd9|E7sus
+~ rise:ep@-1/2 pad:warm@-1/3
+A : Aadd9|C#m7|Dmaj9|E7sus|F#m9|C#m7|Bm9|E7sus
+cello: E,4A,2C2|G6E2|F4A2c2|B8|A,4E2G2|B4G4|F4E2D2|E8
+~ rise:ep@-2/2 pad:warm/3 bass:fretless@-3
+B : Dmaj9|C#m7|F#m7|E|Dmaj9|C#m7|Bm7|E7sus
+clarinet: F4A2c2|B6G2|A4c2e2|B8|F4A2c2|e4B4|d4B2F2|A8
+~ broken:nylon pad:slow/3 bass:fretless@-2
+A' : &A
+vibes: &A
+clarinet@-3: c8|B8|E8|A8|c8|e8|A8|F8
+~ rise:ep@-1/2 pad:slow/3 bass:fretless@-2
+O -2 r30 : Dmaj7|Dm6|Amaj9|Aadd9
+cello: F4A4|=F4A4|G8|A8
+~ rise:ep@-1/2 pad:warm@-1/3
+
+// Chestnuts, an old guitar, and a dog that dreams of hedgehogs.
+== Fireside Door 08 - Campfire Hollow ; Dm ; 60 ; 6
+I -2 : Dm9|Bbmaj9|Dm9|Bbmaj9
+~ broken:nylon@1 drone:cello@-3
+A : Dm9|C/E|Fmaj9|Bbmaj9|Gm9|Dm/F|Em7b5|A7sus|Dm9|C/E|Fmaj9|Bbmaj9|Gm9|C7sus|Fmaj9|A7
+nylon: A3Bc2|G4E2|A3cd2|F6|D3FA2|d4A2|B3AG2|E6|A3Bc2|e4c2|A3cd2|f6|d3cB2|G4F2|A6|G6
+~ broken:nylon@-3 pad:warm@-1/3 bass:fretless@-3
+B : Bbmaj9|Am7|Gm9|Fmaj9|Bbmaj9|C|Dm9|Dm9
+clarinet: D4F2|E4C2|D3EF2|C6|F4A2|G4c2|A6-|A6
+~ broken:ep pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: &A
+ooh@-4: f6|g6|e6|a6|f6|f6|g6|d6|f6|g6|e6|a6|f6|f6|e6|e6
+~ broken:nylon pad:slow/3 bass:fretless@-2
+O -2 r30 : Bbmaj7|Bbm6|Fmaj9|Fadd9
+nylon: D3FA2|_D4G2|A6-|A6
+~ broken:nylon@-1 pad:warm@-1/3 bass:fretless@-3
+
+// Rain in the gutter, heard from under a blanket.
+== Fireside Door 09 - Icicle Cave ; Ab ; 56 ; 8
+I -1 : Abmaj9|Fm9|Abmaj9|Fm9
+~ drops:musicbox/4 pad:warm@-2/3
+A : Abmaj9|Fm9|Dbmaj9|Eb7sus|Cm7|Fm9|Bbm9|Eb7sus
+ep+1: G8|z4E2A2|c6A2|B8|z4B2G2|e6c2|d4c2F2|A8
+~ drops:musicbox@-3/2 broken:ep@-3 pad:warm@-1/3 bass:fretless@-3
+B : Dbmaj9|Ab/C|Bbm9|Fm7|Dbmaj9|Ab/C|Bbm7|Eb7sus
+cello: F4A2c2|E6C2|D4C2F2|E8|F4A2c2|e4c4|d4B2A2|F8
+~ broken:nylon pad:slow@-1/3 bass:fretless@-2 echo:vibes@-4/4
+A' : &A
+clarinet: &A
+vibes@-3: e8|g8|e8|e8|g8|g8|f8|d8
+~ broken:ep pad:slow/3 bass:fretless@-2 drops:musicbox@-5/2
+O -2 r30 : Dbmaj7|Dbm6|Abmaj9|Abadd9
+ep+1: F4A4|_F4A4|G8|E8
+~ drops:musicbox@-2/3 broken:ep@-2 pad:warm@-1/3
+
+// Wood for the winter, rolling down into the cellar.
+== Fireside Door 10 - Runaway Logs ; F ; 69 ; 6
+I -2 : F69|Bbmaj9|F69|Bbmaj9
+~ wave:ep@1/012321 pad:warm@-3/3
+A : F69|Bbmaj9|F69|C7sus|Dm9|Am7|Gm9|C7sus|F69|Bbmaj9|F69/A|Dm9|Gm9|Bbm6|Fmaj9|C7sus
+cello: C4F2|D3FA2|G4F2|G6|A3GF2|E4C2|D3FB2|B6|C4F2|D3FA2|c4A2|F6|B3AG2|_D4G2|E6|F6
+~ wave:ep@-1/012321 pad:warm@-1/3 bass:fretless@-2
+B : Dbmaj9|Ab/C|Bbm9|Fmaj9/A|Dbmaj9|Eb|C7sus|C7
+horn: F4_A2|G4_E2|_D4C2|E6|F4_A2|_B4G2|F6|E6
+~ pad:slow/3 bass:cello broken:nylon
+A' : &A
+nylon: &A
+clarinet@-3: A6|F6|A6|F6|F6|G6|F6|D6|A6|F6|C6|D6|D6|F6|A6|B6
+~ wave:ep/012321 pad:slow/3 bass:fretless@-1
+O -2 r30 : Bbmaj7|Bbm6|F69|F69
+cello: D3FA2|_D4F2|A6-|A6
+~ wave:ep@-1/012321 pad:warm@-1/3
+
+// Grandfather in his big coat, coming up the path. For a moment you did not know him.
+== Fireside Door 11 - Yeti Pass ; D ; 54 ; 8
+I -2 : Bm9|Gmaj9|Bm9|Gmaj9
+~ broken:ep pad:warm@-2/3 beat:taiko@-6/x...x...
+A : Bm9|Gmaj9|D/F#|A7sus|Em9|Bm7|Gmaj9|A7sus
+horn: F4B,2D2|F6D2|A4F2D2|E8|G4F2E2|D4F4|B4A2F2|G8
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-2 beat:taiko@-9/x...x...
+B : Gmaj9|A|F#m7|Bm9|Gmaj9|A|Dmaj9|Dmaj9
+clarinet: B4d2B2|A6E2|F4A2c2|d8|B4d2f2|e4A4|F8-|F8
+~ broken:nylon pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: &A
+vibes@-3: d8|b8|f8|d8|b8|f8|d8|d8
+~ broken:ep pad:slow@1/3 bass:fretless@-1
+O -2 r30 : Gmaj7|Gm6|Dmaj9|Dadd9
+horn: B,4D4|_B,4D4|F8-|F8
+~ broken:ep pad:warm@-1/3
+
+// The bath with the boats in it.
+== Fireside Door 12 - Drifting Ice ; Bb ; 66 ; 10
+I -2 : Bbmaj9|Ebmaj9|Bbmaj9|Ebmaj9
+~ wave:vibes/0-1-2-1-2- pad:warm@-2/3
+A : Bbmaj9|Ebmaj9|Dm7|Gm9|Cm9|F7sus|Bbmaj9|F7sus
+nylon: d6f4|g10|f6d4|a6b4|g6e4|c10|d6c4|c10
+~ wave:ep@-1/0-1-2-1-2- pad:warm@-1/3 bass:fretless@-3
+B : Gbmaj7|Db/F|Ebm9|Bbmaj9|Cm7|F7sus|Bbmaj9|Bb7sus
+clarinet: _d6B4|_A10|_G6B4|A10|c6e4|G4B6|A6F4|F10
+~ pad:slow/3 bass:cello broken:nylon@-1
+A' : &A
+vibes: &A
+cello@-2: F10|D10|A,10|D10|E10|B,10|F10|E10
+~ wave:ep/0-1-2-1-2- pad:slow/3 bass:fretless@-2 drops:musicbox@-5/2
+O -2 r30 : Ebmaj7|Ebm6|Bbmaj9|Bbadd9
+nylon: g6B4|_g6B4|f10-|f10
+~ wave:ep@-1/0-1-2-1-2- pad:warm@-1/3
+
+// Father mends the clock on the kitchen table, and hums.
+== Fireside Door 13 - Clockwork Street ; G ; 72 ; 8
+I -2 : G69|Em9|G69|Em9
+~ tick:wood@-3/2 broken:ep pad:warm@-3/3
+A : G69|Em9|Cmaj9|D7sus|Bm7|Em9|Am9|D7sus|G69|Em9|Cmaj9|Cm6|Bm7|E7sus|Am9|D7sus
+ep+1: D2G2B2A2|G6E2|E2G2B2d2|c8|d2B2A2F2|G4B4|c2B2A2E2|G8|D2G2B2A2|B4e4|d2B2G2E2|_E4A4|F2A2d2B2|A4B4|c8|A8
+~ tick:wood@-6/2 broken:ep@-2 pad:warm@-1/3 bass:fretless@-1
+B : Ebmaj9|Bb/D|Cm9|Gmaj9/B|Ebmaj9|F|Am7|D7sus
+clarinet: _B4G2=F2|D8|_E4D2C2|D8|_B4G4|A4c4|G4E4|G8
+~ pad:slow/3 bass:fretless@-1 broken:nylon
+A' : &A:7|D7sus
+cello: &A:7|G8
+vibes@-3: b8|b8|b8|e8|a8|d8|e8|c8
+~ tick:wood@-5/2 broken:ep pad:slow/3 bass:fretless
+O -2 r35 : Cmaj9|Cm6|G69|Gadd9
+ep+1: E2G2B2A2|_E4G4|B8|A8
+~ tick:wood@-4/2 broken:ep@-1 pad:warm@-1/3
+
+// Somebody builds a sledge in the shed, long after bedtime.
+== Fireside Door 14 - Hammer Time ; Em ; 66 ; 8
+I -2 : Em9|Cmaj9|Em9|Cmaj9
+~ beat:taiko@-5/x...x... broken:nylon pad:warm@-3/3
+A : Em9|Cmaj9|Am9|B7sus|Gmaj9|Cmaj9|F#m7b5|B7
+clarinet: z2B,2E2F2|z2G2B2G2|z2E2A2c2|z2B2A2F2|z2B2d2B2|z2G2E2G2|z2A2c2A2|z2B2F4
+~ beat:taiko@-7/x...x... broken:nylon@-1 pad:warm@-1/3 bass:fretless@-3
+B : Cmaj9|D|Bm7|Em9|Cmaj9|D7sus|Gmaj9|B7
+vibes: g4e4|a4f4|d4f4|g8|b4g4|a4g4|f8|^d8
+~ broken:ep pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: &A
+ooh@-4: g8|g8|g8|a8|b8|b8|a8|a8
+~ beat:taiko@-6/x...x... broken:ep pad:slow/3 bass:fretless@-1
+B' 0 : &B
+musicbox: g4e4|a4f4|d4f4|g8|b4g4|a4g4|f8|^d8
+clarinet@-3: B8|A8|B8|B8|G8|c8|B8|A8
+~ broken:nylon pad:slow/3 bass:fretless@-2
+O -2 r30 : Cmaj9|Am9|Gmaj9|Gadd9
+clarinet: z2G2B2G2|z2E2C4|D8-|D8
+~ beat:taiko@-7/x...x... broken:nylon pad:warm@-1/3
+
+// A paper airship on a thread above the stove. It turns by itself in the warm air.
+== Fireside Door 15 - Airship Ride ; C ; 63 ; 6
+I -2 : Cmaj9|Fmaj7/C|Cmaj9|Fmaj7/C
+~ wave:harp@-1/012321 pad:space@-5/3
+A : Cmaj9|Em7|Fmaj9|C/E|Dm9|Am7|Bbmaj9|G7sus|Cmaj9|Em7|Fmaj9|Em7|Dm9|Fm6|Cmaj9|G7sus
+nylon: G4B2|d4B2|c3BA2|G6|F4A2|c4e2|d4c2|c6|G4B2|d4g2|e3dc2|B6|A4F2|_A4c2|B6|A6
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3
+B : Abmaj7|Eb/G|Fm9|Cmaj9|Abmaj7|Eb/G|Dm7|G7sus
+cello: C4_E2|G4_B2|_A4G2|E6|C4_E2|G4_B2|A4F2|D6
+~ pad:slow/3 bass:contra@-1 wave:nylon@-1/012321
+A' : &A
+vibes: &A
+clarinet@-3: e6|g6|e6|e6|c6|g6|A6|d6|e6|G6|c6|G6|c6|c6|G6|F6
+~ broken:ep pad:slow/3 bass:fretless@-2 wave:harp@-4/012321
+O -2 r30 : Fmaj7|Fm6|Cmaj9|Cadd9
+nylon: A4c2|_A4c2|G6-|G6
+~ wave:harp@-1/012321 pad:warm@-1/3
+
+// The toy box in the attic. One of them still works.
+== Fireside Door 16 - Jack-in-the-Box ; Eb ; 69 ; 6
+I -1 : Ebadd9|Ebadd9|Ebadd9|Ebadd9
+musicbox: E2G2B2|e2B2G2|E2G2B2|e4z2
+~ pad:warm@-4/3
+A : Ebmaj9|Bb/D|Cm7|Eb/Bb|Abmaj9|Eb/G|Fm9|Bb7sus|Ebmaj9|Bb/D|Cm7|Eb/Bb|Abmaj9|Abm6|Ebmaj9|Bb7sus
+musicbox: B2e2g2|f4d2|e2g2b2|g4e2|c2e2a2|g4e2|c'4a2|f6|B2e2g2|f4b2|e2g2c'2|b4g2|a2g2e2|_c'4a2|b6|a6
+~ broken:ep@-2 pad:warm@-1/3 bass:fretless@-2
+B 0 : Gbmaj7|Gbmaj7|Ebmaj9/G|Ebmaj9/G|Abmaj9|Abm6|Ebmaj9/Bb|Bb7sus
+cello: _D6-|_D4B,2|F6-|F4D2|E4C2|_C4E2|F6-|F6
+~ rise:ep@-1/2 pad:slow/3 bass:fretless@-1
+A' : &A
+clarinet: B,2E2G2|F4D2|E2G2B2|G4E2|C2E2A2|G4E2|c4A2|F6|B,2E2G2|F4B2|E2G2c2|B4G2|A2G2E2|_c4A2|B6|A6
+vibes@-3: d6|b6|g6|b6|g6|b6|g6|e6|d6|b6|b6|e6|c6|e6|d6|e6
+~ broken:nylon pad:slow/3 bass:fretless@-2
+O -2 r35 : Abmaj7|Abm6|Ebmaj9|Ebadd9
+musicbox: c2e2a2|_c'4a2|b6-|b6
+~ broken:ep@-2 pad:warm@-1/3
+
+// A castle of building blocks, a little crooked, with a blanket for a sky.
+== Fireside Door 17 - Broken Drawbridge ; Am ; 58 ; 8
+I -2 : Am9|Fmaj9|Am9|Fmaj9
+~ roll:nylon pad:warm@-2/3
+A : Am9|G/B|Cmaj9|Fmaj9|Dm9|Am/C|Bm7b5|E7sus
+cello: A,2C2E4|D6B,2|G4E2D2|C8|F4E2D2|C4E4|D4F4|A8
+~ roll:nylon@-1 pad:warm@-1/3 bass:fretless@-3
+B : Fmaj9|C/E|Dm9|Am7|Fmaj9|C/E|Dm7|G7sus
+ocarina: A4c2A2|G6E2|F4E2D2|G8|A4c2e2|g4e4|f4d2A2|c8
+~ broken:ep pad:slow@-1/3 bass:fretless@-2
+A' : &A
+clarinet: &A
+ooh@-4: c8|g8|e8|e8|a8|a8|a8|b8
+~ broken:nylon pad:slow/3 bass:fretless@-2
+C 0 : Fmaj9|G|Em7|Am9|Fmaj9|G7sus|Cmaj9|E7sus
+piano+1: c4A4|B4d4|e4B4|c8|A4c4|d4c4|B8|A8
+~ broken:piano@-3 pad:slow/3 bass:fretless@-2
+O -2 r30 : Fmaj7|Fm6|Cmaj9|Cadd9
+cello: A,2C2E4|_A,4C4|G8-|G8
+~ roll:nylon@-1 pad:warm@-1/3
+
+// Crows in the bare apple tree, and somebody puts crusts out for them.
+== Fireside Door 18 - Raven Gallery ; F ; 60 ; 6
+I -2 : Fmaj9|Dm9|Fmaj9|Dm9
+~ broken:ep pad:warm@-2/3 call:clarinet@-3/2
+A : Fmaj9|Dm9|Bbmaj9|C7sus|Am7|Dm9|Gm9|C7sus|Fmaj9|Dm9|Bbmaj9|A7sus|Dm9|Bbm6|Fmaj9|C7sus
+ep+1: E4C2|F4A2|D4F2|G6|c4G2|A4F2|B3AG2|F6|E4C2|F4c2|d4A2|E6|F4A2|G4_D2|E6|D6
+~ broken:nylon@-1 pad:warm@-1/3 bass:fretless@-3 call:clarinet@-6/4
+B : Bbmaj9|C|Am7|Dm9|Gm9|C7sus|Fmaj9|Fmaj9
+cello: D4F2|G4E2|C4E2|F6|B4A2|G4F2|E6-|E6
+~ broken:ep pad:slow@-1/3 bass:fretless@-2
+A' : &A
+vibes: &A
+cello@-3: A,6|D6|A,6|F6|E6|C6|D6|B,6|A,6|A,6|F6|D6|A,6|F6|A,6|B,6
+~ broken:ep pad:slow/3 bass:fretless@-2
+O -2 r30 : Bbmaj7|Bbm6|Fmaj9|Fadd9
+ep+1: D4F2|_D4G2|A6-|A6
+~ broken:ep@-1 pad:warm@-1/3 call:clarinet@-6/4
+
+// All the leaves in the table. Everyone has come.
+== Fireside Door 19 - Great Hall ; D ; 60 ; 6
+I -2 : Dmaj9|A/C#|Bm9|A7sus
+~ roll:piano pad:warm@-2/3
+A : Dmaj9|A/C#|Bm9|F#m7|Gmaj9|D/F#|Em9|A7sus|Dmaj9|A/C#|Bm9|F#m7|Gmaj9|Gm6|Dmaj9|A7sus
+clarinet: F2F3G|A4E2|D2D3F|A4c2|B2B3A|F4D2|G3FE2|D6|F2F3A|e4c2|d2d3B|A4c2|B2B3d|_B4G2|A6|G6
+~ roll:piano@-1 pad:warm@-1/3 bass:fretless@-3
+B : Bbmaj7|F/A|Gm9|Dmaj9/F#|Bbmaj7|C|Em7|A7sus
+horn: _B,4D2|=C4=F2|_B,4A,2|E6|D4=F2|G4E2|D4B,2|E6
+~ pad:slow/3 bass:cello roll:ep@-1
+A' : &A
+cello: &A
+vibes@-3: a6|e6|f6|a6|f6|a6|b6|g6|a6|c6|f6|a6|f6|g6|f6|e6
+~ broken:ep pad:slow@1/3 bass:fretless@-1
+O -2 r30 : Gmaj7|Gm6|Dmaj9|Dadd9
+clarinet: B2B3d|_B4G2|A6-|A6
+~ roll:piano@-1 pad:warm@-1/3
+
+// The snow fort in the garden, by lamplight, with nobody in it.
+== Fireside Door 20 - Snowman Siege ; Bb ; 60 ; 8
+I -2 : Gm9|Ebmaj9|Gm9|Ebmaj9
+~ broken:ep pad:warm@-2/3 fall:musicbox@-4/4
+A : Gm9|Ebmaj9|Bbmaj9|F7sus|Cm9|Gm7|Ebmaj9|F7sus
+nylon: G6A2|B4d4|F4D2C2|G8|E4G2d2|B4d4|G4F2D2|F8
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3
+B : Ebmaj9|F|Dm7|Gm9|Ebmaj9|F7sus|Bbmaj9|D7sus
+clarinet: G4B2d2|c6A2|A4F2D2|A8|G4B4|c4e4|d8|c8
+~ broken:nylon pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: &A
+vibes@-3: d8|d8|a8|b8|b8|f8|d8|e8
+~ broken:ep pad:slow/3 bass:fretless@-2 fall:musicbox@-6/4
+O -2 r30 : Ebmaj7|Ebm6|Bbmaj9|Bbadd9
+nylon: G4B4|_G4B4|F8-|F8
+~ broken:ep pad:warm@-1/3
+
+// Up the ladder with the garlands. Pass me the next one.
+== Fireside Door 21 - Garland Climb ; G ; 66 ; 6
+I -2 : Gmaj9|Cmaj9|Gmaj9|Cmaj9
+~ wave:nylon@1/012321 pad:warm@-3/3
+A : Gmaj9|D/F#|Em7|Bm7|Cmaj9|G/B|Am9|D7sus|Gmaj9|D/F#|Em7|Bm7|Cmaj9|Cm6|Gmaj9|D7sus
+vibes: D2G2B2|A4D2|E2G2B2|F6|G2B2d2|d4B2|c2A2E2|G6|D2G2B2|A4d2|B2e2g2|f6|e2d2B2|_e4c2|B6|A6
+~ wave:nylon@-1/012321 pad:warm@-1/3 bass:fretless@-3
+B : Ebmaj7|F|Gmaj9|Em9|Ebmaj7|F|Am7|D7sus
+clarinet: G4_B2|A4c2|B6|G6|G4_B2|c4A2|G4E2|A6
+~ pad:slow/3 bass:fretless@-1 broken:ep
+A' : &A
+cello: &A
+musicbox@-3: b6|f6|b6|d'6|b6|g6|g6|a6|b6|f6|b6|d'6|b6|g6|f6|g6
+~ wave:nylon/012321 pad:slow/3 bass:fretless@-2
+O -2 r30 : Cmaj7|Cm6|Gmaj9|Gadd9
+vibes: E2G2B2|_e4c2|d6-|d6
+~ wave:nylon@-1/012321 pad:warm@-1/3
+
+// The box with the glass baubles. Each has the whole room in it.
+== Fireside Door 22 - Bauble Drift ; Ab ; 58 ; 6
+I -2 : Abmaj9|Dbmaj9|Abmaj9|Dbmaj9
+~ fig:vibes@-1/0--1-2 pad:warm@-2/3
+A : Abmaj9|Dbmaj9|Cm7|Fm9|Bbm9|Eb7sus|Abmaj9|Eb7sus|Abmaj9|Dbmaj9|Cm7|Fm9|Dbmaj9|Dbm6|Abmaj9|Eb7sus
+musicbox: g4e2|c'4a2|b4g2|a6|f4d2|a4b2|g6|a6|g4e2|c'4e'2|b4g2|c'6|a4f2|_f4a2|g6|f6
+~ fig:vibes@-4/0--1-2 pad:warm@-1/3 bass:fretless@-3
+B : Dbmaj9|Cm7|Bbm9|Abmaj9|Dbmaj9|Cm7|Bbm7|Eb7sus
+cello: F4A2|G4E2|D3EF2|C6|F4A2|B4G2|F4D2|E6
+~ broken:ep pad:slow@-1/3 bass:fretless@-2
+A' : &A
+clarinet: G4E2|c4A2|B4G2|A6|F4D2|A4B2|G6|A6|G4E2|c4e2|B4G2|c6|A4F2|_F4A2|G6|F6
+ooh@-4: e6|f6|g6|c6|f6|d6|e6|d6|e6|f6|g6|c6|f6|b6|e6|d6
+~ broken:nylon pad:slow/3 bass:fretless@-2 drops:musicbox@-5/1
+O -2 r30 : Dbmaj7|Dbm6|Abmaj9|Abadd9
+musicbox: c'4a2|_f4a2|g6-|g6
+~ fig:vibes@-3/0--1-2 pad:warm@-1/3
+
+// One last run down the hill, in the blue light, and then really home.
+== Fireside Door 23 - Sleigh Run ; F ; 80 ; 8
+I -2 : Fmaj9|Fmaj9|Dm9|Dm9
+~ wave:ep/43210123 pad:warm@-3/3
+A : Fmaj9|Fmaj9|C/E|C/E|Dm9|Dm9|Am7|Am7|Bbmaj9|Bbmaj9|F/A|F/A|Gm9|Bbm6|Fmaj9|C7sus
+clarinet: a8-|a4g2f2|g8-|g4e2c2|f8-|f4e2d2|e8-|e4c2A2|d8-|d4c2B2|c8-|c4A2F2|B8|_d4B4|A8|G8
+~ wave:ep@-1/43210123 pad:warm@-1/3 bass:fretless@-2
+B : Bbmaj9|C|Am7|Dm9|Gm9|C7sus|Fmaj9|F9sus
+nylon: d4f4|e4g4|c4e4|a8|B4d4|g4f4|e8|G8
+~ pad:slow/3 bass:fretless@-1 broken:ep
+A' : &A
+cello: A8-|A4G2F2|G8-|G4E2C2|F8-|F4E2D2|E8-|E4C2A,2|D8-|D4C2B,2|C8-|C4A,2F,2|B,8|_D4B,4|A,8|G,8
+vibes@-3: c'8|c8|c'8|c8|a8|a8|g8|g8|f8|f8|a8|c8|f8|f8|e8|f8
+~ wave:ep/43210123 pad:slow@1/3 bass:fretless@-1
+O -2 r35 : Bbmaj7|Bbm6|Fmaj9|Fadd9
+clarinet: d4f4|_d4f4|c8-|c8
+~ wave:ep@-1/43210123 pad:warm@-1/3
+
+// In dulci jubilo, around the tree, with the big lamp switched off.
+== Fireside Door 24 - The Great Fir ; G ; 66 ; 6
+I -2 : Gmaj9|Cmaj7/G|Gmaj9|D7sus
+~ broken:ep pad:warm@-2/3 drops:musicbox@-4/1
+A : G|G G C|G G C|G/B|Em7|G G C|G G C|G/B|G G C|D7|G G D|Em7|D|G G D|Em Em D|Gmaj9
+musicbox: {In Dulci Jubilo 2-17}
+~ broken:ep@-2 pad:warm@-1/3 bass:fretless@-3
+B : Ebmaj7|F|Gmaj9|Em9|Ebmaj7|F|Am7|D7sus
+cello: _B,4D2|A,4C2|F6|D6|_B,4_E2|C4=F2|E4G2|A6
+~ pad:slow/3 bass:contra broken:nylon
+A' 0.5 : &A
+clarinet: {In Dulci Jubilo 2-17}
+cello@-2: D6|D4E2|D4E2|D6|B,6|D4E2|D4E2|D6|D4E2|C6|B,4A,2|B,6|A,6|B,4A,2|G,4A,2|D6
+~ broken:ep pad:slow@1/3 bass:fretless@-1
+C 0 : C|D|G|D|Em7|D7|Gmaj9|Gmaj9
+vibes: {In Dulci Jubilo 26-33}
+~ broken:ep pad:slow/3 bass:fretless@-2 guide:cello@-3
+O -2 r30 : Cmaj7|Cm6|Gmaj9|Gadd9
+musicbox: e4g2|_e4g2|d6-|d6
+~ broken:ep@-1 pad:warm@-1/3
+
+// Late in the evening. The paper is swept up, the children are asleep, and nobody wants to go to bed.
+== Fireside Door 25 - Christmas Day ; Db ; 56 ; 6
+I -2 : Dbmaj9|Gbmaj9|Dbmaj9|Ab7sus
+~ roll:piano@-1 pad:warm@-2/3
+A : Dbmaj9|Bbm9|Gbmaj9|Ab7sus|Fm7|Bbm9|Ebm9|Ab7sus|Dbmaj9|Bbm9|Gbmaj9|Fm7|Ebm9|Gbmaj9|Dbmaj9|Ab7sus
+piano: A4F2|D4F2|B3AG2|A6|c4A2|F4A2|G3FE2|D6|A4F2|D4f2|e3dB2|c6|B3AG2|F4B2|A6|G6
+~ broken:piano@-3 pad:warm@-1/3 bass:fretless@-3
+B : Gbmaj9|Fm7|Ebm9|Dbmaj9|Gbmaj9|Fm7|Ebm7|Ab7sus
+cello: B,4D2|C4A,2|G,3A,B,2|F6|B,4D2|A4F2|G4E2|D6
+~ broken:ep pad:slow@-1/3 bass:fretless@-2
+A' : &A
+clarinet: &A
+vibes@-3: f6|f6|d6|d6|e6|c6|b6|b6|f6|a6|b6|e6|f6|d6|f6|e6
+~ broken:ep pad:slow/3 bass:fretless@-2 drops:musicbox@-6/1
+C -1 : Dbmaj9|Bbm9|Gbmaj9|Ab7sus|Dbmaj9|Dbmaj9
+musicbox: {Way Home 1-4}|A6-|A6
+~ broken:ep@-2 pad:warm@-1/3 bass:fretless@-4
+O -3 r35 : Gbmaj7|Gb6|Dbmaj9|Dbadd9
+piano: B4d2|B4d2|A6-|A6
+~ roll:piano@-1 pad:warm@-1/3

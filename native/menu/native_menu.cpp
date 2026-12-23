@@ -29,6 +29,8 @@
 #include "core/play_styles.hpp"
 #include "core/choices.hpp"
 #include "core/score_guard.hpp"
+#include "core/leaderboard_guard.hpp"
+#include "gameplay/pit_rescue.hpp"
 #include "anim/santa_skin.hpp"
 #include "menu/front.hpp"
 #include "rendering/portraits.hpp"
@@ -798,15 +800,16 @@ void Close(bool save);
 void StartPlay();
 void StartLongNight();
 int SetRowOf(int which);
+std::vector<std::wstring> SetNames();   // in the order of the rows
 const wchar_t* SetInfo(int which);
 void OpenGroup(int group);
 bool CanChooseForBoth();   // co-op: together, leading, and in the menus
 void CoopChoose();
-// Soundtrack help lines for the three curated carol collections.
-const wchar_t* const kCarolsHelp = L"Starlight Carols: warm, varied arrangements by chapter, Homeward & Machinations (music box, clockwork, chamber, folk, waltz, sleigh).";
-const wchar_t* const kWinterHelp = L"Nocturne Carols: calm, mysterious minor-mode night arrangements with harmonic tension and subtle percussion.";
-const wchar_t* const kFiresideHelp = L"Fireside Carols: rich holiday classics in 6 vintage styles (horn waltz, baroque, Rhodes, toyshop, crescendo, sparkle).";
-const wchar_t* const kCarolsMissing = L"The carol files are missing. Run the mod's installer again to bring them back.";
+// The three soundtracks of the mod's own.
+const wchar_t* const kCarolsHelp = L"Wonder and hope: harp, flute and soft voices. Every level has its own piece.";
+const wchar_t* const kWinterHelp = L"Longing and mystery: low bells, cello and glassy echoes. Every level has its own piece.";
+const wchar_t* const kFiresideHelp = L"Comfort and memories: soft piano, warm strings and a music box. Every level has its own piece.";
+const wchar_t* const kCarolsMissing = L"The music files are missing. Run the mod's installer again to bring them back.";
 
 // v40: the first page's Difficulty; v74: also on the Play screen.
 Row Difficulty(core::ModConfig& c) {
@@ -836,17 +839,28 @@ Row Difficulty(core::ModConfig& c) {
 // v97: the extra chapter chosen on Play Blizzard (0: one of the original ones).
 int PlayId() {
     namespace rd = scit::random;
-    static const int base[] = { -1, rd::kNewHard, 0, rd::kHard2, rd::kHome, rd::kMachinations, rd::kRosso };   // by set: see UseLevels
-    const int set = std::clamp(g_playSet, 0, 6);
+    static const int base[] = { -1, -1, -1, -1, rd::kHome, -1, rd::kRosso, -1, rd::kAdvent };   // by set: see UseLevels
+    const int set = std::clamp(g_playSet, 0, 8);
     return base[set] < 0 ? 0 : base[set] + g_playChapter + 1;
 }
-int ChaptersIn(int set) { return set == 6 ? 6 : 5; }   // Rosso's Easter levels are a sixth
-int LevelsIn(int id) { return scit::random::IsRosso(id) ? 5 - scit::random::FirstLevelOf(id) : 4; }
+// The twenty-fifth door of the calendar is there once the other twenty-four are finished.
+bool g_shotDoors = false;   // the developer's picture
+bool LastDoorOpen() {
+    if (g_shotDoors) return true;
+    for (int id = scit::random::kAdvent + 1; id <= scit::random::kAdvent + 6; ++id)
+        for (int l = 1; l <= 4; ++l) if (!(gameplay::modes::MedalsOf(id, id - scit::random::kAdvent, l).won & gameplay::modes::kFinished)) return false;
+    return true;
+}
+int ChaptersIn(int set) {   // Rosso's Easter levels are a sixth
+    if (set != 8) return set == 6 ? 6 : 5;
+    return LastDoorOpen() ? 7 : 6;
+}
+int LevelsIn(int id) { return 5 - scit::random::FirstLevelOf(id); }
 void LaunchBlizzard(){
     // Inside the game's own handling of the click, as the main menu's button did it before v68: started a
     // frame later from the mod's frame hook, the game took the command and no level came (the user's log).
     { char b[64]; std::snprintf(b, sizeof b, "Blizzard: level %d-%d chosen", g_playChapter + 1, g_playLevel + 1); Log(b); }
-    UseLevels(std::clamp(g_playSet, 0, 6));   // v75: with what tells Towers from Remix
+    UseLevels(std::clamp(g_playSet, 0, 8));   // v75
     // v75: the mod's own levels are a chapter put in place in the sixth episode (as the chapter list does it);
     // before, the game's own chapter of that number was started whatever "Levels" said.
     namespace rc = gameplay::random_chapter;
@@ -995,7 +1009,7 @@ std::vector<Page> BuildPages() {
     {
         Page pg{ L"Play", {} };
         pg.rows.push_back(styleRow());
-        Row levels = Choice(L"Levels", { L"Original", L"Remixes", L"Towers", L"Journeys", L"Machinations", L"Homeward", L"Rosso Rabbit" }, [&c] { return SetRowOf(c.chapter_levels); }, [](int i) { UseLevels(LevelSet(i)); });
+        Row levels = Choice(L"Levels", SetNames(), [&c] { return SetRowOf(c.chapter_levels); }, [](int i) { UseLevels(LevelSet(i)); });
         pg.rows.push_back(HelpFn(levels, [&c] { return std::wstring(SetInfo(c.chapter_levels)); }));
         pg.rows.push_back(Difficulty(c));
         pg.rows.push_back(ViewRow(c));
@@ -1287,15 +1301,7 @@ std::vector<Page> BuildPages() {
 
         {   // v68: which level Blizzard starts in (the main menu's Blizzard button). Every level is open.
             Page play{ L"Play Blizzard", {} };
-            play.rows.push_back(HelpEach(Choice(L"Levels", { L"Original", L"Remixes", L"Towers", L"Journeys", L"Machinations", L"Homeward", L"Rosso Rabbit" }, [] { return SetRowOf(g_playSet); }, [](int i) { g_playSet = LevelSet(i); }),
-                                         [] { return SetRowOf(g_playSet); },
-                                         { L"The game's own 20 levels.",
-                                           L"The mod's Remixes: the original levels, longer and harder.",
-                                           L"The mod's Towers: tall, hard versions of the chapters.",
-                                           L"The mod's Journeys: long, narrow levels.",
-                                           L"Machinations: hard jumps across rooftops, gears and swinging platforms, and a fight at every second corner.",
-                                           L"The mod's Homeward: the final journey home, ending under a gray storm sky.",
-                                           L"The levels of Rosso Rabbit in Trouble, with his own creatures. Chapter 6 has the three Easter levels." }));
+            play.rows.push_back(HelpFn(Choice(L"Levels", SetNames(), [] { return SetRowOf(g_playSet); }, [](int i) { g_playSet = LevelSet(i); }), []() -> std::wstring { return SetInfo(g_playSet); }));
             play.rows.push_back(HelpFn(Row{ L"Chapter", [] { return std::to_wstring(g_playChapter + 1); }, [](int d) { const int n = ChaptersIn(g_playSet); g_playChapter = (std::min(g_playChapter, n - 1) + d + n) % n; } },
                                        []() -> std::wstring {   // v97: its name, and whether it can be played already
                                            const int id = PlayId();
@@ -1628,15 +1634,13 @@ std::vector<Page> BuildPages() {
         Page pg{ L"Sound", {} };
         Row track = Choice(L"Soundtrack",
                            { L"Original OST", L"Classic 2002 OST", L"Classic + Original", L"Christmas MIDI", L"Everything", L"Custom folder",
-                             L"Starlight Carols", L"Nocturne Carols", L"Fireside Carols" },
+                             L"Starlight", L"Nocturne", L"Fireside" },
                            [&c] { return c.music_source; },
                            [&c](int i) { audio::music::EndPreview(); c.music_source = i; });
         auto empty = [&c] { return c.music_source != 0 && audio::music::TrackCount(c.music_source) == 0; };
         track.dynLabel = [empty] { return std::wstring(empty() ? L"Soundtrack: no files" : L"Soundtrack"); };
         track.help = [&c, empty]() -> std::wstring {
-            if (!empty() && c.music_source == 6) return std::wstring(kCarolsHelp) + L"  (" + std::to_wstring(audio::music::TrackCount(6)) + L" tracks)";
-            if (!empty() && c.music_source == 7) return std::wstring(kWinterHelp) + L"  (" + std::to_wstring(audio::music::TrackCount(7)) + L" tracks)";
-            if (!empty() && c.music_source == 8) return std::wstring(kFiresideHelp) + L"  (" + std::to_wstring(audio::music::TrackCount(8)) + L" tracks)";
+            if (!empty() && audio::music::IsCuratedCarol(c.music_source)) return c.music_source == 6 ? kCarolsHelp : c.music_source == 7 ? kWinterHelp : kFiresideHelp;
             if (!empty() && c.music_source == 0) return L"The Steam game's shipped soundtrack.";
             if (!empty() && c.music_source == 1) return L"The original 2002 game soundtrack  (" + std::to_wstring(audio::music::TrackCount(1)) + L" tracks).";
             if (!empty()) return L"Plays in menus and levels. Tracks resume where they stopped  (" + std::to_wstring(audio::music::TrackCount(c.music_source)) + L" tracks).";
@@ -2128,21 +2132,21 @@ void NextRossoChapter() {
     Log("on to %s", gameplay::random_chapter::IdText(next).c_str());
 }
 
-// ---- v41: which levels the chapters are. Asked before New Game; chapter_levels 0 original, 1 Towers, 2 Remixes, 3 Journeys, 4 Homeward, 5 Machinations. ----
-const wchar_t* SetName(int which) { if (core::kDefinitive) return which == 6 ? L"Rosso Rabbit in Trouble" : which == 7 ? L"Santa Claus in Trouble (Classic)" : which == 8 ? L"Santa Claus in Trouble... Again" : L"Santa Claus in Trouble (HD)"; return which == 6 ? L"Rosso Rabbit" : which == 5 ? L"Machinations" : which == 4 ? L"Homeward" : which == 1 ? L"Towers" : which == 3 ? L"Journeys" : which == 2 ? L"Remixes" : L"Original"; }
+// ---- v41: which levels the chapters are. Asked before New Game; chapter_levels 0 original, 4 The Long Way Home, 6 Rosso Rabbit, 8 the Advent calendar. ----
+const wchar_t* SetName(int which) { if (core::kDefinitive) return which == 6 ? L"Rosso Rabbit in Trouble" : which == 7 ? L"Santa Claus in Trouble (Classic)" : which == 8 ? L"Santa Claus in Trouble... Again" : L"Santa Claus in Trouble (HD)"; return which == 8 ? L"Advent Calendar" : which == 6 ? L"Rosso Rabbit" : which == 4 ? L"The Long Way Home" : L"Original"; }
 const wchar_t* SetInfo(int which) {
     if (core::kDefinitive)
         return which == 6 ? L"Rosso's own adventure: spring meadows, high trees and deep holes, with his three Easter levels as an extra chapter."
              : which == 8 ? L"The twelve levels of the second game, as they stand in the HD game: three chapters, one after the other."
              : which == 7 ? L"The ten levels Santa's first game had in 2002, rebuilt for the HD game. Short, simple and just as they were."
                           : L"The new levels of Santa Claus in Trouble HD: five chapters, from quiet woods to the big city.";
-    return which == 5 ? L"Hard platforming across roofs and towers. Time your jumps between moving machines."
+    return which == 8 ? L"An Advent calendar of levels, with a new idea behind every door."
          : which == 6 ? L"The levels of Rosso Rabbit in Trouble: meadows, giant trees and old walls, with his own creatures."
-         : which == 4 ? L"The final chapter: Santa's sendoff across houses, towers, gears and combat under a gray sky."
-         : which == 1 ? L"Open levels, built upwards." : which == 3 ? L"Narrow paths through forest, town and more."
-         : which == 2 ? L"The original levels, longer and harder." : L"The game's own levels.";
+         : which == 4 ? L"Santa's way home in five chapters, from sunset to Christmas morning."
+         : L"The game's own levels.";
 }
-int SetRowOf(int which) { for (int i = 0; i < kSetRows; ++i) if (LevelSet(i) == which) return i; return 0; }
+std::vector<std::wstring> SetNames() { std::vector<std::wstring> v; for (int i = 0; i < kLevelSets; ++i) v.push_back(!core::kDefinitive && LevelSet(i) == 8 ? L"Advent" : !core::kDefinitive && LevelSet(i) == 4 ? L"The Way Home" : SetName(LevelSet(i))); return v; }   // (a row's value is short)
+int SetRowOf(int which) { for (int i = 0; i < kLevelSets; ++i) if (LevelSet(i) == which) return i; return 0; }
 
 bool Shows(int page) {   // a page with at least one row to show
     for (Row& r : Pages()[size_t(page)].rows) if (!r.visible || r.visible()) return true;
@@ -2230,7 +2234,7 @@ ListView HubList() {
 }
 bool PickingLevel(){return g_view==View::Campaign || g_view==View::Chapter || g_view==View::Stage;}
 int CampaignId(int chapter){
-    static constexpr int base[]={0,10,0,20,30,scit::random::kMachinations,scit::random::kRosso};
+    static constexpr int base[]={0,0,0,0,scit::random::kHome,0,scit::random::kRosso,0,scit::random::kAdvent};
     if(!g_playSet)return 0;
     const int id=base[g_playSet]+chapter;
     return scit::random::HardExists(id)?id:0;
@@ -2241,7 +2245,7 @@ ListView LevelList(){
     ListView l;
     if(g_view==View::Campaign){
         l.title=L"Play Blizzard";
-        for(int i=0;i<kSetRows;++i){
+        for(int i=0;i<kLevelSets;++i){
             l.names.push_back(SetName(LevelSet(i)));
             l.helps.push_back(SetInfo(LevelSet(i)));
         }
@@ -2261,7 +2265,7 @@ ListView LevelList(){
         const auto* original = !g_playSet ? GameString(kStrChapter1 + c - 1) : nullptr;
         l.title=original ? *original : id ? rc::HardChapterName(id) : L"Chapter "+std::to_wstring(c);
         for(int i=1;i<=LevelsIn(id);++i){
-            const int place=scit::random::IsRosso(id)?scit::random::FirstLevelOf(id)+i-1:i;
+            const int place=scit::random::FirstLevelOf(id)+i-1;
             auto number=std::to_wstring(c)+L"-"+std::to_wstring(i);
             auto name=id>10?rc::HardStageName(id,place):L"Level "+number;
             l.names.push_back(id>10?number+L"  "+name:name);
@@ -2384,8 +2388,8 @@ void Refresh() {
     bool moreAbove = false, moreBelow = false;   // v91
     std::vector<int> order;
     for (int i = 0; i < kSetRows; ++i) {
-        ShowElem(kSet0 + i, sets);
-        if (sets) { SetText(kSet0 + i, SetName(LevelSet(i))); order.push_back(kSet0 + i); }
+        ShowElem(kSet0 + i, sets && i < kLevelSets);
+        if (sets && i < kLevelSets) { SetText(kSet0 + i, SetName(LevelSet(i))); order.push_back(kSet0 + i); }
     }
     for(int i=0;i<4;++i) ShowElem(kStage0+i,false);
     ShowElem(kFrameStages,g_view==View::Stage);
@@ -2473,7 +2477,7 @@ void Refresh() {
 std::wstring PlayHelp(int f);
 std::wstring HelpText(int f) {
     if (g_view == View::Levels || g_view == View::Games || ((PlayPage() || CastPage() || LobbyPage()) && f >= kCard0)) return PlayHelp(f);
-    if (g_view == View::Sets) return f >= kSet0 && f < kSet0 + kSetRows ? SetInfo(LevelSet(f - kSet0)) : L"";
+    if (g_view == View::Sets) return f >= kSet0 && f < kSet0 + kLevelSets ? SetInfo(LevelSet(f - kSet0)) : L"";
     if (IsList()) {
         const int i = f - ListBase();
         return i >= 0 && i < int(g_list.helps.size()) ? g_list.helps[size_t(i)] : std::wstring(L"Every setting applies at once and is saved when you leave.");
@@ -2862,7 +2866,7 @@ void DressChapters(bool now = false, bool first = false) {
     static std::wstring shown[7];
     uint8_t* w = ChapterWindow();
     if (!w || (!now && ((*reinterpret_cast<uint32_t*>(w + 4) & 1) || LevelWindow(w)))) { last = -1; return; }   // behind the level window they are locked
-    const int which = std::clamp(Cfg().chapter_levels, 0, core::kDefinitive ? 8 : 6);
+    const int which = std::clamp(Cfg().chapter_levels, 0, 8);
     const bool fresh = now || last != which;
     if (!fresh && Now() - at < 0.25) return;
     at = Now();
@@ -2926,7 +2930,7 @@ std::wstring HdNameNow();   // the Definitive edition: the HD game's level being
 void __fastcall NumberThunk(void* names, void*, int idx, const std::wstring* s) {
     int l = 0;
     if (const int hard = HardPlaying(l); hard && scit::random::IsNewHard(hard)) {
-        const std::wstring own = (scit::random::IsRosso(hard) ? L"" : *s + L": ") + gameplay::random_chapter::HardStageName(hard, l);
+        const std::wstring own = (scit::random::IsRosso(hard) ? L"" : scit::random::IsAdvent(hard) ? L"Door " + std::to_wstring(scit::random::AdventDoor(hard, l)) + L": " : *s + L": ") + gameplay::random_chapter::HardStageName(hard, l);
         NamesText(names, idx, &own);
         return;
     }
@@ -2981,7 +2985,7 @@ void NameLevel() {
     const bool first = l == 1;
     if (e != wasE || l != wasL || p != wasP) {
         wasE = e; wasL = l; wasP = p;
-        due = old || core::kDefinitive || (hard && (!first || scit::random::IsNewHard(hard)));   // Remix levels have the chapter's name only
+        due = old || core::kDefinitive || (hard && (!first || scit::random::IsNewHard(hard)));
         since = Now();
     }
     if (!due || (!hard && !old && !core::kDefinitive) || Now() - since < 0.2) return;
@@ -3013,7 +3017,7 @@ void DressLevels(uint8_t* p, int hard, int episode) {   // v31
     }
 }
 
-// The chapter window's own commands. With Hard or Remix chosen, a chapter opens the game's level window as episode 6,
+// The chapter window's own commands. With levels of the mod chosen, a chapter opens the game's level window as episode 6,
 // under its own name and with all four levels open; picking one puts that chapter's files in place and goes on as ever.
 using PFN_WinCmd = bool(__fastcall*)(void*, void*, int, int, int);
 PFN_WinCmd g_realNewGameCmd = nullptr;
@@ -3061,7 +3065,7 @@ bool __fastcall HookNewGameCmd(void* win, void* edx, int a, int cmd, int param) 
                 WinText(p, kPickTitle, rc::HardChapterName(id));
                 for (int i = 0; i < 4; ++i) { WinElem(p, kPickLevel0 + i, -1, 1); WinElem(p, kPickLock0 + i, 0, -1); }
                 DressLevels(p, id, 0);
-                TrimLevels(p, scit::random::IsRosso(id) ? scit::random::FirstLevelOf(id) : 1);
+                TrimLevels(p, scit::random::FirstLevelOf(id));
             }
             Log("Chapter selection: %s, which level?", rc::IdText(id).c_str());
             return r;
@@ -3297,7 +3301,7 @@ void GoBack() {
 }
 
 bool HubCommand(int i) {
-    if (g_view == View::Sets) { if (i >= 0 && i < kSetRows) PickSet(i); return true; }
+    if (g_view == View::Sets) { if (i >= 0 && i < kLevelSets) PickSet(i); return true; }
     if (!IsList() || i < 0 || i >= int(g_list.names.size())) return true;
     switch (g_view) {
     case View::Campaign:
@@ -3413,7 +3417,7 @@ void AddButtonToFocusOrder() {
     static const char* lists[4][16];
     if(Combined())sites[0].own={"Blizzard"};
     if (!core::HasBlizzard(Cfg()) && sites[0].own.size() == 2) sites[0].own.pop_back();   // v64: no such button
-    if (FrontMode()) sites[0].own = { "Coop", "GoOn", "GoOnInfo" };
+    if (FrontMode()) sites[0].own = { "Coop", "GoOn", "GoOnInfo", "Extras", "ExtrasBack" };
     for (size_t i = 0; i < sites.size(); ++i) {
         const Site& s = sites[i];
         uint8_t* pn = game::Rva<uint8_t>(s.pushNames);
@@ -3488,6 +3492,7 @@ void TrackInput() {
     else if (mouse || key) g_usingPad = false;
 }
 
+int g_oldWanted = 0;                   // the classic level to start at the desktop's next update (StartWanted)
 #include "menu/front.inc"
 
 void RunRestart() {
@@ -3510,7 +3515,8 @@ void RunRestart() {
     snprintf(buf, sizeof buf, "%d-%d", e, l);
     Log("Restarting level %s", buf);
     gameplay::GameplayQol::Instance().OnLevelRestart();
-    GameCommand(kCmdPlayLevel, (e << 8) | l);
+    if (e) GameCommand(kCmdPlayLevel, (e << 8) | l);
+    else StartOld(l);
 }
 
 // ---- v16 menu tour: every screen of the window photographed once (menu_tour = true) ----
@@ -3731,9 +3737,9 @@ bool CheckCreatures() {
     if (kinds.empty()) {
         if (now - since < 3.0) return false;
         game::ForEachElement([](const game::Element& e) {
-            uint32_t tf = 0, id = 0;
+            uint32_t id = 0;
             if ((e.flags & 3u) || !(game::IsCreatureBehaviour(e.behaviour) || e.behaviour == 12)) return true;
-            if (!game::ReadU32(e.type + game::kTypeFlags, tf) || !(tf & (1u << 28)) || !game::ReadU32(e.type + game::kTypeId, id)) return true;
+            if (!game::IsCreatureType(e.type) || !game::ReadU32(e.type + game::kTypeId, id)) return true;
             for (const Kind& k : kinds) if (k.id == id) return true;
             kinds.push_back({ id, e.elem });
             return true;
@@ -3818,7 +3824,7 @@ void RunCheck() {
         if (std::getenv("SCIT_CHECK_PLATFORM") && id > 0) {   // the same level in the platform game, through its chapters
             SetCursorPos(4, 4);
             if (!Open(false, true)) return;
-            UseLevels(scit::random::IsRosso(id) ? 6 : scit::random::IsMachinations(id) ? 5 : id > 30 ? 4 : id > 20 ? 3 : id > 10 ? 1 : 2);
+            UseLevels(scit::random::IsAdvent(id) ? 8 : scit::random::IsRosso(id) ? 6 : 4);
             ground = true;
             state = 10;
             since = now;
@@ -3827,7 +3833,7 @@ void RunCheck() {
         if (id == 0 || id < -5 || level < 1 || level > 4 || (id > 0 && !rc::StartHard(id)) || !Open(false)) return;
         // Through the Play Blizzard page's own Start, pressed with the self-test's pad: a level only comes when it is
         // asked for inside the game's handling of a press.
-        g_playSet = id < 0 ? 0 : scit::random::IsRosso(id) ? 6 : scit::random::IsMachinations(id) ? 5 : id > 30 ? 4 : id > 20 ? 3 : id > 10 ? 1 : 2;
+        g_playSet = id < 0 ? 0 : scit::random::IsAdvent(id) ? 8 : scit::random::IsRosso(id) ? 6 : 4;
         g_playChapter = std::abs(id) % 10 - 1;
         g_playLevel = level - 1;
         SetCursorPos(4, 4);   // the pointer off the rows: where it rests it holds the focus
@@ -4386,6 +4392,10 @@ bool TestPad(WORD& buttons) {
 bool SwallowKeys() { return g_open || g_front || g_holdKeys.On(); }
 bool SwallowPad() { return g_open || g_front || g_holdPad.On(); }
 bool OwnsInput() { return g_front != 0 || g_frontHold; }
+bool OwnTitle() {
+    static const bool shot = [] { char b[16]{}; return GetEnvironmentVariableA("SCIT_UI_PREVIEW", b, sizeof b) && !strcmp(b, "title"); }();
+    return FrontMode() && (g_ownTitle || shot);
+}
 const front::View* FrontScreen() {
     if (!core::kDefinitive && FrontPreview()) return &g_view3;
     return g_front ? &g_view3 : nullptr;
@@ -4422,6 +4432,8 @@ int CastNow() { return core::kDefinitive ? PickNow() : 0; }
 int g_startWanted = 0;
 void StartWanted() {
     if (opt::g_apply) { opt::g_apply = false; opt::Send(opt::kApply); Log("Resolution, shadows, controller or language: set through the game's own options"); }
+    if (!g_wanted.empty()) { const auto all = std::move(g_wanted); g_wanted.clear(); for (const auto& [cmd, param] : all) GameCommand(cmd, param); }
+    if (g_oldWanted) { const int n = g_oldWanted; g_oldWanted = 0; if (!StartOld(n)) Log("Classic level %s could not be started", std::to_string(n).c_str()); }
     if (!g_startWanted) return;
     const int at = g_startWanted;
     g_startWanted = 0;
@@ -4581,10 +4593,9 @@ void OnFrame() {
     RunTour();
 }
 
-int LevelSet(int row) { static constexpr int k[kSetRows] = { 0, 2, 1, 3, 5, 4, 6 }; return k[std::clamp(row, 0, kSetRows - 1)]; }   // Original, Remixes, Towers, Journeys, Machinations, Homeward (the ending chapter), Rosso Rabbit
+int LevelSet(int row) { static constexpr int k[] = { 0, 8, 4, 6 }, old[] = { 0, 2, 1, 3, 5, 4, 6 }; return core::kDefinitive ? old[std::clamp(row, 0, 6)] : k[std::clamp(row, 0, 3)]; }   // Original, Advent Calendar, The Long Way Home, Rosso Rabbit
 void UseLevels(int which) {
     Cfg().chapter_levels = which;
-    if (which) Cfg().hard_new = which != 2;
 }
 
 std::vector<MenuText> AllTexts() {
@@ -4592,7 +4603,7 @@ std::vector<MenuText> AllTexts() {
     out.push_back({ MenuText::Help, kCarolsHelp });
     out.push_back({ MenuText::Help, kCarolsMissing });
     out.push_back({ MenuText::Help, kWinterHelp });
-    out.push_back({ MenuText::Value, L"Carols" });
+    out.push_back({ MenuText::Help, kFiresideHelp });
     const core::ModConfig saved = Cfg();
     out.push_back({ MenuText::Title, L"Mod Options" });
     out.push_back({ MenuText::Title, L"Choose your levels" });
@@ -4643,10 +4654,10 @@ std::vector<MenuText> AllTexts() {
         out.push_back({ MenuText::Help, L"Not imported yet: run definitive-import.exe with your copy of Rosso Rabbit in Trouble." });
         Cfg() = saved;
     }
-    for (int i = 0; i < kSetRows; ++i) { out.push_back({ MenuText::List, SetName(i) }); out.push_back({ MenuText::Title, SetName(i) }); out.push_back({ MenuText::Help, SetInfo(i) }); }
+    for (int k = 0; k < kLevelSets; ++k) { const int i = LevelSet(k); out.push_back({ MenuText::List, SetName(i) }); out.push_back({ MenuText::Title, SetName(i) }); out.push_back({ MenuText::Help, SetInfo(i) }); }
     out.push_back({ MenuText::Title, kMerryChristmas });
     out.push_back({ MenuText::List, ChapterRow(0) });
-    for (int id : { 1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 31, 32, 33, 34, 35, 51, 52, 53, 54, 55, 71, 72, 73, 74, 75, 76 }) {
+    for (int id : { 31, 32, 33, 34, 35, 71, 72, 73, 74, 75, 76 }) {
         if (!scit::random::HardExists(id)) continue;
         out.push_back({ MenuText::List, gameplay::random_chapter::HardChapterName(id) + L" (failed)" });
         for (int l = 1; l <= 4; ++l) {

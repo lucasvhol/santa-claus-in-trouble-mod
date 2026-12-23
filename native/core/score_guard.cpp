@@ -14,7 +14,7 @@ namespace scit::core::score_guard {
 namespace {
 
 using diagnostics::LogLevel;
-constexpr int kModEpisode = 6;   // Towers, Journeys and Remix play as episode 6
+constexpr int kModEpisode = 6;   // the mod's own levels play as episode 6
 
 bool g_tainted = false, g_tried = false;
 double g_nextTry = 0;

@@ -45,7 +45,7 @@ bool ReadV(const uint8_t* p, V& v) {
 }
 void WriteV(uint8_t* p, V v) { game::WriteF(p, v.x); game::WriteF(p + 4, v.y); game::WriteF(p + 8, v.z); }
 uint32_t IdOf(const uint8_t* type) { uint32_t id = 0; return game::ReadU32(type + game::kTypeId, id) ? id : 0; }
-bool Animated(const uint8_t* type) { uint32_t f = 0; return game::ReadU32(type + game::kTypeFlags, f) && (f & (1u << 28)); }
+bool Animated(const uint8_t* type) { return game::IsCreatureType(type); }
 
 // The rate its current animation plays at: x the rate in elements.txt.
 void SetRate(uint8_t* elem, const uint8_t* type, float k) {

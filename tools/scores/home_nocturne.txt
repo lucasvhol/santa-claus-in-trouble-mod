@@ -1,0 +1,346 @@
+// Nocturne for The Long Way Home: he is alone with the road. The way-home melody in the minor, until Home at Last turns it to the light.
+// 11 and 20 are in samples.py.
+
+// The clock strikes for the last time tonight. A goodbye that breaks off.
+== Nocturne Home 01 - Clock Tower Square ; Gm ; 58 ; 6
+I -1 : Gm|Gm|Gm|Gm
+~ toll:tubular/1.G, tick:wood/2 drone:contra
+A : Gm|Ebmaj7|Cm9|Dsus4|Gm/Bb|Ebmaj7|Am7b5|D7|Gm|Bb/F|Ebmaj7|Cm7|Gm/D|Am7b5|Dsus4|D
+cello: {Way Home 1-2}|D6-|D6|{Way Home 1-2}|C4E2|D6|{Way Home 1-2}|e4d2|c4B2|B4G2|E4C2|D6-|D6
+~ toll:tubular@-3/4.G, pad:bowed@-1/3 bass:contra roll:harp@-1 tick:wood@-2/2
+B : Ebmaj7|F|Dm7|Gm|Ebmaj7|F|Cm7|D7sus|D7
+english: G4B2|c4A2|F4A2|B6|G4B2|c4d2|e4G2|G6|^F6
+~ pad:slow/3 bass:contra wave:harp@-1
+A' 1 : &A
+viola: &A
+ooh@-2: d6|g6|g6|a6|d6|g6|a6|a6|b6|b6|g6|g6|g6|e4c2|d6|d6
+~ pad:slow@1/3 bass:contra@1 roll:harp toll:tubular@-3/4.G, drops:crystal@-6/2
+O -3 r25 : Gm|Ebmaj7/G|Gm|Gm|G5
+cello: {Way Home 1-2}|D6-|D6|z6
+~ toll:tubular/1.G, tick:wood@-1/2 drone:contra
+
+// Sails turning against the last light; the same four chords, always one step further round.
+== Nocturne Home 02 - Old Windmill ; Bm ; 66 ; 6
+I -2 : Bm|Em/B|Bm|F#m/B
+~ wave:harp/0123-1 pad:bowed@-2/3 drone:contra
+A : Bm|Em7|A7sus|Dmaj7|Gmaj7|C#m7b5|F#7sus|Bm|Bm/A|Em/G|A7sus|D/F#|Em9|C#m7b5|F#7sus|F#7
+viola: F4D2|G3FE2|D4E2|F6|B4F2|G4E2|E4F2|D6|F4D2|B3AG2|G4A2|F6|F4G2|E4G2|F6-|F4E2
+~ wave:harp@-1/0123-1 pad:slow@-1/3 bass:contra
+B : Gmaj7|D/F#|Em9|Bm|Gmaj7|D/F#|C#m7b5|F#7
+horn: B,4D2|A,4F2|G4F2|D6|B,4D2|F4A2|G4E2|F6
+~ pad:bowed/3 bass:contra drops:crystal@-4/2 wind:sea@-7
+A' 1 : &A
+strings: &A
+clarinet@-1: B6|B6|A6|A6|B6|G6|B4c2|B6|d6|e6|e4c2|d6|B6|B6|B6|c6
+~ wave:harp@1/0123-1 pad:trem/3 bass:contra@1
+B' -1 : &B
+ooh: B4d2|A4f2|g4f2|d6|B4d2|f4a2|g4e2|f6
+~ pad:choir/3 bass:contra wave:harp@-1/0123-1
+O -3 r25 : Bm|Em/B|Bm|B5
+viola: F4D2|G6|F6-|F6
+~ wave:harp@-1/0123-1 pad:bowed@-1/3 drone:contra
+
+// The tree turns in five: a round for two voices who never catch each other.
+== Nocturne Home 03 - Turning Tree ; Dm ; 66 ; 10
+I -2 : Dm|Dm|Bbmaj7/D|Bbmaj7/D
+~ wave:harp@-1/0-2-1-3-1- drone:contra pad:halo@-3/3
+A : Dm9|Bbmaj7|Gm9|A7sus|Dm/F|Bbmaj7|Em7b5|A7
+clarinet: A4F2D4|F6D4|B4A2G4|A10|d4A2F4|B6A4|G4B2E4|^C10
+~ wave:harp@-1/0-2-1-3-1- pad:bowed@-1/3 bass:contra echo:celesta@-2/10
+B : Bbmaj7|C|Am7|Dm|Gm7|Em7b5|Asus4|A
+cello: D4F2B4|c6G4|A4G2E4|F10|G4B2d4|B6G4|A10-|A10
+~ pad:slow/3 bass:contra roll:harp@-1 drops:crystal@-4/3
+A' 1 : &A
+cello: &A
+ooh@-1: f10|d10|d10|e10|f10|f10|g10|e10
+~ wave:harp/0-2-1-3-1- pad:slow@1/3 bass:contra@1 echo:crystal@-3/10
+O -3 r25 : Dm|Bbmaj7/D|Dm|D5
+clarinet: A4F2D4|F10|D10-|D10
+~ wave:harp@-2/0-2-1-3-1- drone:contra pad:halo@-2/3
+
+// Below the fire on the hill lies the dark country he still has to cross.
+== Nocturne Home 04 - Beacon Hill ; F#m ; 56 ; 8
+I -1 : F#m|F#m|F#m|F#m
+horn: z2C2F4|A8|z2C2F4|G8
+~ drone:contra pad:bowed@-2/3
+A : F#m|Dmaj7|Bm9|C#7sus|F#m/A|Dmaj7|G#m7b5|C#7
+horn: z2C2F2A2|c6A2|F4D2C2|C8|z2F2A2c2|d4c2A2|B6D2|C8
+~ pad:slow@-1/3 bass:contra beat:timp@-3/x.....o. roll:harp@-2
+B : Dmaj7|A/C#|Bm9|F#m|Dmaj7|E|C#7sus|C#7
+cello: A4F2D2|C6E2|D4F2A2|c8|A4F2D2|G4B4|B8|^E8
+~ pad:slow@1/3 bass:contra@1 wave:harp@-1
+A' 0 : &A
+ooh: z2c2f2a2|c'6a2|f4d2c2|c8|z2f2a2c'2|d'4c'2a2|b6d2|c8
+horn@-1: F8|F8|D8|B,4C4|F8|F8|D8|C8
+~ pad:choir@-2/3 bass:contra wave:harp shim:crystal@-7/2
+O -3 r25 : F#m|Dmaj7/F#|F#m|F#5
+horn@-1: z2C2F4|A8|F8-|F8
+~ drone:contra pad:bowed@-1/3 beat:timp@-5/x.....o.
+
+// The light passes, and for a moment the whole bay is there. Then only the water under the ice.
+== Nocturne Home 05 - Lighthouse Bay ; Cm ; 50 ; 8
+I -1 : Cm|Cm|Abmaj7/C|Abmaj7/C
+~ shim:crystal@1/2 drone:contra wind:sea@-3 pad:halo@-3/3
+A : Cm9|Abmaj7|Fm9|G7sus|Cm/Eb|Abmaj7|Dm7b5|G7
+shaku: z4G4|c6B2|A4G2F2|G8|z4c4|e6c2|d4A2F2|=B8
+~ pad:bowed@-1/3 bass:contra wind:sea@-6 shim:crystal@-4/2
+B : Abmaj7|Eb/G|Fm9|Cm|Abmaj7|Bb|G7sus|G7
+cello: C4E2A2|G6E2|A4G2F2|E8|C4E2A2|B4d4|c8|=B8
+~ pad:slow/3 bass:contra roll:harp@-1 toll:tubular@-4/4
+A' : &A
+english: &A
+cello@-2: E8|E8|C8|D8|G8|G8|F8|D8
+~ pad:trem/3 bass:contra wave:harp@-1 wind:sea@-5 shim:crystal@-3/2
+O -2 r25 : Cm|Abmaj7/C|Cm|C5
+shaku@-1: z4G4|c8|G8-|G8
+~ shim:crystal@-1/2 drone:contra wind:sea@-4 pad:halo@-2/3
+
+// Under the ice: blue light without a source. The mushrooms hum.
+== Nocturne Home 06 - Mushroom Hall ; C# dor ; 63 ; 8
+I -2 : C#m|F#/C#|C#m|F#/C#
+~ fig:vibes@-1/0--2--1- drone:contra pad:space@-4/3
+A : C#m9|F#/C#|C#m9|F#/C#|Emaj7|F#|G#m7|C#m
+bottle: c4g4|f6c2|e4d2c2|c8|z2e2g2b2|a6f2|g4f2d2|e8
+~ fig:vibes@-3/0--2--1- pad:bowed@-1/3 bass:contra drops:kalimba@-3/3
+B : Amaj7|E/G#|F#m7|C#m|Amaj7|B|G#7sus|G#7
+ooh: =A4c4|B6G2|=A4F2E2|G8|=A4c4|d6f2|f8|^d4^B4
+~ pad:choir@-1/3 bass:contra roll:harp@-1 echo:crystal@-4/6
+A' : &A
+crystal: &A
+cello@-1: G8|A8|G8|A8|B8|A8|B8|G8
+~ fig:vibes@-2/0--2--1- pad:slow/3 bass:contra@1 wave:harp@-2
+O -3 r25 : C#m|F#/C#|C#m|C#5
+bottle: c4g4|f8|e8|g8
+~ fig:vibes@-3/0--2--1- drone:contra pad:space@-3/3
+
+// The spiral again, but it winds down into the crystal instead of up.
+== Nocturne Home 07 - Crystal Tower ; Am ; 72 ; 7
+I -2 : Am|Am|Fmaj7/A|Fmaj7/A
+~ fig:crystal/2-1-0-1 drone:contra
+A : Am|Am|G|G|Fmaj7|Fmaj7|Em7|Em7|Dm9|Dm9|C|C|Bm7b5|Bm7b5|E7sus|E7
+celesta: e4c3|a7|d4B3|g7|c4A3|f7|B4G3|e7|A4F3|e7|G4E3|c7|F4A3|d7|B7|^G7
+~ wave:harp@-1 pad:bowed@-1/3 bass:contra
+B : Fmaj7|Fmaj7|C/E|C/E|Dm7|Dm7|Am|Am|Fmaj7|Fmaj7|C/E|C/E|Bm7b5|Bm7b5|Esus4|E7
+cello: A,4C3|F7|G4E3|C7|D4F3|A7|A7-|A7|C4F3|A7|c4G3|E7|F4A3|d7|B7|^G7
+~ pad:slow/3 bass:contra fig:crystal@-3/2-1-0-1 roll:harp@-1/2
+A' 1 : &A
+strings: &A
+horn@-1: c7|c7|B7|B7|A7|A7|G7|B7|A7|F7|G7|E7|F7|A7|A7|B7
+~ wave:harp pad:choir@-1/3 bass:contra@1 fig:crystal@-4/2-1-0-1
+O -3 r25 : Am|Am|Fmaj7/A|Fmaj7/A|Am|A5
+celesta: e4c3|a7|c4A3|f7|e7-|e7
+~ fig:crystal@-1/2-1-0-1 drone:contra pad:halo@-2/3
+
+// Moonlight, in slow threes. The way home has begun to sound far away.
+== Nocturne Home 08 - Ladder to the Moon ; Bbm ; 52 ; 6
+I -2 : Bbm|Gbmaj7/Bb|Bbm|Ebm/Bb
+~ wave:harp/012312 pad:bowed@-2/3 drone:contra
+A : Bbm|Gbmaj7|Ebm9|F7sus|Bbm/Db|Gbmaj7|Ebm7|F7sus|Bbm|Db/Ab|Gbmaj7|Ebm7|Cm7b5|F7
+horn: {Way Home 1-4}|{Way Home 5-6}|G4B2|c6|{Way Home 1-2}|B4G2|G4F2|E4G2|F4E2
+~ wave:harp@-1/012312 pad:slow@-1/3 bass:contra
+B : Gbmaj7|Db/F|Ebm9|Bbm|Gbmaj7|Ab|F7sus|F7
+ooh: B4d2|A4F2|G4F2|D6|B4d2|e4c2|B6|=A6
+~ pad:bowed/3 bass:contra roll:harp@-1 drops:crystal@-4/2
+A' 1 : &A
+cello: {Way Home 1-4}|{Way Home 5-6}|G4B2|c6|{Way Home 1-2}|B4G2|G4F2|E4G2|F4E2
+ooh@-3: f6|f6|f6|f4e2|f6|f6|b6|b6|f6|f6|f6|b6|b6|c'6
+~ wave:harp/012312 pad:slow@1/3 bass:contra@1 toll:tubular@-4/4
+O -3 r25 : Bbm|Gbmaj7/Bb|Bbm|Bb5
+horn@-1: F4B2|D6|F6-|F6
+~ wave:harp@-1/012312 pad:bowed@-1/3 drone:contra
+
+// The wind has a voice of its own, half a step from the melody's.
+== Nocturne Home 09 - Howling Wind ; Em ; 76 ; 8
+I 0 : Em|Em|Cmaj7/E|Cmaj7/E
+~ wind:sea@4 pad:trem@-1/3 drone:contra beat:timp@-3/x.......
+A : Em9|Cmaj7|Am9|B7sus|Em/G|Cmaj7|F#m7b5|B7
+cello: B,2E2G2B2|c6B2|A4G2E2|F8|G2B2e4|e6d2|c4A2F2|^D8
+~ wind:sea@1 wave:harp@-1/01232123 pad:trem/3 bass:contra
+B -1 : Cmaj7|G/B|Am9|Em|Cmaj7|D|B7sus|B7
+english: G4E2C2|D6G2|E4c2B2|G8|G4E2C2|F4A4|A8|^F8
+~ pad:bowed/3 bass:contra wind:sea@-1 drops:crystal@-6/2
+A' 1 : &A
+strings: b,2e2g2b2|c'6b2|a4g2e2|f8|g2b2e'4|e'6d'2|c'4a2f2|^d8
+horn: E8|G8|E8|E4F4|B8|G8|A8|A8
+~ wind:sea@2 wave:harp/01232123 pad:trem@1/3 bass:contra@1 beat:timp@-2/x...o...
+C -1 : Am9|Em/G|F#m7b5|B7sus|Am9|Em/G|F#m7b5|B7
+ooh: c4B2A2|B8|A4c4|B8|c4B2A2|g8|e4c4|^d8
+~ pad:choir@-1/3 bass:contra wind:sea@-1 wave:harp@-2/01232123
+O -2 r25 : Em|Cmaj7/E|Em|E5
+cello@-1: B,2E2G4|G8|E8-|E8
+~ wind:sea@3 pad:trem@-2/3 drone:contra
+
+// White wagons. The heating is off; a whistle answers from the other side of the mountain.
+== Nocturne Home 10 - Snowed-In Train ; Cm ; 66 ; 8
+I -1 : Cm6|Cm6|Cm6|Cm6
+~ beat:taiko/x.o.x.o. pad:bowed@-2/3 drone:contra call:horn-1@1/2
+A : Cm9|Cm/Bb|Abmaj7|G7sus|Cm9|Fm9|Dm7b5|G7
+clarinet: G4E2C2|D6E2|C4E2G2|F8|G4B2c2|A6G2|F4A2d2|=B8
+~ beat:taiko@-2/x.o.x.o. pad:slow@-1/3 bass:contra
+B : Abmaj7|Eb/G|Fm9|Cm|Abmaj7|Bb|G7sus|G
+horn: E4C2A,2|B,6E2|G4F2C2|E8|E4C2A,2|D4F4|C8|=B,8
+~ pad:slow/3 bass:contra wave:harp@-1 wind:sea@-6
+A' 1 : &A
+cello: &A
+strings@-1: g8|b8|g8|g8|g8|f8|a8|f8
+~ beat:taiko@-1/x.o.x.o. pad:trem/3 bass:contra@1 wave:harp call:horn-1@-3/4
+O -2 r35 : Cm6|Abmaj7/C|Cm6|C5
+clarinet: G4E2C2|C8|G8-|G8
+~ beat:taiko@-2/x.o.x.o. pad:bowed@-1/3 drone:contra
+
+// Above the storm there is only the moon, and it is very quiet there.
+== Nocturne Home 12 - Above the Clouds ; B dor ; 50 ; 8
+I -3 : Bm|E/B|Bm|E/B
+~ pad:choir@-1/4 drone:organ@-3 shim:crystal@-5/2
+A : Bm9|E|F#m7|Bm|Gmaj7|Dmaj7/F#|Em9|F#7sus
+flute-1: F4B4|^G6E2|A4F2C2|D8|B4d4|c4A2F2|=G4F2D2|B8
+~ pad:slow@-1/4 bass:contra wave:harp@-2
+B : Gmaj7|A|F#m7|Bm|Gmaj7|A|Bm|F#sus4 F#
+cello: D4B,2=G,2|E6C2|A,4C2F2|D8|D4=G2B2|A4E4|F8|B,4^A,4
+~ pad:slow/4 bass:contra roll:harp@-1 drops:crystal@-5/2
+A' 1 : &A
+strings: f4b4|^g6e2|a4f2c2|d8|b4d'4|c'4a2f2|=g4f2d2|b8
+horn@-1: D8|E8|E8|F8|F8|A8|B8|F8
+~ pad:choir/4 bass:contra@1 wave:harp
+O -3 r25 : Bm|E/B|Bm|B5
+flute-1: F4B4|^G8|F8-|F8
+~ pad:choir@-1/4 drone:organ@-3 shim:crystal@-5/2
+
+// Two old guards. They have stood there so long that nobody remembers what for.
+== Nocturne Home 13 - Nutcracker Gate ; Fm ; 60 ; 8
+I 0 : Fm|Fm|Gbmaj7|Fm
+~ fig:pizz@1/0---1-2- beat:timp@-2/x...x.o. bass:contra@-2
+A : Fm|Dbmaj7|Gm7b5|C7|Fm/Ab|Dbmaj7|Gbmaj7|C7
+celesta: c3/2d/2c2A2F2|f6c2|d4B2G2|=e8|f3/2g/2f2c2A2|d4f2a2|_g4f2d2|=e8
+~ fig:pizz@-1/0---1-2- pad:bowed@-2/3 bass:contra beat:timp@-4/x...x.o.
+B : Bbm|Fm/Ab|Dbmaj7|Ab|Bbm|Fm/Ab|Gm7b5|C7
+english: F4D2B,2|C6F2|A4F2D2|E8|F4B2d2|c4A2F2|B4G4|=E8
+~ pad:slow@-1/3 bass:contra roll:harp@-1 toll:tubular@-4/4
+A' 1 : &A
+vibes: &A
+cello: A,8|A,4F4|G8|G8|C8|F8|B,8|G,8
+~ fig:pizz/0---1-2- pad:trem@-1/3 bass:contra@1 beat:timp@-2/x...x.o.
+O -2 r30 : Fm|Gbmaj7|Fm|F5
+celesta: c3/2d/2c2A2F2|d8|c8-|c8
+~ fig:pizz@-1/0---1-2- beat:timp@-4/x...x.o. pad:bowed@-2/3 bass:contra@-2
+
+// The wheels dream. Seven ticks, a breath, seven ticks.
+== Nocturne Home 14 - Sleeping Cogwheels ; Em ; 60 ; 7
+I -1 : Em|Em|Am6/E|Am6/E
+~ tick:wood@2/1 fig:vibes@-3/0--2--1 drone:contra
+A : Em9|Cmaj7|Am9|B7sus|Em/G|Cmaj7|F#m7b5|B7|Em9|D/F#|Gmaj7|Cmaj7|Am9|F#m7b5|B7sus|B7
+flute-1: B4G3|E7|c3e4|A7|e4B3|G3E4|A3c4|^d7|B4G3|A7|d3B4|G7|e4c3|A3E4|F7|^D7
+~ tick:wood@-1/1 pad:bowed@-1/3 bass:contra fig:vibes@-5/0--2--1
+B : Cmaj7|G/B|Am7|Em|Cmaj7|D|B7sus|B7
+cello: G4E3|D7|E3C4|B,7|G4B3|A7|A7|F7
+~ pad:slow/3 bass:contra roll:harp@-1 drops:crystal@-5/2
+A' : &A
+crystal-1: &A
+cello@-1: G7|G7|E7|F7|B7|G7|E7|A7|G7|F7|F7|E7|E7|C7|E7|A7
+~ tick:wood/1 pad:slow/3 bass:contra@1 wave:harp@-2/0-1-2-1
+O -3 r35 : Em|Am6/E|Em|E5
+flute-1@-1: B4G3|F7|E7-|E7
+~ tick:wood@1/1 fig:vibes@-4/0--2--1 drone:contra pad:bowed@-2/3
+
+// The fair is closed. A waltz for nobody, and at the top of the wheel the wind.
+== Nocturne Home 15 - Ferris Wheel ; Gm ; 72 ; 6
+I -2 : Gm|Ebmaj7/G|Gm|D7/G
+~ broken:harp pad:halo@-3/3
+A : Gm|Ebmaj7|Cm7|D7|Gm|Bb/F|Ebmaj7|D7sus|Cm9|F7|Bbmaj7|Ebmaj7|Am7b5|D7|Gm|D7
+clarinet: G2B2d2|g6|e2d2c2|A6|B2d2g2|f6|g2d2B2|c6|e2d2G2|A2c2e2|d6|B2G2E2|C2E2A2|^F6|G6|A6
+~ broken:harp@-1 pad:bowed@-1/3 bass:contra
+B : Ebmaj7|Bb/D|Cm9|Gm|Ebmaj7|F|D7sus|D7
+ooh: g4e2|f4d2|e4d2|B6|g4e2|f4a2|g6|^f6
+~ pad:slow@-1/3 bass:contra wave:harp@-1 wind:sea@-7
+A' 1 : &A
+strings: &A
+cello: D6|B,6|G6|D6|D6|D6|B,6|A,6|G6|E6|F6|G6|E6|C6|D6|C6
+~ broken:harp pad:trem/3 bass:contra@1 drops:crystal@-6/2
+B' -1 : &B
+crystal: &B
+~ pad:choir@-1/3 bass:contra broken:harp@-2
+O -3 r30 : Gm|Ebmaj7/G|Gm|G5
+clarinet: G2B2d2|e6|d6-|d6
+~ broken:harp@-1 pad:halo@-2/3 drone:contra
+
+// The machines keep the time for nobody. The way home, played by one of them, a little wrong.
+== Nocturne Home 16 - Night Shift ; C#m ; 72 ; 6
+I 0 : C#m|C#m|C#m|C#m
+~ pulse:marimba@2/1 beat:taiko@-1/x..... drone:contra
+A : C#m9|C#m9|Amaj7|Amaj7|F#m9|F#m9|G#7sus|G#7|C#m9|C#m9|Amaj7|Amaj7|D#m7b5|D#m7b5|G#7sus|G#7
+cello: G,6-|G,4C2|E6-|E4C2|A,6-|A,4F2|D6|^B,6|G,6-|G,4C2|E6-|E4A2|F6-|F4D2|C6|^B,6
+~ pulse:marimba@-1/1 beat:taiko@-2/x..x.. pad:bowed@-1/3 bass:contra
+B : C#m|Amaj7|F#m9|G#7sus|C#m/E|Amaj7|F#m7|G#7
+musicbox: {Way Home 1-4}|{Way Home 5-6}|=a4f2|^d6
+~ pulse:marimba@-2/2 pad:halo@-1/3 bass:contra toll:tubular@-4/4
+A' 1 : &A
+strings: g6-|g4c'2|e'6-|e'4c'2|a6-|a4f2|d'6|^b6|g6-|g4c'2|e'6-|e'4a2|f6-|f4d2|c'6|^b6
+horn@-1: E6|E6|C6|E6|C6|C6|C6|D6|E6|G6|C6|C6|A6|A6|F6|D6
+~ pulse:marimba/1 beat:taiko@-1/x..x.. pad:trem/3 bass:contra@1 fig:celesta@-5/0---2-
+B' -1 : &B
+crystal-1: {Way Home 1-4}|{Way Home 5-6}|=a4f2|^d6
+~ pulse:marimba@-3/2 pad:choir@-2/3 bass:contra
+O -2 r30 : C#m|Amaj7/C#|C#m|C#5
+cello: G,6-|G,4C2|G,6-|G,6
+~ pulse:marimba/1 beat:taiko@-2/x..... drone:contra
+
+// The pictures remember better than he does. In every frame something is missing.
+== Nocturne Home 17 - Memory Lane ; F#m ; 54 ; 8
+I -3 : F#m|Dmaj7/F#|F#m|C#7sus
+~ roll:harp@-1 pad:halo@-2/3 drops:crystal@-4/2
+A : F#m|Dmaj7|Bm7|C#7sus|F#m/A|Dmaj7|G#m7b5|C#7
+cello: {Courtyards 1-4}|A,2C2D3C|F4B3A|B,4D4|^E8
+~ pad:slow@-1/3 bass:contra roll:harp@-1
+B : Am|Em/G|Fmaj7|Em|Dm9|Am/C|Bm7b5|E7
+celesta: {Climb 1-4 Am}|=f4=c4|e4=c2A2|=d4=f4|e8
+~ pad:bowed/3 bass:contra rise:harp@-3/2 drops:crystal@-6/2
+C : Cm|Abmaj7|Fm7|Bb|Fm9|Abmaj7|C#7sus|C#7
+ooh: {Courtyards 1-4 Cm}|=c4_B2_A2|=c4_e4|B8|^e8
+~ pad:choir@-1/3 bass:contra wave:harp@-2
+A' 1 : &A
+strings: &A
+celesta@-3: {Courtyards 1-4}|a4d'4|c'8|b8|b8
+~ pad:slow@1/3 bass:contra@1 wave:harp@-1 toll:tubular@-4/4
+O -3 r25 : F#m|Dmaj7/F#|F#m|F#5
+cello: z2C2F2A2|A8|F8-|F8
+~ roll:harp@-1 pad:halo@-1/3 drops:crystal@-5/2
+
+// The night holds on until the very top. Then one chord changes, and it is over.
+== Nocturne Home 18 - Sunrise Peak ; Cm ; 54 ; 6
+I -3 : C5|C5|Cm|Cm
+~ drone:contra pad:bowed@-1/3
+A -2 : Cm|Abmaj7|Fm9|G7sus|Cm/Eb|Abmaj7|Dm7b5|G7
+cello: C4D2|E3DC2|A,4C2|G,6|C4E2|G4A2|F4D2|=B,6
+~ pad:bowed@-1/3 bass:contra beat:timp@-4/x.....
+B 0 : Fm9|Bb|Ebmaj7|Abmaj7|Fm9|Cm/Eb|Dm7b5|Gsus4|G
+horn: {Way Home 9-12}|{Way Home 13-14}|A4F2|G6|=B6
+~ pad:slow/3 bass:contra roll:harp
+C 1 : Cm|Abmaj7|Fm9|G7sus|Cm/Eb|Cm/G|Abmaj7|Eb/G|Abmaj7|Eb/G|Fm9|Cm7|Abmaj7|Fm9|Gsus4|G7
+strings: {Way Home 1-14}|c4d2|=B6
+horn@-2: E6|G6|A6|G6|G6|c6|c6|B6|c6|B6|A6|G6|C6|F6|G6|G6
+~ pad:slow@1/3 bass:contra@1 wave:harp toll:tubular@-4/4
+D 1 : Cadd9|Fmaj7|C/E|G7sus|Cadd9|Fmaj7|Dm9|Cadd9|C
+strings: =e6|=e4c2|g6|f6|=e6|=a4c'2|=a4f2|=e6-|=e6
+ooh@-2: g6|=a6|c'6|c'6|g6|c'6|f6|g6-|g6
+~ pad:choir/4 bass:contra@1 wave:harp shim:celesta@-5/2
+O -2 r25 : Fmaj7|Fm6|Cadd9|C
+horn@-1: =A6|_A6|G6-|G6
+~ pad:slow/3 bass:contra roll:harp@-1
+
+// Lanterns over a dark valley. Each one is a wish of somebody who has gone to bed.
+== Nocturne Home 19 - Lantern Valley ; Am ; 56 ; 6
+I -3 : Am|Am|Fmaj7/A|Fmaj7/A
+~ drops:crystal@1/4 pad:space@-4/3 drone:contra
+A : Am7|Fmaj9|Cadd9|G|Am7|Dm9|Fmaj9|Em7|Am7|Fmaj9|Cadd9/E|G/D|Dm9|Fmaj9|Esus4|E7
+english: E4G2|A6|G3ED2|B,6|A4c2|d4A2|c4A2|G6|E4G2|c6|G4e2|d6|A4F2|G4A2|A6|^G6
+~ pad:bowed@-1/3 bass:contra drops:crystal@-3/3 roll:harp@-1
+B : Am|Fmaj7|Dm9|Esus4 E|Am/C|Am/E|Fmaj9|C/E|Fmaj7|C/E|Dm9|Am7|E7sus|E7
+ooh: {Way Home 1-12}|B6|^G6
+~ pad:slow/3 bass:contra wave:harp@-1
+A' 1 : &A
+cello: &A
+celesta@-3: c'6|c'6|g6|g6|c'6|a6|e6|b6|c'6|a6|c'6|b6|f6|e6|e6|d6
+~ pad:slow@1/3 bass:contra@1 wave:harp drops:crystal@-6/2
+O -3 r25 : Am7|Fmaj9|Am7|A5
+english: E4G2|A6|E6-|E6
+~ drops:crystal/4 pad:space@-3/3 drone:contra

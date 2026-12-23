@@ -1,0 +1,397 @@
+// Nocturne for Santa's 20 levels: longing and mystery. The same carols as in Starlight, seen by night.
+// 01 is in samples.py. How to read this: load() in ../compose.py
+
+// Coventry Carol. The trolls march past far away; behind the doors somebody sings very quietly.
+== Nocturne 02 - The Troll Village ; Cm ; 58 ; 6
+I -2 : Cm|Cm|Fm/C|Cm
+~ beat:taiko@-1/x..o.. drone:contra pad:bowed@-2/3
+A : Cm|Cm|Abmaj7|Abmaj7|Fm7|Fm7|G7sus|G|Cm|Bb/D|Ebmaj7|Abmaj7|Fm9|Fm9|G7sus|G
+english: z2G2c2|d4e2|c6|z2B2c2|A4F2|G4A2|G6|=B6|z2G2c2|d4f2|e4d2|c6|z2A2c2|e4c2|d6|=B6
+~ pad:slow@-1/3 bass:contra beat:taiko@-3/x..o.. drops:crystal@-5/2
+B : Cm|Cm|Bb|G|Cm Bb Eb|Fm Bb Bb|Cm|Cm|Cm Cm Eb|Bb Bb Eb|Gm Gm Cm|Fm G Ab|G|Cm G Cm|Fm G G|C
+ooh: {Coventry Carol 1-7}|z6|{Coventry Carol 8-15}
+~ pad:bowed/3 bass:contra toll:tubular@-3/4
+A' 1 : &A
+cello: &A
+horn@-2: G6|G6|A6|G6|c6|c6|c6|d6|e6|f6|g6|e6|c6|A6|c6|d6
+~ pad:trem@1 bass:contra@1 roll:harp beat:taiko@-1/x..o..
+O -3 r25 : Cm|Fm/C|Cm|C5
+english: z2G2c2|c6|G6-|G6
+~ beat:taiko@-3/x..o.. drone:contra pad:bowed@-2/3
+
+// Good King Wenceslas in the minor. Long steps through deep snow, and nobody ahead.
+== Nocturne 03 - The Mountain Road ; B dor ; 60 ; 8
+I -2 : Bm|E/B|Bm|E/B
+~ bass:contra@2/h pad:halo@-3/3 wind:sea@-3
+A : Bm|E7/B|Gmaj7|F#m7|Bm/D|E|F#m7|Bm
+horn: z2F2B2c2|d4B4|=G4F2D2|C8|z2D2F2B2|c4B2^G2|A4F2E2|F8
+~ bass:contra/h pad:slow@-1/3 wind:sea@-7 drops:crystal@-5/2
+B : Bm|Bm|E|F#m7|Bm|Bm|E F#m|Bm
+viola: {Good King Wenceslas 1-8}
+~ pad:bowed/3 bass:contra/h roll:harp@-1/2 toll:tubular@-5/4
+C : Gmaj7|D/F#|Em9|Bm|Gmaj7|D/F#|C#m7b5|F#7sus F#
+cello+1: d4B2=G2|A4F4|=G4F2E2|D8|d4B2=G2|A4d4|e4=g4|f4^a4
+~ pad:slow@1/3 bass:contra@1 wave:harp@-1
+A' : &A
+horn: &A
+ooh@-3: f8|e8|d8|c8|d8|e8|e4c4|d8
+~ bass:contra/h pad:slow@1/3 wave:harp@-1 wind:sea@-5
+O -3 r25 : Bm|E/B|Bm|B5
+horn@-1: z2F2B2c2|B8|F8-|F8
+~ bass:contra/h pad:halo@-2/3 wind:sea@-3
+
+// We Three Kings. High over the firs: glass, and far below the wind.
+== Nocturne 04 - Ice Bridges ; F#m ; 63 ; 6
+I -2 : F#m9|F#m9|Dmaj7/F#|Dmaj7/F#
+~ fig:crystal@-1/0---2-1---2- pad:space@-4/3 drone:contra wind:sea@-6
+A : F#m|C# F#m|F#m|C# F#m|A E|A|Bm C#m7|F#m
+crystal-1: {We Three Kings 1-8}
+~ pad:bowed@-1/3 drone:contra@-1 roll:harp@-1
+B : Dmaj7|Dmaj7|E|E|C#m7|C#m7|F#m9|F#m9|Dmaj7|Bm7|G#m7b5|C#7sus|C#7
+cello: F4A2|c6|B4G2|E6|z2G2B2|e4c2|A6-|A6|F4A2|d4B2|d4c2|B4F2|=f6
+~ pad:slow@-1/3 bass:contra wave:harp@-1 fig:crystal@-5/0---2-1---2-
+A' : &A
+english: {We Three Kings 1-8}
+viola@-2: A6|G3A3|c6|G3A3|c3B3|c6|d3e3|c6
+~ pad:slow/3 bass:contra wave:harp shim:crystal@-5/2
+B' 1 : &B
+ooh: f4a2|c'6|b4g2|e6|z2g2b2|e'4c'2|a6-|a6|f4a2|d'4b2|d'4c'2|b4f2|=f6
+cello: D6|F6|E6|G6|G6|E6|F6|C6|D6|F6|G6|F6|=F6
+~ pad:choir@-1/3 bass:contra@1 wave:harp@1
+O -3 r25 : F#m9|Dmaj7/F#|F#m9|F#m|F#5
+english: z2A2c2|d6|c6|A6|c6
+~ fig:crystal@-2/0---2-1---2- pad:space@-3/3 drone:contra wind:sea@-6
+
+// O Christmas Tree in the minor. Something breathes between the trunks.
+== Nocturne 05 - Into the Woods ; Dm ; 54 ; 6
+I -2 : Dm|Bbmaj7/D|Dm|Gm6/D
+~ pad:warm@-1/3 drone:contra call:shaku@-2/2 beat:timp@-4/x.....
+A : Dm9|Dm9|Bbmaj7|Bbmaj7|Gm9|Gm9|Asus4|A|Dm9|Dm/C|Bbmaj7|Gm7|Em7b5|Em7b5|A7sus|A7
+cello: D4E2|F6|D4F2|A6|B4A2|G4D2|E6-|E6|D4E2|F4A2|d6|c4B2|G4B2|A4G2|D6|^C6
+~ pad:slow@-1/3 bass:contra roll:harp@-2 call:shaku@-5/3
+B : Dm|Dm|Dm|Am7|Dm|Dm|Dm|Am7
+english: {O Christmas Tree 2-5}|{O Christmas Tree 6-9}
+~ pad:bowed/3 bass:contra beat:timp@-4/x..... drops:crystal@-5/2
+C : Bbmaj7|F/A|Gm9|Dm|Bbmaj7|F/A|Em7b5|A7
+horn: z2D2F2|A4F2|A4G2|F6|z2F2B2|c4A2|B4G2|A4^c2
+~ pad:slow@1/3 bass:contra@1 wave:harp@-1
+A' : &A
+cello: &A
+ooh@-3: a6|a6|f6|d6|f6|b6|a6|e6|f6|f6|f6|f6|g6|g6|g6|e6
+~ pad:trem/3 bass:contra roll:harp@-1 call:shaku@-5/4
+O -3 r25 : Dm|Bbmaj7/D|Dm|D5
+cello@-1: D4E2|F6|D6-|D6
+~ pad:warm@-1/3 drone:contra beat:timp@-5/x.....
+
+// Softly Falls the Snow. The snowmen stand in a row and look at you.
+== Nocturne 06 - Snowman Hill ; Gm ; 58 ; 6
+I -3 : Gm|Ebmaj7/G|Gm|Ebmaj7/G
+~ fall:crystal@-1/1 pad:halo@-2/3 drone:contra
+A : Gm9|Ebmaj7|Cm9|D7sus|Gm/Bb|Ebmaj7|Am7b5|D7
+clarinet: D4G2|B4A2|G4E2|D6|z2D2G2|d4B2|c4A2|^F6
+~ pad:bowed@-1/3 bass:contra fall:crystal@-4/2
+B : Gm|Gm|Cm|Gm|Am7b5 D|Gm|Cm D|Gm
+celesta: {Softly Falls the Snow 1-8}
+~ pad:slow@-1/3 bass:contra roll:harp@-1 toll:tubular@-4/4
+C : Ebmaj7|Bb/D|Cm7|Gm|Ebmaj7|F|D7sus|D7
+strings: G4B2|f4d2|e4c2|B6|G4B2|c4A2|G6|^F6
+~ pad:choir@-2/3 bass:contra wave:harp
+A' 1 : &A
+clarinet: &A
+cello: G6|G6|E6|G4^F2|G6|G6|E6|D4C2
+~ pad:slow/3 bass:contra@1 wave:harp@-1 fall:crystal@-3/2
+B' : &B
+crystal-1: {Softly Falls the Snow 1-8}
+horn@-2: D6|D6|G6|D6|^F6|G6|G3^F3|G6
+~ pad:choir@-1/3 bass:contra toll:tubular@-3/4 roll:harp
+O -3 r25 : Gm|Ebmaj7/G|Gm|Ebmaj7/G|Gm|G5
+clarinet@-1: D4G2|B6|A6|G6-|G6|z6
+~ fall:crystal@-2/1 pad:halo@-1/3 drone:contra
+
+// I Saw Three Ships in the minor. The ropes creak; under the boards there is nothing at all.
+== Nocturne 07 - The Rope Swings ; Am ; 66 ; 6
+I -2 : Am|Am|Fmaj7/A|Fmaj7/A
+~ pend:tubular@-1/6 pad:bowed@-2/3 drone:contra wind:sea@-7
+A : Am9|Am9|Fmaj7|Fmaj7|Dm9|Dm9|Em7|Em7|Am9|Am9|Fmaj7|Fmaj7|Bm7b5|Bm7b5|E7sus|E7
+horn: z3E3|A6|z3A3|c4B2|A6|F6|G6-|G6|z3E3|A6|z3c3|e4c2|d6|A6|B6|^G6
+~ pend:tubular@-3/6 pad:slow@-1/3 bass:contra roll:harp@-1
+B : Am|Am|Am Em|Am Em|Am|Am Em|Am Dm|E Am
+vibes: {I Saw Three Ships 2-9}
+~ pad:bowed@-1/3 bass:contra wave:harp@-1 wind:sea@-8
+C : Fmaj7|Fmaj7|Cadd9/E|Cadd9/E|Dm9|Dm9|Esus4|E7
+ooh: a6|c'4a2|g6|e6|f4e2|c6|B6-|B6
+~ pad:choir@-2/3 bass:contra pend:tubular@-3/6 drops:crystal@-5/2
+A' 1 : &A
+cello: &A
+english@-2: c6|c6|c6|A6|F6|A6|B6|B6|c6|c6|A6|c6|f6|d6|e6|d6
+~ wave:harp pad:trem@1/3 bass:contra@1 pend:tubular@-2/6
+O -3 r25 : Am|Am|Fmaj7/A|Fmaj7/A|Am|A5
+horn@-1: z3E3|A6-|A6|z6|z6|z6
+~ pend:tubular@-2/6 pad:bowed@-1/3 drone:contra wind:sea@-6
+
+// Lo, How a Rose. A cathedral of trees, and an organ somewhere under the roots.
+== Nocturne 08 - The Giant Trees ; Fm ; 52 ; 8
+I -2 : Fm|Dbmaj7/F|Fm|C7sus
+~ drone:organ@-1 pad:choir@-2/3 toll:tubular/4
+A : Fm9|Dbmaj7|Bbm9|C7sus C7|Fm/Ab|Dbmaj7|Gm7b5|C7
+cello: F,4C4|F6E2|D4C2B,2|C8|z2C2F2A2|c4A2F2|B4G2F2|=E8
+~ pad:slow@-1/4 bass:contra roll:harp@-1 toll:tubular@-3/4
+B : Fm|Fm Bbm|C Fm|Bbm Cm|Fm C|Fm
+choir: {Lo How a Rose 1-6}
+~ pad:bowed/3 drone:organ@-3 bass:contra drops:crystal@-5/2
+C : Dbmaj7|Ab/C|Bbm9|Fm|Dbmaj7|Eb|Csus4|C7
+horn: z2D2F2A2|c6A2|c4B2A2|A8|z2F2A2d2|e4d2B2|c8|=e8
+~ pad:slow@1/4 bass:contra@1 wave:harp
+A' : &A
+cello: &A
+ooh@-2: c8|c8|f8|f4=e4|f8|f8|d'8|c'8
+~ pad:choir@1/4 bass:contra@1 roll:harp toll:tubular@-2/4
+O -3 r25 : Fm|Dbmaj7/F|Fm|F5
+cello@-1: F,4C4|A,8|F,8-|F,8
+~ drone:organ@-1 pad:choir@-1/3 toll:tubular@-1/4
+
+// God Rest Ye Merry. The wall breathes: low, slow, with a half step that never settles.
+== Nocturne 09 - The Stone Wall ; Bb phr ; 54 ; 8
+I -1 : Bbm|Ebm/Bb|Bbm|Ebm/Bb
+~ beat:timp@-1/x.....o. pad:trem@-2/3 drone:contra
+A : Bbm|Gbmaj7|Cbmaj7|Bbm|Ebm9|Bbm/Db|Cbmaj7|F7
+cello: B,4D2F2|B6A2|G4F2_E2|F8|G4F2E2|F4D2B,2|E4D2C2|=A,8
+~ pad:slow@-1/3 bass:contra beat:timp@-3/x.....o.
+B : Bbm|Bbm|Ebm|F7|Bbm|Bbm|Gbmaj7|F7sus F7
+horn: {God Rest Ye Merry Gentlemen 1-8 Bbm}
+~ pad:bowed@1/3 bass:contra toll:tubular@-2/4 roll:harp@-1
+C : Gbmaj7|Abm|Fm7b5|Bbm|Gbmaj7|Abm|Cbmaj7|F7
+viola: B,4D2G2|E4C2A,2|C4E2A2|F8|B,4D2G2|c4B2A2|G4E4|F4=A4
+~ pad:choir@-1/3 bass:contra@1 wave:harp shim:crystal@-5/2
+A' 1 : &A
+cello: &A
+horn@-2: F8|G8|E8|D8|B8|B8|G8|E8
+~ pad:trem@2/3 bass:contra@1 beat:timp@-1/x.....o. toll:tubular@-3/4
+O -3 r25 : Bbm|Ebm/Bb|Bbm|Bb5
+cello@-1: B,4D2F2|E8|D8|B,8
+~ beat:timp@-2/x.....o. pad:trem@-1/3 drone:contra
+
+// Bring a Torch in the minor. The logs roll a little in the dark; one lantern goes ahead.
+== Nocturne 10 - Log Bridges ; Cm ; 66 ; 6
+I -2 : Cm|Fm/C|Cm|G7/C
+~ fig:pizz/0-1-2-1-0-1- pad:bowed@-3/3 drone:contra
+A : Cm9|Fm7|Bb7sus|Ebmaj7|Abmaj7|Fm7|G7sus|G7|Cm9|Fm7|Bb7sus|Ebmaj7|Abmaj7|Dm7b5|Gsus4|G
+clarinet: z2G2c2|e4c2|d3cB2|G6|z2E2A2|c4A2|c6|=B6|z2G2c2|f4e2|d3cB2|e6|c4e2|d4f2|d6-|d6
+~ bass:nylon@-1 pad:slow@-1/3 roll:harp@-1 drops:crystal@-6/2
+B : Cm Ab|Fm G|Cm Ab|G Cm|Cm Gm|Cm Gm|Fm Cm|Dm7b5 G
+celesta: {Bring a Torch 1-8}
+~ pad:bowed/3 bass:nylon@-1 fig:pizz@-3/0-1-2-
+C : Abmaj7|Eb/G|Fm9|Cm|Abmaj7|Eb/G|Dm7b5|G7
+cello: C4E2|G6|A4G2|E6|C4E2|B4G2|F4A2|G4=B2
+~ pad:slow@1/3 bass:contra wave:harp
+A' : &A
+clarinet: &A
+cello@-2: E6|A,6|F,6|B,6|C6|E6|F6|D6|E6|C6|F6|G6|G6|A6|G6|G6
+~ bass:contra pad:trem@1/3 wave:harp@-1 toll:tubular@-4/4
+O -3 r25 : Cm|Fm/C|Cm|Cm|C5
+clarinet@-1: z2G2c2|e4c2|G6-|G6|z6
+~ fig:pizz@-1/0-1-2-1-0-1- pad:bowed@-2/3 drone:contra
+
+// Quem Pastores in the minor. A garden where nothing has bloomed for a hundred years.
+== Nocturne 11 - The Frozen Garden ; Bm ; 58 ; 6
+I -3 : Bm|Gmaj7/B|Bm|Em/B
+~ drops:crystal@1/5 pad:halo@-2/3 drone:contra
+A : Bmadd9|Gmaj7|Em9|F#7sus|D/F#|Gmaj7|Em7|F#7sus|Bmadd9|A|Gmaj7|D/F#|Em9|C#m7b5|F#sus4|F#7
+flute-1: F4B2|d3cB2|G4B2|c6|z2F2A2|d4B2|G4E2|F6|z2F2B2|e4c2|B4d2|A6|G4F2|E4G2|F6-|F6
+~ pad:bowed@-1/3 bass:contra roll:harp@-1 drops:crystal@-4/2
+B : Bm|Bm|Em Bm Em|F#m|Bm Em Bm|C#m7b5|Bm Bm G|F#m|G Em|F#m F#m Em|Bm|Bm|Em C#m7b5|Bm A Bm|Bm Em F#|Bm
+harp: {Quem Pastores 1-16}
+~ pad:slow@-1/3 bass:contra guide:cello@-1
+A' 1 : &A
+cello: &A
+ooh@-2: d6|d6|e6|e6|f6|f6|g6|e6|f6|e6|f6|f6|g6|g6|b6|^a6
+~ pad:slow@1/3 bass:contra@1 wave:harp drops:crystal@-5/2
+O -3 r25 : Bm|Gmaj7/B|Bm|B5
+flute-1@-1: F4B2|d6|c6|B6
+~ drops:crystal@0/4 pad:halo@-1/3 drone:contra
+
+// Patapan. The drum of an old army under the ice.
+== Nocturne 12 - Hammer Pass ; E phr ; 60 ; 8
+I 0 : E5|E5|Am/E|E5
+~ beat:taiko@2/x...x.o. drone:contra pad:bowed@-3/3
+A : Em|Fmaj7|Em|Fmaj7|Am/E|Fmaj7|Dm7|Em
+shaku: z2E2B2A2|c6A2|B4G2E2|F8|z2A2c2B2|A4F2C2|D4F2A2|G8
+~ beat:taiko@-1/x...x.o. bass:contra pad:bowed@-1/3 roll:harp@-1/2
+B : Em|Em B7|Em B7|B Em|B|B|Em|Em
+horn: {Patapan 1-8 Em}
+~ beat:taiko/x.o.x... pad:trem/3 bass:contra toll:tubular@-3/4
+C : Fmaj7|G|Am|Em|Fmaj7|Dm7|Bm7b5|B7
+cello: A,4C2F2|D6B,2|C4E2A2|B8|A4F2C2|D4F2A2|F4D4|^D8
+~ pad:slow@1/3 bass:contra wave:harp guide:horn@-3
+A' 1 : &A
+shaku: &A
+cello@-1: G8|A8|G8|A8|A8|F8|F8|E8
+~ beat:taiko@1/x...x.o. pad:trem@1/3 bass:contra@1 wave:harp@-1
+O -2 r25 : Em|Am/E|E5|E5
+shaku@-2: z2E2B2A2|c4A4|B8|z8
+~ beat:taiko/x...x.o. drone:contra pad:bowed@-3/3
+
+// O Come, O Come, Emmanuel. Lost: the voice and its echo no longer agree which way is out.
+== Nocturne 13 - The Ice Maze ; C#m ; 52 ; 8
+I -3 : C#m|Amaj7/C#|C#m|C#m
+~ shim:crystal/2 pad:halo@-2/3 drone:contra
+A : C#m|F#m7 B|Eadd9|C#m|F#m7 G#m|C#m7|F#m7|C#m
+cello: {O Come O Come Emmanuel 2-9}
+~ drone:contra@-1 pad:bowed@-1/3 echo:crystal@-2/4
+B : Amaj7|E/G#|F#m9|C#m|Amaj7|B|D#m7b5|G#7
+flute-1: C4E2A2|B6G2|A4G2C2|E8|C4E2A2|d4c2B2|A4F4|^B8
+~ pad:slow@-1/3 bass:contra wave:harp@-1 echo:crystal@-4/6
+C : C#m B|B7sus|E|F#m B|E|B|C#m|G#7sus G#
+english: {O Come O Come Emmanuel 9-15}|c4^B4
+ooh@-3: g4f4|e8|e4g4|a4f4|g8|f8|g8|f4^d4
+~ pad:slow/3 bass:contra@1 roll:harp@-1 toll:tubular@-4/4
+A' -1 : &A
+clarinet: &A
+~ pad:choir/3 drone:contra echo:crystal@-1/3 shim:crystal@-6/2
+O -3 r25 : C#m|Amaj7/C#|C#m|C#5
+cello@-1: C4G4|A8|G8-|G8
+~ shim:crystal@-2/2 pad:halo@-1/3 drone:contra
+
+// Jolly Old Saint Nicholas in the minor. The ravens know who he is.
+== Nocturne 14 - Chimneys and Ravens ; Am ; 60 ; 8
+I -2 : Am|Fmaj7/A|Am|Em7/A
+~ call:english@-1/2 pad:bowed@-2/3 drone:contra
+A : Am9|Fmaj7|Dm9|E7sus|Am/C|Fmaj7|Bm7b5|E7
+viola: z2E2A2B2|c6A2|F4A2c2|B8|z2E2A2c2|e4c2A2|d4c2B2|^G8
+~ pad:slow@-1/3 bass:contra roll:harp@-1 call:english@-4/2
+B : Am|G/B|F|C|Dm7|Am|Bm7b5|E7
+vibes-1: {Jolly Old Saint Nicholas 1-8}
+~ pad:bowed/3 bass:contra beat:timp@-4/x...o... drops:crystal@-6/2
+C : Fmaj7|Cadd9/E|Dm9|Am|Fmaj7|G|Bm7b5|E7sus E7
+horn: A,4C2F2|G6E2|F4E2C2|E8|A,4C2F2|G4B4|A8|A4^G4
+~ pad:slow@1/3 bass:contra wave:harp
+A' : &A
+cello: &A
+ooh@-3: e8|e8|f8|e8|e8|a8|f8|e8
+~ pad:trem@1/3 bass:contra@1 wave:harp@-1 call:english@-5/4
+O -3 r25 : Am|Fmaj7/A|Am|A5
+vibes-1: z2E2A2B2|c8|B8|A8
+~ call:english@-2/2 pad:bowed@-1/3 drone:contra
+
+// Angels We Have Heard: the stair of the Gloria, but it leads up into the dark.
+== Nocturne 15 - The Long Climb ; Dm ; 60 ; 8
+I -3 : Dm|Dm/C|Bbmaj7|A7sus
+~ rise:harp@-1/1 pad:bowed@-2/3 bass:contra
+A : Dm9|Bbmaj7|Gm9|A7sus|Dm/F|Bbmaj7|Em7b5|A7
+cello: D2E2F2A2|d6A2|B4A2G2|E8|F2G2A2d2|f4d2B2|B4G2E2|^C8
+~ pad:slow@-1/3 bass:contra rise:harp@-3/2
+B : Dm Bbmaj7|Gm A7|Dm Bbmaj7|A|Dm|Bb A|Dm|A7sus
+ooh: {Angels We Have Heard on High 9-14}|F8|E8
+~ pad:bowed/3 bass:contra roll:harp@-1 toll:tubular@-4/4
+C : Bbmaj7|C|Am7|Dm|Bbmaj7|C|Gm7|A7
+horn: D2F2B4|c6G2|A4G2E2|F8|D2F2B2d2|c6B2|B4G4|A4^c4
+~ pad:slow@1/3 bass:contra@1 wave:harp
+A' 1 : &A
+strings: d2e2f2a2|d'6a2|b4a2g2|e8|f2g2a2d'2|f'4d'2b2|b4g2e2|^c8
+horn@-1: D8|F8|G8|A8|A8|B8|G8|A8
+~ pad:choir@1/3 bass:contra@1 wave:harp toll:tubular@-3/4
+O -3 r25 : Bbmaj7|Gm6|Dm|D5
+cello: d4B2F2|G6E2|D8-|D8
+~ rise:harp@-1/1 pad:bowed@-1/3 bass:contra
+
+// Greensleeves. Flames on ice: an old love song with a draught in it.
+== Nocturne 16 - Fire and Ice ; F#m ; 60 ; 6
+I -2 : F#m|F#m|C#m/F#|F#m
+~ shim:trem@4/2 pad:halo@-2/3 drone:contra
+A : F#m|E|F#m|C#|F#m|E|F#m C#|F#m
+cello: {Greensleeves 2-9}
+~ pad:slow@-1/3 bass:contra roll:harp
+B : Dmaj7|Dmaj7|A/C#|A/C#|Bm9|Bm9|C#7sus|C#7|Dmaj7|E|F#m|F#m|Bm7|G#m7b5|C#sus4|C#
+flute-1: z2F2A2|d4c2|e4c2|A6|z2B2d2|f4d2|c6|B6|z2F2A2|e4d2|c6|A6|d4c2|B4d2|c6-|c6
+~ pad:bowed@-1/3 bass:contra wave:harp@-1 drops:crystal@-5/2
+C 1 : A|E|F#m|C#|A|E|F#m C#|F#m
+horn: {Greensleeves 10-17}
+strings@-2: c6|e4d2|c4a2|g6|a6|b6|a3g3|f6
+~ pad:slow@1/3 bass:contra@1 wave:harp
+A' : &A
+english: {Greensleeves 2-9}
+cello@-2: F6|E6|A6|G6|F6|G6|A3G3|F6
+~ pad:trem/3 bass:contra toll:tubular@-4/4 drops:crystal@-6/2
+O -3 r25 : F#m|C#m/F#|F#m|F#5
+flute-1@-1: z2F2A2|G6|F6-|F6
+~ shim:trem@3/2 pad:halo@-1/3 drone:contra
+
+// The First Noel in the minor. The square is empty, and all the lanterns are burning.
+== Nocturne 17 - Lantern Square ; Gm ; 60 ; 6
+I -3 : Gm|Cm/G|Gm|Dm/G
+~ broken:harp pad:bowed@-3/3 toll:tubular@-2/2
+A : Gm9|Dm7|Ebmaj7|Bb/D|Cm9|Gm/Bb|Am7b5|D7sus|Gm9|Dm7|Ebmaj7|Bb/D|Cm9|Ebmaj7|D7sus|D7
+clarinet: D4G2|A4F2|G3AB2|F6|E4G2|d4B2|c4A2|G6|D4G2|A4c2|B3cd2|f6|e4c2|B4G2|A6|^F6
+~ broken:harp@-1 pad:slow@-1/3 bass:contra
+B : Gm|Gm|Dm|Cm|Gm|Cm|Dm|Bb|Gm|Gm|Dm|Cm|Gm|Cm|Dm|Gm
+choir: {The First Noel 2-13}|{The First Noel 6-8}|G6
+~ pad:bowed/3 bass:contra roll:harp@-1 toll:tubular@-4/4
+A' 1 : &A
+cello: &A
+viola@-1: B6|A6|G6|B6|G6|G6|E6|D4C2|D6|F6|G6|B6|G6|G6|G6|A6
+~ broken:harp pad:slow@1/3 bass:contra@1 drops:crystal@-6/2
+O -3 r25 : Gm|Cm/G|Gm|G5
+clarinet@-1: D4G2|c6|B6|G6
+~ broken:harp pad:bowed@-2/3 toll:tubular@-2/2
+
+// Carol of the Bells. Under every step a trapdoor: the four notes, very low, then everywhere.
+== Nocturne 18 - Trapdoor Tower ; Cm ; 84 ; 6
+I -1 : Cm|Cm|Cm|Cm|Cm|Cm|Cm|Cm
+vibes-1: ({Carol of the Bells 1-1})*8
+~ drone:contra pad:bowed@-3/3 toll:tubular@-2/4
+A : Cm|Cm|Bb|Bb|Ab|Ab|G|G|Cm|Cm|Bb|Bb|Fm|Fm|G|G
+crystal-1@-1: ({Carol of the Bells 1-1})*16
+cello@1: C6-|C6|D6-|D6|E6-|E6|D6-|D6|G6-|G6|F6-|F6|A6-|A6|G6|=B6
+~ pad:slow@-1/3 bass:contra
+B : Abmaj7|Abmaj7|Eb/G|Eb/G|Fm9|Fm9|Cm|Cm|Abmaj7|Abmaj7|Eb/G|Eb/G|Dm7b5|Dm7b5|G7sus|G7
+horn: z2C2E2|A6|G4E2|B6|A4G2|F4C2|E6-|E6|z2E2A2|c6|B4G2|e6|d4c2|A4F2|G6|=B6
+~ pad:bowed/3 bass:contra wave:harp@-1 fig:crystal@-4/2-121-0--0--
+A' 1 : &A
+celesta@-1: ({Carol of the Bells 1-1})*16
+strings@1: c6-|c6|d6-|d6|e6-|e6|d6-|d6|g6-|g6|f6-|f6|a6-|a6|g6|=b6
+~ pad:trem@1/3 bass:contra@2 wave:harp toll:tubular/4
+O -2 r30 : Cm|Cm|Ab|Fm|Cm|C5
+vibes-1: ({Carol of the Bells 1-1})*3|c6|G6-|G6
+~ drone:contra pad:bowed@-2/3 toll:tubular@-3/2
+
+// Hark the Herald in the minor. An airship without lights leaves the harbour.
+== Nocturne 19 - Airship Harbour ; Ebm ; 56 ; 8
+I -2 : Ebm|Cbmaj7/Eb|Ebm|Abm/Eb
+~ pad:space@-2/4 drone:contra wind:sea@-4
+A : Ebm9|Cbmaj7|Gb/Bb|Abm9|Ebm/Gb|Cbmaj7|Fm7b5|Bb7sus Bb7
+horn: z4B,4|E6G2|F4D2B,2|A,8|z4E4|G6B2|c4A2F2|E4=D4
+~ pad:slow@-1/4 bass:contra roll:harp@-1 wind:sea@-8
+B : Ebm|Ebm Bbm|Ebm|Bbm Ebm|Ebm Cb|Gb Db|Gb Db7|Gbadd9
+ooh: {Hark the Herald Angels Sing 1-6}|B4A4|B8
+~ pad:bowed/3 bass:contra drops:crystal@-4/2
+C : Cbmaj7|Gb/Bb|Abm9|Ebm|Cbmaj7|Db|Bb7sus|Bb7
+cello: E4G2B2|d6B2|c4B2A2|G8|E4G2B2|A4F4|E8|=D8
+~ pad:slow@1/4 bass:contra@1 wave:harp shim:crystal@-6/2
+A' : &A
+cello: &A
+ooh@-2: g8|g8|f8|b8|b8|b8|a8|a4a4
+~ pad:choir@1/4 bass:contra@1 wave:harp@-1
+O -3 r25 : Ebm|Cbmaj7/Eb|Ebm|Eb5
+horn@-1: z4B,4|E8|F8|E8
+~ pad:space@-1/4 drone:contra wind:sea@-4
+
+// O Holy Night. Wheels in the dark; in the last minute the minor opens, and it is Christmas.
+== Nocturne 20 - The Great Clockwork ; Fm ; 58 ; 8
+I -1 : Fm|Fm|Dbmaj7/F|Fm
+~ tick:wood/2 fig:vibes@-2/0-1-2-1- drone:contra beat:timp@-4/x.......
+A : Fm9|Dbmaj7|Bbm9|C7sus|Fm/Ab|Dbmaj7|Gm7b5|C7
+cello: z2C2F2A2|c6A2|D4F2A2|G8|z2C2F2c2|e4c2A2|B4A2G2|=E8
+~ tick:wood@-1/2 pad:slow@-1/3 bass:contra roll:harp@-1
+B : Fm|Fm Bbm|Fm|C7|Fm|Dbmaj7|Gm7b5 C7|Fm
+horn: {O Holy Night 1-5}|z4F2A2|G4G4|F8
+~ pad:bowed/3 bass:contra fig:vibes@-4/0-1-2-1- toll:tubular@-3/4
+C : Dbmaj7|Eb|Cm7|Fm|Bbm9|Eb|C7sus|C7
+strings: z2F2A2d2|e6B2|c4B2G2|A8|d4c2B2|B4G4|F8|=E8
+~ pad:slow@1/3 bass:contra@1 wave:harp@-1 tick:wood@-2/2
+D 1 : F C7|F Gm|F C|F|C C7|F Gm|F C7|Fadd9
+cello: {O Holy Night 19-26 F}
+ooh@-1: =a4g4|=a4b4|=a4g4|=a8|g8|=a4=d4|=a4b4|=a8
+~ pad:slow@1/4 bass:contra@1 wave:harp toll:tubular@-3/4
+O -3 r30 : Dbmaj7|Bbm6|Fadd9|F|F5
+horn@-1: F8|G8|=A8-|=A8|z8
+~ tick:wood/2 fig:vibes@-3/0-1-2-1- pad:bowed@-1/3 drone:contra

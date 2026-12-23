@@ -14,6 +14,8 @@
 #include "random/pak_index.hpp"
 #include "random/bake.hpp"
 #include "random/levelwalk.hpp"
+#include "random/own_pieces.hpp"
+#include "importer/own_models.hpp"
 #include "random/mesh.hpp"
 #include "random/relight.hpp"
 #include "rendering/backdrop_plan.hpp"
@@ -42,6 +44,11 @@
 #include <vector>
 
 namespace {
+// The game's list of pieces with our own in it, as the mod writes it (random/own_pieces.hpp).
+levelwalk::Elements LoadPieces(const std::string& et, const std::string& pt, const levelgen::ReadFn& read = {}) {
+    namespace own = scit::random::own;
+    return levelwalk::LoadElements(own::With(et, own::kElements), own::With(pt, own::kPhysics), read);
+}
 using namespace level;
 using scit::random::GameData;
 
@@ -139,7 +146,7 @@ int GenerateMany(const std::wstring& dir, int count) {
     return failed || badIds || noExit || overlaps ? 1 : 0;
 }
 
-int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bool relit = true, int hardChapter = 0, const char* plan = nullptr) {
+int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bool relit = true, const char* plan = nullptr) {
     GameData g;
     if (!OpenGame(dir, g)) return 1;
     std::string err;
@@ -165,14 +172,6 @@ int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bo
             if (getenv("ROUTE")) printf("   route %s\n", r.route.c_str());
         }
         if (out == L"-") return 0;
-    } else if (hardChapter) {   // seed: 0 = the shipped seeds; else tried for every level (seed + level)
-        levelgen::Library lib;
-        std::map<int, uint32_t> seeds;
-        if (seed) for (int l = 1; l <= 4; ++l) seeds[hardChapter * 100 + l] = seed + uint32_t(l);
-        if (!lib.Load(Reader(g), err) || !levelgen::BuildHardChapter(lib, hardChapter, ch, err, seed ? &seeds : nullptr)) {
-            fprintf(stderr, "%s\n", err.c_str());
-            return 1;
-        }
     } else if (!levelgen::BuildChapter(Reader(g), seed, ch, err)) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
     const auto t1 = std::chrono::steady_clock::now();
     scit::random::Relighter relight;
@@ -268,7 +267,7 @@ int BakeGate(const std::wstring& dir, const std::string& which, float dist, int 
     std::string et, pt;
     g.Read("settings/elements.txt", et);
     g.Read("settings/physics.txt", pt);
-    kit.el = levelwalk::LoadElements(et, pt);
+    kit.el = LoadPieces(et, pt);
     kit.flags = bk::ParseLightFlags(et);
     std::vector<int> levels;
     for (int c = 1; c <= 5; ++c)
@@ -398,7 +397,7 @@ int BakePiece(const std::wstring& dir, int n, int rec, float dist, int rays, flo
     std::string et, pt;
     g.Read("settings/elements.txt", et);
     g.Read("settings/physics.txt", pt);
-    kit.el = levelwalk::LoadElements(et, pt);
+    kit.el = LoadPieces(et, pt);
     kit.flags = bk::ParseLightFlags(et);
     char base[32];
     snprintf(base, sizeof base, "levels/%03d", n);
@@ -477,7 +476,7 @@ int PartMap(const std::wstring& dir) {
     std::string et, pt;
     g.Read("settings/elements.txt", et);
     g.Read("settings/physics.txt", pt);
-    kit.el = levelwalk::LoadElements(et, pt);
+    kit.el = LoadPieces(et, pt);
     kit.flags = bk::ParseLightFlags(et);
     std::map<std::string, std::map<std::pair<int, int>, Fit>> acc;   // resource -> (lmd part, mesh part) -> fit
     std::mutex mu;
@@ -602,7 +601,7 @@ int View(const std::wstring& dir, const std::wstring& levelsDir, int n, const st
     std::string et, pt;
     g.Read("settings/elements.txt", et);
     g.Read("settings/physics.txt", pt);
-    kit.el = levelwalk::LoadElements(et, pt);
+    kit.el = LoadPieces(et, pt);
     kit.flags = bk::ParseLightFlags(et);
     char base[32];
     snprintf(base, sizeof base, "levels/%03d", n);
@@ -768,7 +767,7 @@ int LmAudit(const std::wstring& dir, const std::wstring& levelsDir, int n) {
     std::string et, pt;
     g.Read("settings/elements.txt", et);
     g.Read("settings/physics.txt", pt);
-    const auto el = levelwalk::LoadElements(et, pt);
+    const auto el = LoadPieces(et, pt);
     char base[32];
     snprintf(base, sizeof base, "levels/%03d", n);
     std::string dat, lmdFile, raw, err;
@@ -902,8 +901,8 @@ int BackdropReport(const Level& lv, const levelwalk::Elements& el, bool all) {
     std::vector<bp::Range> ranges;
     std::vector<bp::Base> kinds;
     bp::Bases(p, mistBottom, false, out, v.Valid() ? &v : nullptr, &ranges, &kinds);
-    static const char* const kBase[] = { "none", "foundation", "pillar", "stem", "island", "trunk" };
-    int count[6]{};
+    static const char* const kBase[] = { "none", "foundation", "pillar", "stem", "island", "trunk", "column" };
+    int count[7]{};
     float longest = 0.f;
     std::map<std::string, int> names;
     for (size_t i = 0; i < p.props.size(); ++i) {
@@ -919,8 +918,43 @@ int BackdropReport(const Level& lv, const levelwalk::Elements& el, bool all) {
                    double(pr.pos.x), double(pr.pos.y), double(pr.pos.z), double(pr.box.y0), double(pr.box.y1), double(pr.box.y0 - p.routeLow),
                    kBase[int(kinds[i])], double(lowest), pr.piece ? ", piece" : "", pr.stray ? ", far" : "");
     }
-    printf("bases: %zu triangles; none %d, foundations %d, pillars %d, stems %d, islands %d, trunks %d; the longest column %.1f m\n", out.size() / 3,
-           count[0], count[1], count[2], count[3], count[4], count[5], double(longest));
+    printf("bases: %zu triangles; none %d, foundations %d, pillars %d, stems %d, islands %d, trunks %d, walls %d; the longest column %.1f m\n", out.size() / 3,
+           count[0], count[1], count[2], count[3], count[4], count[5], count[6], double(longest));
+    if (getenv("HANG")) {   // every piece that ends in the air and got no base: nothing at its feet, and the ground more than 1 m down
+        std::set<std::tuple<int, int, int>> based;
+        const auto key = [](const bp::V3& q) { return std::tuple<int, int, int>(int(std::lround(q.x * 20)), int(std::lround(q.y * 20)), int(std::lround(q.z * 20))); };
+        for (size_t i = 0; i < p.props.size(); ++i) if (kinds[i] != bp::Base::None) { based.insert(key(p.props[i].pos)); for (const auto& q : p.props[i].stack) based.insert(key(q)); }
+        std::vector<levelwalk::Rect> all2;
+        std::vector<size_t> who;
+        for (size_t i = 0; i < lv.records.size(); ++i) {
+            const auto& r = lv.records[i];
+            if (r.kind != 1) continue;
+            const auto& e = el.Get(r.element);
+            if (e.hasVisual && !bp::Pickup(e.kind)) { all2.push_back(bp::VisualAt(e, r)); who.push_back(i); }
+        }
+        struct Sum { int n = 0; float gap = 0, most = 0; bp::Rect b{}; bp::V3 at{}; };
+        std::map<std::string, Sum> sums;
+        for (size_t i = 0; i < all2.size(); ++i) {
+            const auto& r = lv.records[who[i]];
+            const auto& e = el.Get(r.element);
+            const levelwalk::Rect& b = all2[i];
+            if (e.Moves() || based.count(key(r.a)) || e.kind == levelwalk::kExit) continue;
+            if (e.kind == levelwalk::kFloor && b.y1 - b.y0 < 3.f) continue;   // a floor
+            const float x = 0.5f * (b.x0 + b.x1), z = 0.5f * (b.z0 + b.z1), h = b.y1 - b.y0, ground = std::max(mistBottom, bp::GroundAt(v, x, z));
+            if (b.y0 - ground < 1.f || h < 0.4f) continue;
+            const float ix = 0.35f * (b.x1 - b.x0) + 0.1f, iz = 0.35f * (b.z1 - b.z0) + 0.1f;
+            bool held = false;
+            for (size_t k = 0; k < all2.size() && !held; ++k) {
+                const auto& o = all2[k];
+                held = k != i && o.x0 < x + ix && o.x1 > x - ix && o.z0 < z + iz && o.z1 > z - iz && o.y1 >= b.y0 - 1.2f && o.y1 <= b.y0 + 0.6f * h + 0.2f && o.y0 < b.y1 && !(el.Get(lv.records[who[k]].element).name == e.name && o.y0 >= b.y0 - 0.05f);
+            }
+            if (held) continue;
+            Sum& q = sums[e.name];
+            ++q.n; q.gap += b.y0 - ground;
+            if (b.y0 - ground > q.most) { q.most = b.y0 - ground; q.b = b; q.at = r.a; }
+        }
+        for (const auto& [n, q] : sums) printf("HANG %-24s %4d  gap %5.1f most %5.1f  %4.1f x %4.1f x %4.1f at %.0f,%.0f,%.0f\n", n.c_str(), q.n, double(q.gap / float(q.n)), double(q.most), double(q.b.x1 - q.b.x0), double(q.b.z1 - q.b.z0), double(q.b.y1 - q.b.y0), double(q.at.x), double(q.at.y), double(q.at.z));
+    }
     // v94: the game's own trunk copied on down, and its fir on the tops the route never reaches.
     std::vector<bp::Echo> echoes;
     bp::Echoes(p, mistBottom, v.Valid() ? &v : nullptr, true, echoes);
@@ -955,6 +989,7 @@ int BackdropReport(const Level& lv, const levelwalk::Elements& el, bool all) {
 // v97: an audit of finished level files, apart from the checks a plan is built with: can every present, life, checkpoint and
 // the exit be reached with the jumps the original levels ask for, does every place he can get to lead on to the exit, is any
 // present inside a wall, and how is the level filled (creatures, machines, jumps, the longest stretch without any of them).
+#include "level_survey.inc"
 int Audit(const Level& lv, const levelwalk::Elements& el, bool plan, const char* name, bool all) {
     using namespace levelwalk;
     Graph g, easy;
@@ -1142,7 +1177,7 @@ int main(int argc, char** argv) {
         };
         read("settings/elements.txt", et);
         read("settings/physics.txt", pt);
-        const auto el = levelwalk::LoadElements(et, pt, read);
+        const auto el = LoadPieces(et, pt, read);
         if (argc > 4 && !strcmp(argv[4], "-hang")) {   // every fixed piece with nothing within 1.2 m under it, by name
             std::map<std::string, std::pair<int, float>> hang;
             for (int i = 5; i <= argc; ++i) {
@@ -1176,13 +1211,44 @@ int main(int argc, char** argv) {
         if (!Unpack(file, raw, &lv, err)) { fprintf(stderr, "unreadable: %s\n", err.c_str()); return 1; }
         return BackdropReport(lv, el, argc > 4 && !strcmp(argv[4], "-v"));
     }
+    if (cmd == "survey" && argc > 3) {   // <NNN> or .dat files ... [-v]: numbers to hold levels against each other
+        GameData g;
+        std::string et, pt;
+        if (!OpenGame(dir, g)) return 1;
+        const auto read = [&](const std::string& n, std::string& out) {   // the files beside the paks first (Rosso's pieces)
+            std::ifstream f(std::filesystem::path(dir) / "bin_win32" / n, std::ios::binary);
+            if (!f) return g.Read(n, out);
+            out.assign(std::istreambuf_iterator<char>(f), {});
+            return true;
+        };
+        read("settings/elements.txt", et);
+        read("settings/physics.txt", pt);
+        const auto plain = LoadPieces(et, pt, read);
+        auto plans = plain;
+        levelwalk::PlanShapes(plans);
+        const bool list = !strcmp(argv[argc - 1], "-v");
+        printf("level,way,climb,height90,height,sizeX,sizeZ,straight,floor,stacked%%,roomy%%,pieces,creatures,creatureKinds,hazards,hazardKinds,moving,movingKinds,sceneryKinds,scenery,sceneryNear,walls,saves,presents\n");
+        for (int i = 3; i < argc - (list ? 1 : 0); ++i) {
+            std::string file, raw, err;
+            if (strchr(argv[i], '.')) { std::ifstream f(argv[i], std::ios::binary); file.assign(std::istreambuf_iterator<char>(f), {}); }
+            else g.Read(std::string("levels/") + argv[i] + ".dat", file);
+            Level lv;
+            if (!Unpack(file, raw, &lv, err)) { fprintf(stderr, "%s unreadable: %s\n", argv[i], err.c_str()); continue; }
+            const std::string full = argv[i];
+            const size_t cut = full.find("hard/");
+            const int id = cut == std::string::npos ? 0 : atoi(full.c_str() + cut + 5);
+            const bool plan = id > 10 && id < 70;
+            Survey(lv, plan ? plans : plain, plan, (cut == std::string::npos ? full : full.substr(cut + 5)).c_str(), list);
+        }
+        return 0;
+    }
     if (cmd == "audit" && argc > 3) {   // v97: <NNN> or .dat files ... [-v]
         GameData g;
         std::string et, pt;
         if (!OpenGame(dir, g)) return 1;
         g.Read("settings/elements.txt", et);
         g.Read("settings/physics.txt", pt);
-        const auto plain = levelwalk::LoadElements(et, pt, Reader(g));
+        const auto plain = LoadPieces(et, pt, Reader(g));
         auto plans = plain;
         levelwalk::PlanShapes(plans);
         int bad = 0;
@@ -1195,7 +1261,7 @@ int main(int argc, char** argv) {
             if (!Unpack(file, raw, &lv, err)) { fprintf(stderr, "%s unreadable: %s\n", argv[i], err.c_str()); ++bad; continue; }
             const std::string full = argv[i];
             const size_t cut = full.find("hard/");
-            const bool plan = cut != std::string::npos && atoi(full.c_str() + cut + 5) > 10;   // (the Remixes are cut from the originals)
+            const bool plan = cut != std::string::npos && atoi(full.c_str() + cut + 5) > 10;
             bad += Audit(lv, plan ? plans : plain, plan, (cut == std::string::npos ? full : full.substr(cut + 5)).c_str(), all);
         }
         return bad ? 1 : 0;
@@ -1206,15 +1272,15 @@ int main(int argc, char** argv) {
         if (!OpenGame(dir, g)) return 1;
         g.Read("settings/elements.txt", et);
         g.Read("settings/physics.txt", pt);
-        const auto el = levelwalk::LoadElements(et, pt);
+        const auto el = LoadPieces(et, pt);
         if (strchr(argv[3], '.')) { std::ifstream f(argv[3], std::ios::binary); file.assign(std::istreambuf_iterator<char>(f), {}); }
         else g.Read(std::string("levels/") + argv[3] + ".dat", file);
         Level lv;
         if (!Unpack(file, raw, &lv, err)) return 1;
         for (size_t i = 0; i < lv.records.size(); ++i) {
             const auto& r = lv.records[i];
-            printf("%zu %u %s %s k%d pos %.2f %.2f %.2f b %.2f %.2f %.2f rot %d path %d\n", i, r.element, el.Get(r.element).name.c_str(), el.Get(r.element).cls.c_str(), r.kind,
-                   double(r.a.x), double(r.a.y), double(r.a.z), double(r.b.x), double(r.b.y), double(r.b.z), r.rotation, r.path);
+            printf("%zu %u %s %s k%d pos %.2f %.2f %.2f b %.2f %.2f %.2f rot %d path %d light %d\n", i, r.element, el.Get(r.element).name.c_str(), el.Get(r.element).cls.c_str(), r.kind,
+                   double(r.a.x), double(r.a.y), double(r.a.z), double(r.b.x), double(r.b.y), double(r.b.z), r.rotation, r.path, r.index);
         }
         for (const auto& p : lv.paths) { printf("path %d:", p.id); for (auto& v : p.points) printf(" (%.1f %.1f %.1f)", double(v.x), double(v.y), double(v.z)); printf("\n"); }
         return 0;
@@ -1225,7 +1291,7 @@ int main(int argc, char** argv) {
         std::string et, pt;
         g.Read("settings/elements.txt", et);
         g.Read("settings/physics.txt", pt);
-        const auto el = levelwalk::LoadElements(et, pt, Reader(g));
+        const auto el = LoadPieces(et, pt, Reader(g));
         std::map<uint32_t, std::array<int, 4>> use;
         for (int l = 1; l <= 4; ++l) {
             char path[32];
@@ -1257,36 +1323,23 @@ int main(int argc, char** argv) {
         fwrite(data.data(), 1, data.size(), stdout);
         return 0;
     }
-    if (cmd == "santatex" && argc > 3) {   // <out.bmp> [hue shift]: Santa's suit before | after the partner's recolour
-        GameData g;
-        std::string dds;
-        if (!OpenGame(dir, g) || !g.Read("textures/santa_claus_01_c.dds", dds)) return 1;
-        std::vector<uint8_t> rgba;
-        uint32_t w = 0, h = 0;
-        if (!scit::overlay::skin::DecodeDds(dds, rgba, w, h)) { std::printf("can't decode\n"); return 1; }
-        std::vector<uint8_t> green = rgba;
-        const size_t n = scit::anim::skin::RecolourSuit(green, w, h, argc > 4 ? float(atof(argv[4])) : 120.f);
-        std::printf("%ux%u, %zu of %zu pixels recoloured (%.1f%%)\n", w, h, n, size_t(w) * h, 100.0 * double(n) / double(size_t(w) * h));
-        const int side = 512;
-        Img im;
-        im.w = side * 2;
-        im.h = side;
-        im.rgb.assign(size_t(im.w) * im.h * 3, 0);
-        for (int y = 0; y < side; ++y)
-            for (int x = 0; x < side * 2; ++x) {
-                const auto& src = x < side ? rgba : green;
-                const size_t sx = size_t((x % side) * int(w) / side), sy = size_t((side - 1 - y) * int(h) / side);
-                const uint8_t* p = src.data() + (sy * w + sx) * 4;
-                uint8_t* o = im.rgb.data() + (size_t(y) * im.w + x) * 3;
-                o[0] = p[2]; o[1] = p[1]; o[2] = p[0];
-            }
-        WriteBmp(W(argv[3]), im);
+    if (cmd == "pieces") {   // <bin_win32>: the models and pictures of our own pieces, written there
+        for (auto& [name, data] : scit::importer::OwnPieceFiles()) {
+            const std::filesystem::path to = std::filesystem::path(argv[2]) / name;
+            std::filesystem::create_directories(to.parent_path());
+            std::ofstream(to, std::ios::binary).write(data.data(), std::streamsize(data.size()));
+            scit::random::Mesh m;
+            std::string why;
+            if (name.find(".crf") != std::string::npos) {
+                if (!scit::random::ParseMesh(data, m, why) && why == "skinned") { printf("%s: with a bone\n", name.c_str()); continue; }
+                if (!m.parts.size()) { printf("%s: %s\n", name.c_str(), why.c_str()); return 1; }
+                printf("%s: %zu corners, %zu triangles, %.2f..%.2f high\n", name.c_str(), m.parts[0].pos.size(), m.parts[0].index.size() / 3, double(m.bmin.y), double(m.bmax.y));
+            } else printf("%s: %zu bytes\n", name.c_str(), data.size());
+        }
         return 0;
     }
-    if (cmd == "genhard" && argc > 4)   // <chapter 1-5> <out dir> [seed to try]
-        return Generate(dir, argc > 5 ? uint32_t(strtoul(argv[5], nullptr, 0)) : 0u, W(argv[4]), true, atoi(argv[3]));
     if (cmd == "plan" && argc > 4)   // <chapter 1-5 or plan file> <out dir or -> [norelight]
-        return Generate(dir, 0u, W(argv[4]), !(argc > 5), 0, argv[3]);
+        return Generate(dir, 0u, W(argv[4]), !(argc > 5), argv[3]);
     if (cmd == "signs") {
         GameData g;
         levelgen::Library lib;

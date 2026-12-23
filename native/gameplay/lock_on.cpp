@@ -131,8 +131,7 @@ void Watch(const game::Vec3& feet, uint8_t* elem) {
 
 bool IsTarget(const game::Element& e) {
     if ((e.flags & 3) || !(game::IsCreatureBehaviour(e.behaviour) || (e.behaviour == 12 && adventure::On()))) return false;
-    uint32_t tf = 0;
-    return game::ReadU32(e.type + game::kTypeFlags, tf) && (tf & (1u << 28));   // animated: a creature, not a trap
+    return game::IsCreatureType(e.type);   // animated: a creature, not a trap
 }
 game::Vec3 AimPoint(const game::Element& e) {
     float yoff = 0.f;

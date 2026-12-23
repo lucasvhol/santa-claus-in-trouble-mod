@@ -1,0 +1,474 @@
+// Nocturne for the Advent calendar: the twenty-four nights before, each a little darker, until the last two.
+
+// A single candle, and all the dark around it.
+== Nocturne Door 01 - Candle Lane ; Em ; 54 ; 6
+I -2 : Em|Em|Cmaj7/E|Em
+~ toll:tubular@-2/2.E drone:contra
+A -1 : Em|Cmaj7/E|Am/E|Em|Cmaj7|G/B|Am9|B7sus
+vibes: B4e2|g4e2|c6|B6|z2G2B2|d4B2|c4A2|F6
+~ drone:contra@-1 pad:halo@-3/3 toll:tubular@-4/4.E
+B : Em|D/F#|Gmaj7|Cmaj7|Am9|F#m7b5|B7sus|B7
+cello: E4G2|F4D2|B,4D2|G6|A4c2|A4E2|F6-|F4^D2
+~ pad:bowed@-1/3 bass:contra roll:harp@-1
+A' 0 : &A
+ooh: &A
+cello@-2: E6|G6|E6|G6|E6|G6|E6|A6
+~ pad:slow@-1/3 bass:contra wave:harp@-1 drops:crystal@-5/2
+C 1 : Cmaj7|D|Bm7|Em|Cmaj7|D|Em9|Em9
+strings: g4e2|a4f2|d4f2|e6|g4b2|a4d2|B6-|B6
+~ pad:slow/3 bass:contra@1 wave:harp
+O -3 r25 : Cmaj7/E|Am/E|Em|E5
+vibes: B4e2|c6|B6-|B6
+~ toll:tubular@-2/2.E drone:contra pad:halo@-2/3
+
+// They have not heard that the fight is over. Something whistles past, and it is quiet again.
+== Nocturne Door 02 - Snowball Yard ; Am ; 72 ; 6
+I -2 : Am|Am|Dm/A|Am
+~ fig:pizz/0--1-- drone:contra pad:trem@-4/3
+A : Am9|Am9|Fmaj7|Fmaj7|Dm9|Dm9|Esus4|E|Am9|Am9|Fmaj7|Fmaj7|Bm7b5|Bm7b5|E7sus|E7
+clarinet: A2cBA2|z6|A2cBA2|z6|F2AGF2|z6|B6|z6|A2cBA2|z6|c2edc2|z6|d2fed2|z6|e6|z6
+celesta@1: z6|z3e2c|z6|z3f2c|z6|z3a2f|z6|z3^g2e|z6|z3e2c|z6|z3a2f|z6|z3b2f|z6|z3d2B
+~ fig:pizz@-2/0--1-- pad:bowed@-1/3 bass:contra
+B : Fmaj7|C/E|Dm9|Am|Fmaj7|G|Esus4|E7
+cello: C4F2|G4E2|F4D2|C6|A,4C2|D4B2|A6|^G6
+~ pad:slow/3 bass:contra roll:harp@-1 drops:crystal@-5/2
+A' : &A
+shaku: &A
+celesta@1: &A.2
+~ fig:pizz@-1/0--1-- pad:trem@-1/3 bass:contra wave:harp@-3
+B' 1 : &B
+ooh: c4f2|g4e2|f4d2|c6|A4c2|d4b2|a6|^g6
+cello@-1: A,6|C6|A,6|E6|C6|D6|E6|D6
+~ pad:choir@-1/3 bass:contra@1 wave:harp@-1
+O -3 r25 : Am|Dm/A|Am|A5
+clarinet: A2cBA2|F6|E6-|E6
+~ fig:pizz@-2/0--1-- drone:contra pad:bowed@-2/3
+
+// Somebody runs over the roofs and does not look back.
+== Nocturne Door 03 - Rooftop Run ; F#m ; 80 ; 8
+I -1 : F#m|F#m|F#m|F#m
+~ wave:harp/01232123 drone:contra wind:sea@-6
+A : F#m|F#m|Dmaj7|Dmaj7|Bm9|Bm9|C#7sus|C#7|F#m|A/E|Dmaj7|Dmaj7|G#m7b5|G#m7b5|C#7sus|C#7
+horn: C8|F6G2|A8-|A4F4|B8|A4F4|G8-|^E8|C8|E6A2|c8|A4F4|B8|D8|F8|^E8
+~ wave:harp@-1/01232123 pad:bowed@-1/3 bass:contra
+B : Dmaj7|E|C#m7|F#m|Bm7|G#m7b5|C#sus4|C#7
+cello: F4A4|G4E4|G4B4|A8|d4c2B2|B4D4|C8|B,8
+~ pad:slow/3 bass:contra wave:harp@-2/0-1-2-3-
+A' 1 : &A
+strings: c8|f6g2|a8-|a4f4|b8|a4f4|g8-|^e8|c8|e6a2|c'8|a4f4|b8|d8|f8|^e8
+cello: F8|F8|F8|D8|D8|D8|C8|B,8|A8|c8|F8|F8|D8|F8|C8|B,8
+~ wave:harp/01232123 pad:trem/3 bass:contra@1 beat:timp@-4/x...o...
+O -3 r25 : F#m|Dmaj7/F#|F#m|F#5
+horn: C8|A8|F8-|F8
+~ wave:harp@-1/01232123 drone:contra wind:sea@-6
+
+// The ice is black, and below it a second skater keeps exactly in step.
+== Nocturne Door 04 - Skating Pond ; Cm ; 66 ; 6
+I -2 : Cm|Abmaj7|Fm|G7sus
+~ broken:harp pad:bowed@-3/3
+A : Cm|Abmaj7|Fm9|G7|Ebmaj7|Abmaj7|Dm7b5|G7|Cm|Abmaj7|Fm9|G7|Abmaj7|Fm7|G7sus|G7
+viola: G6-|G2E2C2|A6-|A2G2F2|B6-|B2A2G2|F6-|F6|G6-|G2c2e2|c6-|=B6|c4E2|A4F2|D6-|D6
+~ broken:harp@-1 pad:bowed@-1/3 bass:contra echo:crystal@-3/6
+B : Fm9|Bb|Ebmaj7|Abmaj7|Fm9|Dm7b5|G7sus|G7
+ooh: c4A2|d4B2|G6|c6|A4G2|f4d2|c6|=B6
+~ pad:slow/3 bass:contra wave:harp@-1
+A' : &A
+flute-1: &A
+cello@-1: E6|C6|C6|D6|G6|E6|D6|D6|E6|C6|F6|D6|E6|F6|F6|F6
+~ broken:harp pad:slow/3 bass:contra@1 drops:crystal@-6/2
+O -3 r30 : Cm|Abmaj7|Cm|C5
+viola: G6-|G2E2C2|G6-|G6
+~ broken:harp@-1 pad:bowed@-2/3 bass:contra@-1
+
+// Everything here throws you up, and the forest is waiting for you to come down.
+== Nocturne Door 05 - Toadstool Bounce ; Dm ; 66 ; 6
+I -2 : Dm|Bbmaj7/D|Dm|Gm/D
+~ fig:kalimba@-1/0--1-2 drone:contra pad:space@-5/3
+A : Dm9|Bbmaj7|Gm9|A7sus|Fmaj7|Bbmaj7|Em7b5|A7|Dm9|C|Bbmaj7|Gm7|Em7b5|Bbmaj7|A7sus|A7
+bottle: D2d4-|d4A2|B2d4|e6|C2c4-|c4A2|G2g4|e6|D2d4-|e4c2|d2f4|d4B2|B2g4|f4d2|d6|^c6
+~ fig:kalimba@-3/0--1-2 pad:bowed@-1/3 bass:contra
+B : Bbmaj7|F/A|Gm9|Dm|Bbmaj7|C|Asus4|A7
+horn: D4F2|A4F2|B4A2|F6|D4F2|G4E2|D6|^C6
+~ pad:slow/3 bass:contra roll:harp@-1 drops:crystal@-5/2
+A' : &A
+crystal: &A
+cello@-1: F6|F6|D6|D6|A6|F6|B6|G6|F6|G6|F6|D6|E6|F6|E6|G6
+~ fig:kalimba@-2/0--1-2 pad:trem/3 bass:contra wave:harp@-2
+O -3 r25 : Dm|Gm/D|Dm|D5
+bottle: D2d4-|B6|A6-|A6
+~ fig:kalimba@-2/0--1-2 drone:contra pad:space@-4/3
+
+// Red and white, and very sharp. A lullaby with needles in it.
+== Nocturne Door 06 - Candy Cane Thicket ; Bbm ; 60 ; 6
+I -2 : Bbm|Gbm/Bb|Bbm|Gbm/Bb
+~ fig:musicbox@-1/0-1-2- pad:halo@-3/3
+A : Bbm|Gbm|Bbm|F7sus|Gbmaj7|Ebm7|Cm7b5|F7|Bbm|Gbm|Bbm/Db|Ebm7|Gbmaj7|Cm7b5|F7sus|F7
+celesta: f4d2|_d4_f2|f4B2|c6|d4B2|G4B2|e4c2|=a6|f4d2|_d4_f2|b4f2|g6|f4d2|e4g2|f6|e6
+~ fig:musicbox@-3/0-1-2- pad:bowed@-1/3 bass:contra@-1
+B : Ebm9|Ab|Dbmaj7|Gbmaj7|Ebm9|Cm7b5|F7sus|F7
+english: G4F2|c4A2|F4A2|B6|G4B2|e4c2|B6|=A6
+~ pad:slow@-1/3 bass:contra roll:harp@-1
+A' : &A
+clarinet: &A
+cello@-2: B,6|_D6|F6|E6|B,6|E6|G6|E6|F6|_D6|F6|D6|B,6|C6|C6|C6
+~ wave:harp@-1 pad:slow/3 bass:contra drops:crystal@-6/2
+O -3 r25 : Bbm|Gbm/Bb|Bbm|Bb5
+celesta: f4d2|_d6|f6-|f6
+~ fig:musicbox@-2/0-1-2- pad:halo@-2/3
+
+// It breathes in. It holds its breath. You are standing on it.
+== Nocturne Door 07 - Rising Trunks ; Gm ; 50 ; 8
+I -1 : Gm|Ebmaj7/G|Gm|D7sus
+~ rise:harp/2 pad:choir@-1/3 drone:contra beat:timp@-4/x.......
+A : Gm9|Ebmaj7|Cm9|D7sus|Gm/Bb|Ebmaj7|Am7b5|D7
+cello: D2G2B4|d6B2|G4E2C2|A,8|D2G2d4|e6B2|c4A2E2|^F8
+~ pad:slow/3 bass:contra rise:harp@-2/2 beat:timp@-6/x.......
+B : Ebmaj7|F|Dm7|Gm|Ebmaj7|F|Dsus4|D7
+ooh: G4B4|A6c2|A4F4|B8|G4e4|c6A2|G8|^F8
+~ pad:choir@-1/3 bass:contra wave:harp@-1
+A' 1 : &A
+horn@-1: &A
+viola@-2: B8|G8|E8|C8|B8|G8|A8|C8
+~ pad:trem/3 bass:contra@1 rise:harp@-1/1 toll:tubular@-4/4
+O -3 r25 : Gm|Ebmaj7/G|Gm|G5
+cello: D2G2B4|G8|D8-|D8
+~ rise:harp@-1/2 pad:choir@-1/3 drone:contra
+
+// The fire is nearly out. Around it, in the dark, small eyes.
+== Nocturne Door 08 - Campfire Hollow ; Bm ; 56 ; 6
+I -2 : Bm|Bm|Gmaj7/B|Bm
+~ broken:nylon@-1 drone:contra call:shaku@-3/2
+A : Bm9|Gmaj7|Em9|F#7sus|D/F#|Gmaj7|C#m7b5|F#7|Bm9|A|Gmaj7|Em7|Bm/F#|G|F#sus4|F#
+english: F3GF2|D4B,2|E3FG2|F6|A3BA2|G4D2|G4E2|^A6|F3GF2|A4E2|B3cd2|B4G2|F3ED2|G4B2|B6|^A6
+~ broken:nylon@-1 pad:bowed@-2/3 bass:contra call:shaku@-5/4
+B : Gmaj7|D/F#|Em9|Bm|Gmaj7|A|F#7sus|F#
+cello: D4G2|A4F2|G4E2|D6|B,4D2|E4A2|B6|^A6
+~ pad:slow/3 bass:contra roll:harp@-1 drops:crystal@-6/2
+A' : &A
+viola: &A
+ooh@-3: d6|B6|B6|c6|d6|d6|e6|e6|f6|e6|d6|e6|d6|d6|c6|c6
+~ broken:nylon pad:slow/3 bass:contra
+O -3 r30 : Bm|Gmaj7/B|Bm|B5
+english: F3GF2|D6|F6-|F6
+~ broken:nylon@-2 drone:contra call:shaku@-3/2
+
+// The cave listens. Every drop is an answer to something nobody asked.
+== Nocturne Door 09 - Icicle Cave ; C#m ; 50 ; 8
+I 0 : C#m|C#m|Amaj7/C#|C#m
+~ drops:crystal@1/5 drone:contra pad:space@-5/3
+A : C#m9|Amaj7|F#m9|G#7sus|C#m/E|Amaj7|D#m7b5|G#7
+flute-1: G8|z4E2G2|A8|z4G2C2|e8|z4c2A2|F8|z4^B4
+~ drops:crystal@-1/3 echo:vibes@-2/3 pad:halo@-2/3 bass:contra
+B : Amaj7|E/G#|F#m9|C#m|Amaj7|B|G#7sus|G#7
+cello: C4E4|B,6G2|A4G2F2|E8|C4E4|F4D4|C8|^B,8
+~ pad:slow@-1/3 bass:contra echo:crystal@-5/6 roll:harp@-1
+A' : &A
+crystal: &A
+viola-1@-2: E8|C8|C8|D8|G8|E8|F8|D8
+~ drops:crystal@-4/3 pad:bowed/3 bass:contra echo:celesta@-2/3
+O -2 r25 : C#m|Amaj7/C#|C#m|C#5
+flute-1: G8|z4E4|G8|z8
+~ drops:crystal/5 drone:contra pad:space@-4/3
+
+// They come in the dark, one after another. You hear each of them a long time before you see it.
+== Nocturne Door 10 - Runaway Logs ; Am ; 76 ; 6
+I 0 : Am|Am|Am|Am
+~ wave:cello-1@2/012343 beat:timp@-2/x..o.. drone:contra
+A : Am|Am|Fmaj7|Fmaj7|Dm7|Dm7|Bm7b5|E7|Am|Am|Fmaj7|Fmaj7|Bm7b5|Bm7b5|E7sus|E7
+english: e6-|e4c2|A6-|A4c2|f6|d6|d4B2|^G6|e6-|e4a2|c'6|a6|f4d2|B6|A6|^G6
+~ wave:harp@-1/012343 pad:trem@-1/3 bass:contra beat:timp@-4/x..o..
+B : Fmaj7|G|Em7|Am|Fmaj7|G|Dm7|E7sus|Fmaj7|G|Bm7b5|E7
+horn: A,4C2|D4B,2|G,4B,2|C6|C4F2|G4D2|F6|A6|A4F2|G4B2|A4F2|E6
+~ pad:slow/3 bass:contra wave:harp@-1
+A' 1 : &A
+strings: &A
+cello@-1: C6|E6|C6|F6|F6|A6|F6|D6|C6|E6|A6|F6|D6|F6|D6|D6
+~ wave:harp/012343 pad:choir@-1/3 bass:contra@1 beat:timp@-2/x..o..
+O -2 r25 : Am|Fmaj7/A|Am|A5
+english: e6-|c6|A6-|A6
+~ wave:harp@-1/012343 beat:timp@-4/x..... drone:contra
+
+// Three shapes in the pass. They have been waiting since the last winter.
+== Nocturne Door 11 - Yeti Pass ; Em ; 50 ; 8
+I 0 : Em|Em|Cmaj7/E|Em
+~ beat:taiko@1/x.....x. drone:contra pad:trem@-2/3 wind:sea@-3
+A : Em|Cmaj7|Am7|B7sus|Em/G|Cmaj7|F#m7b5|B7
+horn: E,4B,4|E6G2|E4C2A,2|B,8|G,4B,4|G6E2|C4E2A2|F8
+~ beat:taiko@-1/x.....x. pad:bowed/3 bass:contra wind:sea@-7
+B : Cmaj7|D|Bm7|Em|Cmaj7|Am7|B7sus|B7
+cello: G4E2C2|F4A4|B4F2D2|E8|G4B2e2|c4A2E2|E8|^D8
+~ pad:slow/3 bass:contra@1 roll:harp@-1
+A' 1 : &A
+cello: &A
+ooh@-2: g8|g8|e8|e8|b8|b8|a8|a8
+~ beat:taiko/x.....x. pad:trem@1/3 bass:contra@1 wave:harp@-1 toll:tubular@-3/4
+O -2 r25 : Em|Cmaj7/E|Em|E5
+horn: E,4B,4|G8|E8-|E8
+~ beat:taiko@-1/x.....x. drone:contra pad:bowed@-2/3 wind:sea@-3
+
+// Every floe goes its own way. The shore is only a sound now.
+== Nocturne Door 12 - Drifting Ice ; Fm ; 60 ; 10
+I -2 : Fm9|Dbmaj7|Fm9|Dbmaj7
+~ fig:crystal@-2/0----1--2- pad:space@-3/3 wind:sea@-6
+A : Fm9|Dbmaj7|Bbm9|C7sus|Fm/Ab|Dbmaj7|Gm7b5|C7
+ooh: c6A4|F10|d6c4|G10|c6f4|e6A4|d6B4|=e10
+~ pad:bowed@-1/3 bass:contra@-1 wave:harp@-2/0-1-2-3-2-
+B : Dbmaj7|Eb|Cm7|Fm|Bbm9|Gm7b5|C7sus|C7
+cello: A6F4|B6G4|G6E4|A10|d6c4|B6G4|F10|=E10
+~ pad:slow/3 bass:contra wave:harp@-1/0-1-2-3-2- drops:crystal@-6/2
+A' : &A
+flute-1: &A
+cello@-2: A10|A,10|F10|F10|A10|F10|G10|G10
+~ pad:choir@-1/3 bass:contra wave:harp@-1/0-1-2-3-2- wind:sea@-7
+O -3 r25 : Fm9|Dbmaj7|Fm9|F5
+ooh: c6A4|F10|G10|F10
+~ fig:crystal@-2/0----1--2- pad:space@-2/3 wind:sea@-6
+
+// The street of the toymakers at three in the morning. One wheel is still turning.
+== Nocturne Door 13 - Clockwork Street ; Dm ; 72 ; 8
+I -1 : Dm|Dm|Dm|Dm
+~ tick:wood@1/1 fig:musicbox@-1/0-1-0-2-
+A : Dm|Dm|Bbmaj7|Bbmaj7|Gm7|Gm7|A7sus|A7|Dm|Dm/C|Bbmaj7|Bbmaj7|Em7b5|Em7b5|A7sus|A7
+celesta: d2z2f2z2|a4f2d2|B2z2d2z2|f6d2|G2z2B2z2|d4B2G2|e8|^c8|d2z2f2z2|a4d'2a2|b2z2f2z2|d6f2|e2z2g2z2|b4g2e2|d8|^c8
+~ tick:wood@-1/2 fig:musicbox@-3/0-1-0-2- pad:bowed@-1/3 bass:contra
+B : Bbmaj7|F/A|Gm9|Dm|Bbmaj7|C|Em7b5|A7
+cello: D4F2B2|A6F2|G4B2A2|F8|D4F2B2|G4E4|D4G4|^C8
+~ pad:slow/3 bass:contra roll:harp@-1 toll:tubular@-4/4
+A' : &A
+pizz: &A
+viola@-1: F8|F8|D8|D8|D8|B8|G8|G8|A8|A8|F8|F8|G8|G8|D8|E8
+~ tick:wood/1 fig:musicbox@-3/0-1-0-2- pad:trem/3 bass:contra
+O -2 r35 : Dm|Bbmaj7/D|Dm|D5
+celesta: d2z2f2z2|a4f2d2|d8|z8
+~ tick:wood/2 fig:musicbox@-3/0-1-0-2- drone:contra
+
+// The hammers fall and nobody counts.
+== Nocturne Door 14 - Hammer Time ; Cm ; 63 ; 8
+I 1 : C5|C5|C5|C5
+~ beat:taiko@2/x...x... drone:contra tick:wood/2
+A : Cm|Abmaj7|Cm|Abmaj7|Fm7|Cm/Eb|Dm7b5|G7
+horn: z2G,2C2E2|z2C2E2A2|z2G2F2E2|z2E2D2C2|z2A,2C2F2|z2G2E2C2|z2F2A2d2|z2=B2G4
+~ beat:taiko/x...x... pad:trem@-1/3 bass:contra
+B : Abmaj7|Bb|Gm7|Cm|Abmaj7|Fm7|G7sus|G7
+ooh: c4e4|d6B2|d4B4|c8|c4A4|e6c2|c8|=B8
+~ pad:choir@-1/3 bass:contra beat:taiko@-4/x....... wave:harp@-2
+A' 1 : &A
+cello: &A
+strings@-2: g8|g8|g8|e8|a8|g8|a8|f8
+~ beat:taiko@1/x...x.o. pad:bowed@1/3 bass:contra@1 wave:harp@-1 tick:wood@-2/2
+B' 0 : &B
+cello: C4E4|D6B,2|D4B,4|C8|C4A4|E6C2|C8|=B,8
+~ pad:slow/3 bass:contra beat:taiko@-3/x.......
+O -1 r30 : Cm|Abmaj7/C|Cm|C5
+horn: z2G,2C2E2|z2E2C4|G8|z8
+~ beat:taiko/x...x... drone:contra pad:bowed@-3/3
+
+// The toys leave by air, at night, without a word of goodbye.
+== Nocturne Door 15 - Airship Ride ; F#m ; 63 ; 6
+I -2 : F#m|Dmaj7/F#|F#m|Bm/F#
+~ wave:harp/012321 pad:space@-4/3 drone:contra
+A : F#m9|Dmaj7|Bm9|C#7sus|A/C#|Dmaj7|G#m7b5|C#7|F#m9|E|Dmaj7|A/C#|Bm9|G#m7b5|C#7sus|C#7
+clarinet: C4F2|A6|d4c2|G6|E4A2|c4F2|B6|G6|c4f2|e4B2|d4A2|c6|d4c2|B4d2|c6-|c4B2
+~ wave:harp@-1/012321 pad:bowed@-1/3 bass:contra
+B : Dmaj7|A/C#|Bm9|F#m|Dmaj7|E|C#sus4|C#
+strings: f4d2|e4c2|d4c2|A6|f4a2|g4e2|f6|^e6
+~ pad:slow/3 bass:contra wave:harp@-1 drops:crystal@-6/2
+A' 1 : &A
+cello: &A
+ooh@-2: a6|a6|f6|f6|a6|f6|f6|g6|a6|g6|f6|a6|b6|b6|g6|g6
+~ wave:harp/012321 pad:slow@1/3 bass:contra@1
+O -3 r25 : F#m|Dmaj7/F#|F#m|F#5
+clarinet: C4F2|A6|F6-|F6
+~ wave:harp@-1/012321 pad:space@-3/3 drone:contra
+
+// You turn the handle because it is there. It stops. You wait.
+== Nocturne Door 16 - Jack-in-the-Box ; Bm ; 69 ; 6
+I -1 : Bm|Bm|Bm|Bm
+~ fig:musicbox@1/0-1-2-
+A : Bm|F#m/A|Gmaj7|D/F#|Em7|Bm/D|C#m7b5|F#7|Bm|F#m/A|Gmaj7|D/F#|Em7|C#m7b5|F#7sus|F#7
+musicbox: B2d2f2|e4c2|d2f2b2|a4f2|g2f2e2|f4d2|e4g2|^a6|B2d2f2|a4c2|d2f2b2|d'4a2|b2g2e2|g4e2|f6-|f4e2
+~ fig:pizz@-2/0--1-- pad:bowed@-3/3 bass:contra@-1
+B -1 : Gmaj7|Gmaj7|Em9|Em9|C#m7b5|C#m7b5|F#7sus|F#7
+cello: D6-|D4B,2|G6-|G4F2|E6-|E4G2|B6|^A6
+~ rise:harp/2 pad:halo/3 bass:contra drops:crystal@-5/2
+A' : &A
+celesta: &A
+viola-1@-1: F6|F6|D6|F6|B,6|D6|G6|E6|F6|F6|D6|F6|G6|E6|B6|c6
+~ fig:musicbox@-3/0-1-2- pad:trem@-1/3 bass:contra
+B' 1 : &B
+ooh: d6-|d4B2|g6-|g4f2|e6-|e4g2|b6|^a6
+~ rise:harp@1/2 pad:choir/3 bass:contra@1
+O -2 r35 : Bm|Gmaj7/B|Bm|B5
+musicbox: B2d2f2|e4d2|f6|z6
+~ fig:musicbox@-1/0-1-2- drone:contra
+
+// The castle has shut its eyes. An organ breathes in the chapel; nobody plays it.
+== Nocturne Door 17 - Broken Drawbridge ; Gm ; 50 ; 8
+I -1 : Gm|Cm/G|Gm|Gm
+~ drone:organ pad:choir@-2/3 toll:tubular@-1/4
+A : Gm|F|Ebmaj7|D7sus|Cm9|Gm/Bb|Am7b5|D7
+organ: G4A2B2|A4F4|G4B2e2|d8|e4d2c2|d4B2G2|c4A2G2|^F8
+~ pad:bowed@-1/3 bass:contra toll:tubular@-4/4
+B : Ebmaj7|Bb/D|Cm9|Gm|Ebmaj7|F|D7sus|D7
+cello: G4B2e2|d6B2|G4E2D2|B,8|G4B2e2|c4A4|G8|^F8
+~ pad:slow/3 bass:contra roll:harp@-1
+A' 1 : &A
+choir: &A
+horn@-1: D8|C8|G,4B,4|A8|G8|G8|E8|D8
+~ drone:contra@-3 pad:slow/3 bass:contra@1 toll:tubular@-2/4 wave:harp@-1
+O -3 r25 : Gm|Cm/G|Gm|G5
+organ: G4A2B2|G8|G8-|G8
+~ drone:organ@-1 pad:choir@-2/3 toll:tubular@-2/4
+
+// Black wings against a black sky; you count the gaps between them.
+== Nocturne Door 18 - Raven Gallery ; Ebm ; 58 ; 6
+I -1 : Ebm|Ebm|Cbmaj7/Eb|Ebm
+~ call:english@1/1 drone:contra pad:bowed@-3/3
+A : Ebm9|Cbmaj7|Abm9|Bb7sus|Ebm/Gb|Cbmaj7|Fm7b5|Bb7|Ebm9|Db|Cbmaj7|Gb/Bb|Abm9|Fm7b5|Bb7sus|Bb7
+viola: B4G2|E4G2|C4B,2|E6|B4d2|G4E2|A4c2|=D6|B4e2|d4A2|c4B2|d6|c4A2|A4c2|A6|=D6
+~ call:english@-3/3 pad:slow@-1/3 bass:contra
+B : Cbmaj7|Db|Bbm7|Ebm|Cbmaj7|Abm7|Bb7sus|Bb7
+horn: G4E2|F4A2|F4D2|G6|E4G2|c4A2|A6|=D6
+~ pad:trem/3 bass:contra roll:harp@-1 toll:tubular@-4/4
+A' 1 : &A
+strings: &A
+cello@-1: G6|G6|E6|A6|G6|E6|F6|A6|G6|F6|G6|G6|E6|E6|E6|F6
+~ call:english@-4/4 pad:slow/3 bass:contra@1 wave:harp
+O -3 r25 : Ebm|Cbmaj7/Eb|Ebm|Eb5
+viola: B4G2|E6|F6|E6
+~ call:english/1 drone:contra pad:bowed@-2/3
+
+// The tables are laid, the candles burn, and no guest makes a sound.
+== Nocturne Door 19 - Great Hall ; Cm ; 54 ; 6
+I -2 : Cm|Bb|Ab|Gsus4
+~ roll:harp pad:bowed@-2/3 bass:contra@-2
+A : Cm|Bb/D|Ebmaj7|Bb|Abmaj7|Eb/G|Fm7|Gsus4|Cm|Bb/D|Ebmaj7|Bb|Abmaj7|Dm7b5|G7sus|G7
+cello: G2G3F|F4D2|E2E3G|F4D2|C2C3E|G4B2|A3GF2|D6|G2G3c|d4F2|G2G3B|d4F2|E2E3A|F4A2|C6|=B,6
+~ roll:harp@-1 pad:slow@-1/3 bass:contra
+B : Fm|Cm/Eb|Bb|Eb|Abmaj7|Fm7|Gsus4|G
+clarinet: c4A2|G4E2|d4F2|G6|c4e2|A4G2|c6|=B6
+~ wave:harp@-1 pad:halo@-1/3 bass:contra
+A' 1 : &A
+strings: g2g3f|f4d2|e2e3g|f4d2|c2c3e|g4b2|a3gf2|d6|g2g3c'|d'4f2|g2g3b|d'4f2|e2e3a|f4a2|c6|=B6
+horn@-1: G6|F6|G6|D6|E6|E6|F6|G6|E6|F6|G6|F6|A6|A6|F6|F6
+~ roll:harp@1 pad:choir@-1/3 bass:contra@1 toll:tubular@-3/4
+O -3 r30 : Ab|Fm6|Cm|C5
+cello: C2C3E|D6|G6-|G6
+~ roll:harp pad:bowed@-1/3 bass:contra@-1
+
+// They throw without a sound. Snow hits stone, somewhere to the left.
+== Nocturne Door 20 - Snowman Siege ; Dm ; 60 ; 8
+I 0 : Dm|Dm|Bbmaj7/D|Dm
+~ beat:taiko/x..x..o. drone:contra pad:trem@-2/3
+A : Dm|Bbmaj7|Gm9|A7sus|Dm/F|Bbmaj7|Em7b5|A7
+clarinet: D4F2A2|d6A2|B4G2F2|E8|A4d2f2|d6B2|B4G2E2|^C8
+~ beat:taiko@-2/x..x..o. pad:bowed@-1/3 bass:contra fall:crystal@-5/4
+B : Bbmaj7|C|Am7|Dm|Gm7|Em7b5|Asus4|A7
+horn: D4F4|E6G2|E4C4|F8|D4G4|B6G2|D8|^C8
+~ pad:slow/3 bass:contra wave:harp@-1 beat:taiko@-5/x.......
+A' 1 : &A
+cello@-1: &A
+strings@-1: a8|f8|d8|d8|d8|f8|g8|g8
+~ beat:taiko/x..x..o. pad:trem/3 bass:contra@1 wave:harp@-1 fall:crystal@-5/4
+C -1 : Bbmaj7|C|Am7|Dm|Gm7|Bbmaj7|Em7b5|A7
+ooh: f4d4|e4g4|c4e4|d8|d4g4|f4d4|B8|^c8
+~ pad:choir@-1/3 bass:contra drops:crystal@-5/2 toll:tubular@-5/4
+O -2 r25 : Dm|Bbmaj7/D|Dm|D5
+clarinet: D4F2A2|F8|D8-|D8
+~ beat:taiko@-2/x..x..o. drone:contra pad:bowed@-2/3
+
+// Three times round the watch tower. From each window a different piece of the night.
+== Nocturne Door 21 - Garland Climb ; Em ; 63 ; 6
+I -2 : Em|Cmaj7/E|Em|Am/E
+~ wave:harp pad:halo@-3/3 drone:contra
+A : Em|Bm/D|Cmaj7|G/B|Am7|Em/G|F#m7b5|B7sus|Em|Bm/D|Cmaj7|G/B|Am7|F#m7b5|B7sus|B7
+cello: E,2G,2B,2|D4B,2|E,2G,2C2|D6|C2E2A2|G4E2|C2A,2F,2|E6|E2G2B2|F4D2|E2G2c2|B6|A2c2e2|A4F2|E6|^D6
+~ wave:harp@-1 pad:bowed@-1/3 bass:contra
+B : Cmaj7|D|Bm7|Em|Cmaj7|Am7|B7sus|B7
+flute-1: G4E2|F4A2|d4B2|G6|G4B2|c4e2|e6|^d6
+~ pad:slow@-1/3 bass:contra roll:harp@-1 drops:crystal@-6/2
+A' 1 : &A
+strings: e2g2b2|d4B2|e2g2c'2|d'6|c2e2a2|g4e2|c'2a2f2|e6|e2g2b2|f4d2|e2g2c'2|b6|a2c'2e'2|a4f2|e6|^d6
+horn@-1: G6|F6|G6|G6|E6|G6|A6|A6|B6|F6|G6|D6|E6|F6|A6|F6
+~ wave:harp/013243 pad:choir@-1/3 bass:contra@1
+O -3 r25 : Em|Cmaj7/E|Em|E5
+cello: E,2G,2B,2|C6|B,6-|B,6
+~ wave:harp@-1 pad:halo@-2/3 drone:contra
+
+// A glass ball turns, and in it the whole forest, upside down.
+== Nocturne Door 22 - Bauble Drift ; Am ; 58 ; 6
+I -2 : Am9|Fmaj7|Am9|Fmaj7
+~ fig:crystal@-1/0--2-1 pad:space@-4/3
+A : Am9|Fmaj7|Em7|Am7|Dm9|Am/C|Bm7b5|E7sus|Am9|Fmaj7|Em7|Am7|Fmaj7|Dm7|E7sus|E7
+celesta: e4B2|c6|d4B2|G6|A4F2|e4c2|d4f2|e6|b4g2|a6|g4e2|c6|a4e2|f4d2|d6|^g6
+~ fig:crystal@-4/0--2-1 pad:bowed@-1/3 bass:contra
+B : Fmaj7|Em7|Dm9|Cmaj7|Fmaj7|Em7|Bm7b5|E7
+ooh: c4A2|B4G2|A4F2|E6|c4e2|d4B2|A6|^G6
+~ pad:slow@-1/3 bass:contra roll:harp@-1
+A' : &A
+flute: &A
+cello@-2: C6|C6|B,6|E6|F6|E6|F6|D6|C6|C6|B,6|E6|C6|F6|D6|D6
+~ fig:crystal@-4/0--2-1 pad:choir@-1/3 bass:contra wave:harp@-1
+O -3 r25 : Am9|Fmaj7|Am9|A5
+celesta: e4B2|c6|B6|A6
+~ fig:crystal@-2/0--2-1 pad:space@-3/3 drone:contra
+
+// The runners sing on the ice. He is nearly home, and does not want to be there yet.
+== Nocturne Door 23 - Sleigh Run ; C# dor ; 92 ; 8
+I -1 : C#m|C#m|F#/C#|F#/C#
+~ wave:harp/43210123 drone:contra wind:sea@-7
+A : C#m|C#m|B|B|Amaj7|Amaj7|G#m7|G#m7|F#m7|F#m7|E|E|D#m7b5|D#m7b5|G#7sus|G#7
+viola: g8-|g4e2c2|f8-|f4d2B2|e8-|e4c2=A2|B8-|B4d4|c8-|c4=A2F2|G8-|G4E4|=A8|F4D4|C8|^B,8
+~ wave:harp@-1/43210123 pad:bowed@-1/3 bass:contra
+B : Amaj7|B|G#m7|C#m|Amaj7|B|F#m7|G#7sus|Amaj7|B|G#m7|C#m|D#m7b5|D#m7b5|G#7sus|G#7
+horn: E8|F4D4|D8|C4E4|C8|F8|=A8|G8|C4E4|D4F4|B8|G8|=A8|F8|F8|^F8
+~ pad:slow/3 bass:contra wave:harp@-1/01232123
+A' 1 : &A
+strings: &A
+ooh@-2: e8|e8|d8|d8|c8|e8|d8|d8|c8|c8|B8|e8|f8|f8|f8|f8
+~ wave:harp/43210123 pad:trem/3 bass:contra@1 pulse:glock@-11/2
+O -2 r35 : C#m|F#/C#|C#m|C#m|C#5
+viola: g8-|f8|e8-|e8|z8
+~ wave:harp@-1/43210123 drone:contra wind:sea@-7
+
+// In dulci jubilo, first in the dark. The tree is lit from the top down, and with it the key.
+== Nocturne Door 24 - The Great Fir ; Fm ; 63 ; 6
+I -2 : Fm|Dbmaj7/F|Fm|C7sus
+~ rise:harp@-1/2 pad:choir@-2/3 drone:organ@-3
+A : Fm|Fm Fm Bbm|Fm Fm Bbm|Fm|Fm|Fm Fm Bbm|Fm Fm Bbm|Fm|Fm Fm Bbm|C7|Fm Fm C|Fm|C|Fm Fm C|Dbmaj7 Dbmaj7 C|Fm
+cello: {In Dulci Jubilo 2-17}
+~ pad:bowed@-1/3 bass:contra roll:harp@-1 toll:tubular@-4/4
+B : Dbmaj7|Eb|Cm7|Fm|Dbmaj7|Eb|C7sus|C7
+horn: F4A2|B4G2|G4E2|A6|F4D2|G4B2|F6|=E6
+~ pad:slow/3 bass:contra wave:harp@-1
+C 1 : F|F F Bb|F F Bb|F|Dm7|F F Bb|F F Bb|F|F F Bb|C7|F F C|Dm7|C|F F C|Dm Dm C|F
+strings: {In Dulci Jubilo 2-17 F}
+horn@-2: =A6|=A4B2|=A4B2|=A6|F6|=A4B2|=A4B2|=A6|F6|G6|=A4G2|=A6|G6|=A4G2|F4G2|=A6
+~ pad:choir/3 bass:contra@1 wave:harp@1 toll:tubular@-2/4
+D 0 : Bb|C|F|C|Dm7|C7|Fadd9|Fadd9
+cello: {In Dulci Jubilo 26-33 F}
+~ pad:slow/3 bass:contra wave:harp toll:tubular@-3/2
+O -3 r30 : Bbmaj7|Bbm6|Fadd9|F
+horn@-1: F6|F4G2|=A6-|=A6
+~ rise:harp@-1/2 pad:choir@-2/3 drone:organ@-3
+
+// All the doors are open. It is quiet, and for the first time it is not a sad quiet.
+== Nocturne Door 25 - Christmas Day ; Bm ; 52 ; 6
+I -3 : Bm|Gmaj7/B|Bm|A7sus
+~ pad:bowed@-1/3 drone:contra drops:crystal@-4/2
+A : Bm9|Gmaj7|D/F#|A|Em9|Bm/D|Gmaj7|A7sus|Bm9|Gmaj7|D/F#|A|Em9|Gmaj7|A7sus|A7
+cello: F4B2|A4D2|A4F2|E6|G4B2|F4D2|B,4D2|E6|F4B2|d4B2|A4d2|c6|B3AG2|F4D2|D6|E6
+~ pad:bowed/3 bass:contra roll:harp@-1
+B : Dadd9|A/C#|Bm7|F#m7|Gmaj7|D/F#|Em9|A7sus
+ooh: A4d2|e4c2|d4B2|A6|B4d2|A4F2|G3AB2|A6
+~ pad:slow/3 bass:contra wave:harp@-1
+A' 1 : Dadd9|A/C#|Bm7|F#m7|Gmaj7|D/F#|Em9|A7sus
+strings: a4d'2|e'4c'2|d'4b2|a6|b4d'2|a4f2|g3ab2|a6
+cello@-1: F6|E6|D6|C6|D6|D6|B,6|D6
+~ pad:choir/3 bass:contra@1 wave:harp toll:tubular@-4/4
+C -1 : Dadd9|Bm7|Gmaj9|A7sus|Dadd9|Dadd9
+horn: {Way Home 1-4 D}|A6-|A6
+~ pad:slow@-1/3 bass:contra roll:harp@-1
+O -3 r30 : Gmaj7|Gm6|Dadd9|D
+cello: B,4D2|_B,4D2|F6-|F6
+~ pad:bowed/3 drone:contra drops:crystal@-5/2

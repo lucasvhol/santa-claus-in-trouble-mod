@@ -1,3 +1,4 @@
+#include "random/own_pieces.hpp"
 #include "gameplay/snow_fx.hpp"
 #include "gameplay/moves.hpp"
 #include "night/night.hpp"
@@ -1478,8 +1479,7 @@ extern "C" void* g_scitOrigHitTest = nullptr;
 
 static int StompDecide(uint8_t* type, const float* enemyPos) {
     if (!StompOn() || !Playing()) return 0;
-    uint32_t tflags = 0;
-    if (!game::ReadU32(type + game::kTypeFlags, tflags) || !(tflags & (1u << 28))) return 0;   // hazards still hurt
+    if (!game::IsCreatureType(type)) return 0;   // hazards still hurt
     uint8_t* elem = reinterpret_cast<uint8_t*>(const_cast<float*>(enemyPos)) - game::kElemPos;
     if (elem == g_graceElem && Now() < g_graceUntil) return 1;   // just bounced off it
     if (g_dodge) return 0;                                        // v17.2: a dodge isn't a stomp (Adventure lets it through)
@@ -1547,16 +1547,16 @@ static int StompDecide(uint8_t* type, const float* enemyPos) {
 // game hurt him. Creatures, traps and shots all come through here.
 extern "C" int __stdcall ScitStompDecide(uint8_t* type, const float* enemyPos) {
     if (shooter::Active()) return shooter::Touch(type, enemyPos);   // v54
+    if (uint32_t id = 0; game::ReadU32(type + game::kTypeId, id) && scit::random::own::IsGuest(id)) return 1;   // who waits at Santa's house hurts nobody
     if (night::Active()) return night::Touch(type, enemyPos);       // v60
     if (team::Down()) return 1;   // v18
     if (StompDecide(type, enemyPos)) return 1;
     if (team::Protected()) return 1;
     uint8_t* elem = reinterpret_cast<uint8_t*>(const_cast<float*>(enemyPos)) - game::kElemPos;
     if (creature_ai::Sheltered()) {   // v40: creatures and their snowballs (17), never fire, spikes or a pit
-        uint32_t tf = 0, how = 0;
-        game::ReadU32(type + game::kTypeFlags, tf);
+        uint32_t how = 0;
         game::ReadU32(type + game::kTypeBehaviour, how);
-        if ((tf & (1u << 28)) || how == 17) return 1;
+        if (game::IsCreatureType(type) || how == 17) return 1;
     }
     if (IsBall(elem)) {   // v26
         game::Vec3 me{};
@@ -1589,10 +1589,9 @@ extern "C" int __stdcall ScitStompDecide(uint8_t* type, const float* enemyPos) {
     const game::Vec3 away = rushed ? game::Vec3{ feet.x - rushX, feet.y, feet.z - rushZ } : from;
     // v17.2 guard: the sack stops what comes from the front, a small push back.
     float gx = 0.f, gz = 1.f;
-    uint32_t tflags = 0, behaviour = 0;
-    game::ReadU32(type + game::kTypeFlags, tflags);
+    uint32_t behaviour = 0;
     game::ReadU32(type + game::kTypeBehaviour, behaviour);
-    const bool blockable = (tflags & (1u << 28)) || behaviour == 17;   // creatures and their snowballs (17 Bullet), not fire or spikes
+    const bool blockable = game::IsCreatureType(type) || behaviour == 17;   // creatures and their snowballs (17 Bullet), not fire or spikes
     const adv::Knock how = adv::KnockOf(blockable ? thrown : 0, creature_ai::Charging(elem));
     if (!adventure::On()) {   // v37: without hearts the throw takes the place of the lost life; the fall costs one
         if (!blockable) return 0;
@@ -1952,6 +1951,7 @@ void OnSchemeInput(uint32_t* out) {
     const float dt = float(std::fmin(0.1, std::fmax(0.0, now - lastStep)));
     lastStep = now;
 
+    if (game::InLevel()) pit::Step();
     if (!Playing()) {
         ResetMoves();
         g_poundHeldPrev = poundHeld;

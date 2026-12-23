@@ -1,0 +1,487 @@
+// Starlight for the Advent calendar: an expectant village, secretive woods, bare peaks, ticking toy works, a solemn castle, Christmas Eve, and peace.
+
+// One candle after another: every part of the piece lights one more instrument.
+== Starlight Door 01 - Candle Lane ; G ; 60 ; 6
+I -3 : Gadd9|Gadd9|Cmaj7/G|Cmaj7/G
+celesta: z6|d4B2|e6|z6
+~ drone:slow@-1
+A -2 : Gadd9|Cmaj7/G|Em7|D7sus|Gadd9/B|Cmaj7|Am7|D7sus
+celesta: d4B2|e3dB2|g4e2|d6|d4g2|b3ag2|e4c2|d6
+~ drone:slow@-1 pad:halo@-2/3
+B -1 : &A
+ooh: &A
+celesta@-3: z6|b4g2|z6|a4f2|z6|g4b2|z6|c'4a2
+~ pad:slow@-1/3 bass:cello roll:harp@-2
+C 0 : Cmaj7|G/B|Am9|G|Cmaj7|Bm7|Am7|D7sus
+flute: e4g2|d4B2|c3BA2|B6|e4g2|b4f2|g3ag2|a6
+~ pad:slow@-1/3 bass:cello wave:harp@-1
+D 1 : &A:7|D7|Gadd9|Gadd9
+strings: d4B2|e3dB2|g4e2|d6|d4g2|b3ag2|e4c2|d4c2|B6-|B6
+flute@-1: b6|b4g2|b6|a6|b6|g6|c'4e2|f6|g6-|g6
+~ pad:choir@-1/3 bass:cello@1 wave:harp
+E' -2 r25 : Cmaj7|Cm6|Gadd9|Gadd9
+celesta: e4g2|_e4g2|d6-|d6
+~ pad:halo@-1/3 drone:slow@-1 roll:harp@-1/2
+
+// Two sides of a yard: one throws, the other answers.
+== Starlight Door 02 - Snowball Yard ; D ; 84 ; 6
+I -2 : Dadd9|Gadd9/D|Dadd9|Gadd9/D
+~ fig:pizz/0-21-2 pad:halo@-4/3
+A : Dadd9|Dadd9|Gadd9|Gadd9|Bm7|Bm7|A7sus|A7|Dadd9|Dadd9|Gadd9|Em7|D/A|G|A7sus|A7
+flute: d2fa2f|z6|b2ag2d|z6|f2df2b|z6|a6|z6|d2fa2f|z6|b2ag2d|z6|f2ga2f|b4g2|e6-|e6
+celesta@1: z6|z3a2f|z6|z3b2g|z6|z3b2f|z6|z3g2e|z6|z3a2f|z6|z3b2g|z6|z6|z6|z3g2e
+~ fig:pizz@-2/0-21-2 pad:slow@-2/3 bass:cello@-1 wave:harp@-2
+B : Gmaj7|D/F#|Em7|Bm7|Gmaj7|D/F#|Em7|A7sus
+ooh: d4B2|A6|G4B2|d6|d4g2|f4d2|e6|e6
+~ pad:halo/3 bass:cello drops:celesta@-4/3
+A' : &A
+recorder: &A
+flute@1: z6|z3a2f|z6|z3b2g|z6|z3b2f|z6|z3g2e|z6|z3a2f|z6|z3b2g|z6|z6|z6|z3g2e
+~ fig:pizz@-1/0-21-2 pad:slow@-1/3 bass:cello wave:harp
+B' 1 : &B
+strings: &B
+flute@-2: b4d2|d6|b4g2|b6|b6|a6|g6|c'6
+~ pad:choir@-1/3 bass:cello wave:harp@1
+O -3 r25 : Gmaj7|Gm6|Dadd9|Dadd9
+flute: b4g2|_b4g2|a6-|a6
+~ fig:pizz@-3/0-21-2 pad:halo@-2/3 bass:cello@-1
+
+// The feet run, the thoughts float: quick soft harp under the longest melody of the village.
+== Starlight Door 03 - Rooftop Run ; A ; 96 ; 8
+I -2 : Aadd9|Aadd9|F#m7|F#m7
+~ wave:harp/01232123 pad:halo@-4/3
+A : Aadd9|Aadd9|F#m7|F#m7|Dmaj7|Dmaj7|E7sus|E|Aadd9|Aadd9|C#m7|C#m7|Dmaj7|Bm7|E7sus|E7sus
+strings: e8-|e4c4|A8-|A4B2c2|d8-|d4f4|e8-|e8|e8-|e4a4|g8-|g4e4|f8|d4f4|B8-|B8
+~ wave:harp@-1/01232123 pad:slow@-2/3 bass:cello
+B : Dmaj7|E/D|C#m7|F#m7|Bm7|E7sus|Aadd9|A7sus|Dmaj7|E/D|C#m7|F#m7|Bm7|Dmaj7|E7sus|E7
+flute: f4a4|b4g4|e8|a8|d4f4|b8|a8-|a8|f4a4|b4g4|b4g4|a8|f4d4|c'8|b8-|b8
+~ wave:harp@-1/01324342 pad:halo@-1/3 bass:cello shadow:ooh
+A' 1 : &A
+strings: &A
+celesta@-1: c'8|a8|a8|e8|f8|a8|b8|g8|c'8|e'8|b8|g8|a8|b8|e8|a8
+~ wave:harp/01232123 pad:choir@-2/3 bass:cello@1
+O -3 r25 : Dmaj7|Dm6|Aadd9|Aadd9|A
+strings: f4a4|=f4a4|e8-|e8|z8
+~ wave:harp@-1/01232123 pad:halo@-2/3 bass:cello@-1
+
+// A slow waltz, once around the lit tree, and again.
+== Starlight Door 04 - Skating Pond ; F ; 76 ; 6
+I -2 : Fadd9|Dm7|Gm7|C7sus
+~ broken:harp@1 pad:slow@-3/3
+A : Fadd9|Dm7|Gm7|C7|Am7|Dm7|Gm7|C7sus|Fadd9|Dm7|Gm7|C7|Bbmaj7|C7sus|Fadd9|F
+flute: a6-|a2f2c2|d6-|d2e2g2|c'6-|c'2a2f2|g6-|g6|a6-|a2f2c2|d6-|d2g2b2|a4d2|f4g2|a6-|a6
+~ broken:harp pad:slow@-1/3 bass:cello@-1
+B : Dbmaj7|Ab/C|Bbm7|Fadd9/A|Dbmaj7|Ab/C|Gm7|C7sus
+strings: f6-|f2_e2c2|_d6|c6|f4_a2|_e4c2|d4f2|g6
+~ pad:halo/3 bass:cello wave:harp
+A' : &A
+celesta: &A
+strings@-2: f6|f6|g6|e6|g6|f6|d6|f6|c6|f6|b6|g6|d6|d6|c6|c6
+~ broken:harp@1 pad:choir@-3/3 bass:cello
+O -3 r30 : Bbmaj7|Bbm6|Fadd9|Fadd9|F
+flute: d4f2|_d4f2|c6-|c6|z6
+~ broken:harp pad:slow@-1/3 bass:cello@-2
+
+// Up on the red ones, higher on the blue ones: every leap hangs for a moment before it falls.
+== Starlight Door 05 - Toadstool Bounce ; C ; 72 ; 6
+I -2 : Cadd9|Fmaj7/C|Cadd9|Fmaj7/C
+~ fig:kalimba/0--2-1 pad:warm@-4/3
+A : Cadd9|Fmaj7|Cadd9/E|G7sus|Am7|Fmaj7|Dm9|G7sus|Cadd9|Fmaj7|Em7|Am7|Dm9|Fmaj7|G7sus|G
+vibes: G2g4-|g4e2|G2g4|f4d2|A2a4-|a4c'2|F2f4|e4c2|G2g4-|g4a2|B2b4|a4e2|d2a4|g4f2|G2c'4|b6
+~ fig:kalimba@-2/0--2-1 pad:slow@-2/3 bass:cello@-1 wave:harp@-2
+B : Fmaj7|Em7|Dm7|Cadd9|Bbmaj7|F/A|Dm7|G7sus
+flute: a4c'2|b4g2|f4a2|g6|_b4a2|c'4a2|f6|g6
+~ pad:halo@-1/3 bass:cello wave:harp@-1
+A' : &A
+celesta: &A
+ooh@-2: e6|c6|c6|c6|c6|A6|A6|c6|e6|c6|d6|c6|f6|c6|c6|d6
+~ fig:kalimba/0--2-1 pad:slow@-1/3 bass:cello wave:harp@-1
+O -3 r25 : Fmaj7|Fm6|Cadd9|Cadd9
+vibes: A2a4|_A2_a4|G2g4-|g6
+~ fig:kalimba@-1/0--2-1 pad:warm@-2/3
+
+// Sweet, and never quite harmless: every third chord comes from another key.
+== Starlight Door 06 - Candy Cane Thicket ; E ; 69 ; 8
+I -2 : Eadd9|Cmaj7/E|Eadd9|Cmaj7/E
+~ fig:celesta@-1/0-1-2-1- pad:halo@-3/3 drone:slow@-1
+A : Eadd9|Cmaj7|G#m7|Emaj7|Amaj7|Fmaj7|F#m7|B7sus
+oboe: g4f2e2|=g6e2|d4f2b2|g8|a4g2e2|=c'4a2=f2|e4f2a2|b8
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : C#m7|Amaj7|Eadd9/G#|B|C#m7|Amaj7|F#m9|B7sus
+celesta: g4e2c2|c'6b2|b4g2e2|f8|g4c'2e'2|c'4b2a2|a4g2e2|e8
+~ pad:halo/3 bass:cello roll:harp@-1 fig:celesta@-6/----0-1-
+A' 1 : &A
+flute: &A
+ooh@-2: e8|e8|f8|b8|e8|=c8|c8|e8
+~ wave:harp pad:choir@-2/3 bass:cello@1
+C -1 : Cmaj7|Gadd9/B|Am7|Eadd9|Cmaj7|Gadd9/B|F#m7b5|B7
+strings: =g4e4|=d4B4|=c4e4|B8|=g4e4|=d4=g4|a8|^d8
+~ pad:slow/3 bass:cello drops:celesta@-4/3
+O -3 r25 : Eadd9|Cmaj7/E|Eadd9|Eadd9
+oboe: g4f2e2|=g8|f8|e8
+~ fig:celesta@-2/0-1-2-1- pad:halo@-2/3 drone:slow@-1
+
+// The whole wood breathes in for a bar, and out for a bar.
+== Starlight Door 07 - Rising Trunks ; Bb ; 54 ; 8
+I -2 : Bbadd9|Ebmaj7|Bbadd9|F7sus
+~ rise:harp/2 pad:choir@-1/3 bass:contra@-1
+A : Bbadd9|Dm7|Ebmaj7|F|Gm7|Dm7|Cm9|F7sus
+horn: B,2D2F4|A6F2|G2B2d4|c8|B2d2F4|A6D2|E2G2B4|c8
+~ pad:slow/3 bass:contra rise:harp@-2/2
+B : Gbmaj7|Dbadd9/F|Ebm9|Bbadd9/D|Gbmaj7|Ab|F7sus|F
+ooh: _d4B4|_A8|_G4F4|F8|_d4f4|e4c4|B8|A8
+~ pad:halo/3 bass:cello wave:harp@-1 drops:celesta@-5/2
+A' 1 : &A
+strings: B2d2f4|a6f2|g2b2d'4|c'8|b2d'2f4|a6d2|e2g2b4|c'8
+celesta@-3: z8|z4d'4|z8|z4a4|z8|z4f4|z8|z4b4
+~ pad:choir/3 bass:contra@1 rise:harp/1
+O -3 r25 : Ebmaj7|Ebm6|Bbadd9|Bbadd9
+horn: G4B4|_G4B4|F8-|F8
+~ pad:slow@-1/3 bass:contra@-1 rise:harp@-1/2
+
+// A fire that somebody left burning, and a tune he hums while he warms his hands.
+== Starlight Door 08 - Campfire Hollow ; D mix ; 63 ; 6
+I -2 : Dadd9|Cadd9/D|Dadd9|Cadd9/D
+~ broken:nylon drone:cello@-2
+A : Dadd9|Cadd9|G/B|Dadd9|Em7|G|Am7|A7sus|Dadd9|Cadd9|G/B|Bm7|Em7|G|Dadd9|Dadd9
+ooh: A3Bd2|e4c2|B3cd2|A6|G3AB2|d4B2|c3BA2|G6|A3Bd2|e4g2|d3cB2|d6|G3AB2|d4B2|A6-|A6
+~ broken:nylon@-1 pad:warm@-1/3 bass:cello@-1
+B : Fmaj7|C/E|G/D|Dadd9|Fmaj7|C/E|Em7|A7sus
+flute: =f4a2|g4e2|d3cB2|A6|=f4a2|c'4g2|b4g2|a6
+~ pad:slow@-1/3 bass:cello wave:harp@-1
+A' : &A
+cello: &A
+celesta@-3: d6|e6|d6|d6|e6|g6|e6|e6|f6|g6|b6|f6|g6|b6|a6|a6
+~ broken:nylon pad:slow/3 bass:contra drops:celesta@-7/2
+O -3 r30 : Cadd9|G/B|Dadd9|Dadd9
+ooh: G3AB2|d4B2|A6-|A6
+~ broken:nylon@-1 pad:warm@-2/3 bass:cello@-2
+
+// Drop by drop. The cave answers every note, some of them twice.
+== Starlight Door 09 - Icicle Cave ; A lyd ; 56 ; 8
+I -1 : Aadd9|B/A|Aadd9|B/A
+~ drops:crystal/5 pad:space@-5/3 drone:slow@-2
+A : Aadd9|B/A|F#m9|E|Dmaj7|C#m7|Bm7|E7sus
+celesta: e8|z4b4|a8|z4g2b2|a8|z4g2e2|=d8|z4f2a2
+~ drops:crystal@-2/3 echo:crystal@-3/3 pad:halo@-2/3 bass:cello@-1
+B : Dmaj7|E/D|C#m7|F#m7|Dmaj7|E/D|Bm7|E7sus
+ooh: A4=d4|B8|G4B4|c8|A4=d4|e6B2|f8|e8
+~ pad:slow@-1/3 bass:cello roll:harp@-1 echo:celesta@-3/6
+A' : &A
+flute: &A
+strings-1@-2: c8|d8|e8|e8|f8|e8|f8|=d8
+~ drops:crystal@-3/3 echo:celesta@-1/3 pad:slow@-1/3 bass:cello wave:harp@-3
+O -2 r25 : Aadd9|B/A|Aadd9|Aadd9
+celesta: e8|z4b4|e8|z8
+~ drops:crystal@-1/4 pad:space@-5/3 drone:slow@-2
+
+// Logs roll past, one low wave after another. Between them, open sky.
+== Starlight Door 10 - Runaway Logs ; E dor ; 84 ; 6
+I -1 : Em|A/E|Em|A/E
+~ wave:harp@1/012343 pad:trem@-4/3 drone:cello@-1
+A : Em9|A/E|Gmaj7|D|Cmaj7|G/B|A7sus|Bm7|Em9|A/E|Gmaj7|D/F#|Cmaj7|Am7|B7sus|B7sus
+horn-1: B4e2|c4A2|B3AG2|F6|E4G2|B4d2|e6|d6|B4e2|c4e2|d3BG2|A6|=c4B2|A4G2|F6|E6
+~ wave:harp/012343 pad:slow@-1/3 bass:cello
+B : Cmaj7|D|Gadd9|Gadd9|Cmaj7|D|Bm7|Em7|Am9|Bm7|Cmaj7|D
+flute: g4e2|f4a2|b6|d6|g4e2|a4f2|d6|e6|=c4e2|d4f2|e4g2|a6
+~ wave:harp@-1 pad:halo@-1/3 bass:cello guide:ooh@-3
+A' 1 : &A
+strings: &A
+flute@-2: g6|e6|b6|a6|g6|d6|e6|f6|g6|a6|b6|a6|g6|e6|a6|a6
+~ wave:harp@1/012343 pad:choir@-2/3 bass:cello@1
+O -3 r25 : Em|A/E|Em|A/E|Em|Em
+horn-1: B4e2|c6|B6|A6|B6-|B6
+~ wave:harp@-1/012343 pad:slow@-1/3 drone:cello@-1
+
+// Something very big walks here, and is just as cold as you are.
+== Starlight Door 11 - Yeti Pass ; Bm ; 58 ; 8
+I -2 : Bm|Gmaj7/B|Bm|Gmaj7/B
+~ beat:timp@-1/x...x... pad:slow@-2/3 drone:contra wind:sea@-7
+A : Bm9|Gmaj7|D/F#|A|Em9|Bm/D|Gmaj7|F#7sus
+cello: F4B,2D2|B4F4|A4F2D2|E8|G4E2B,2|D4F4|B4A2F2|E8
+~ beat:timp@-3/x...x... pad:slow@-1/3 bass:contra roll:harp@-1
+B : Gmaj7|A|Dadd9|Bm7|Gmaj7|A|Dadd9|Dadd9
+flute: b4d'2b2|a4e4|f4a4|d8|b4d'2b2|c'4e'4|d'8-|d'8
+~ pad:choir@-1/3 bass:cello wave:harp
+A' 1 : &A
+horn: &A
+strings: d8|f8|f8|e8|b8|b8|d'8|c'8
+~ beat:timp@-1/x...x... wave:harp@-1 pad:slow/3 bass:contra@1
+B' 0 : &B
+ooh: b4d'2b2|a4e4|f4a4|d8|b4d'2b2|c'4e'4|a8-|a8
+~ pad:halo/3 bass:cello wave:harp@-1 drops:celesta@-5/2
+O -3 r25 : Gmaj7|Gm6|Dadd9|Dadd9
+cello: B4A2F2|_B4G4|A8-|A8
+~ beat:timp@-3/x...x... pad:slow@-1/3 bass:contra@-1
+
+// Floes: five beats that never lean on anything. No bass for a long time; you are not on the ground.
+== Starlight Door 12 - Drifting Ice ; Eb ; 72 ; 10
+I -3 : Ebadd9|Abmaj7|Ebadd9|Abmaj7
+~ fig:vibes@-1/0--1--2--- pad:halo@-1/3
+A : Ebadd9|Abmaj7|Gm7|Cm9|Fm9|Bb7sus|Ebadd9|Bb7sus
+vibes: g6b4|c'10|b6f4|g10|a6c'4|e'10|d'6b4|c'10
+~ pad:halo/3 wave:harp@-1/0-1-2-3-2- drops:celesta@-6/2
+B : Cbmaj7|Gbadd9|Abm7|Bb7sus|Cbmaj7|Gbadd9|Fm7|Bb7sus
+flute: _g6e4|_d10|_c6e4|f10|_g6b4|_a6_d4|c6e4|f10
+~ pad:slow/3 bass:cello@-1 wave:harp@-1/0-1-2-3-2-
+A' 1 : &A
+strings: &A
+ooh@-1: b10|e10|d10|b10|e10|a10|g10|f10
+~ pad:choir@-1/3 bass:cello wave:harp/0-1-2-3-2- drops:celesta@-6/2
+O -3 r25 : Ebadd9|Abmaj7|Ebadd9|Ebadd9
+vibes: g6b4|c'10|b10-|b10
+~ fig:vibes@-3/0--1--2--- pad:halo@-1/3
+
+// The street wakes up: one wheel, then two, then all of them, and none of them loud.
+== Starlight Door 13 - Clockwork Street ; C ; 88 ; 8
+I -2 : Cadd9|Cadd9|Am7|Am7
+~ tick:wood/1 fig:musicbox@-1/0-2-1-2-
+A : Cadd9|Cadd9|Am7|Am7|Fmaj7|Fmaj7|G7sus|G7sus|Cadd9|Em7|Am7|Am7|Dm7|Fmaj7|G7sus|G
+celesta: g2z2e2z2|c'4b2g2|e2z2c2z2|a4g2e2|f2z2a2z2|c'4e'2c'2|d'8|z8|g2z2e2z2|b4d'2b2|c'2z2a2z2|e6g2|f2z2d2z2|a4c'4|c'8|b8
+~ tick:wood@-2/2 fig:musicbox@-3/0-2-1-2- pad:slow@-2/3 bass:cello@-1
+B : Fmaj7|Em7|Dm7|Cadd9|Abmaj7|Ebadd9/G|Fm7|G7sus
+flute: a4c'4|b4g4|f4a4|g8|_a4c'4|_b4g4|_a4f4|c'8
+~ pad:halo@-1/3 bass:cello wave:harp@-1 fig:musicbox@-6/0---1---
+A' : &A
+harp+1: &A
+strings@-1: e8|e8|c8|c8|A8|c8|c8|d8|e8|g8|e8|c8|A8|c8|f8|d8
+~ tick:wood@-2/1 fig:musicbox@-3/0-2-1-2- pad:slow@-1/3 bass:cello
+O -3 r35 : Cadd9|Am7|Fmaj7|Cadd9|C
+celesta: g2z2e2z2|c'4b2g2|a2z2c'2z2|g8|z8
+~ tick:wood@-1/2 fig:musicbox@-3/0-2-1-2- pad:slow@-2/3
+
+// Hammers that are never late. The melody only steps between the blows.
+== Starlight Door 14 - Hammer Time ; A dor ; 76 ; 8
+I -1 : Am|Am|D/A|D/A
+~ beat:taiko/x...x... pulse:marimba@-1/2 drone:cello@-2
+A : Am9|D/A|Am9|D/A|Cadd9|G/B|Fmaj7|Em7
+strings: z2e2a2g2|z2f2a2f2|z2e2a2b2|z2a2f2d2|z2g2e2c2|z2d2g2b2|z2a2g2e2|z2g2B4
+~ beat:taiko@-2/x...x... pulse:marimba@-3/2 pad:slow@-2/3 bass:cello
+B : Fmaj7|G|Am7|Em7|Fmaj7|G|D7sus|D
+flute: c'6a2|b4g4|e4a4|g8|c'6a2|b4d'4|a8-|a8
+~ pad:halo@-1/3 bass:cello wave:harp@-1 beat:taiko@-6/x.......
+A' 1 : &A
+celesta: z2e2a2g2|z2f2a2f2|z2e2a2b2|z2a2f2d2|z2g2e2c2|z2d2g2b2|z2a2g2e2|z2g2B4
+cello@-1: A8|A8|A8|A8|G8|G8|=F8|B8
+~ beat:taiko@-1/x...x... pulse:marimba@-2/2 pad:choir@-2/3 bass:contra wave:harp
+B' 1 : &B
+strings: &B
+ooh: a8|d8|c8|b8|a8|d8|g8|f8
+~ pad:slow/3 bass:cello@1 wave:harp beat:taiko@-3/x...x...
+O -3 r30 : Am9|D/A|Am9|Aadd9
+strings: z2e2a2g2|z2f2a4|e8|e8
+~ beat:taiko@-4/x...x... pulse:marimba@-4/2 pad:slow@-1/3
+
+// Step aboard. It lifts so gently that you notice only when the roofs are small.
+== Starlight Door 15 - Airship Ride ; G lyd ; 72 ; 6
+I -3 : Gadd9|A/G|Gadd9|A/G
+~ wave:harp@-1/012321 pad:space@-5/3 drone:slow@-1
+A : Gadd9|A/G|Gadd9|A/G|Em9|F#m7|Bm7|A|Gadd9|A/G|Bm7|Em7|Am7|Cmaj7|Dsus4|D
+flute: d4g2|e4a2|d'6|c'6|b4g2|a4c'2|f6|e6|d4g2|e4a2|d'4b2|g6|e4=c'2|b4g2|g6|f6
+~ wave:harp/012321 pad:slow@-1/3 bass:cello
+B : Cmaj7|G/B|Am9|Gadd9|Cmaj7|G/B|Am7|D7sus
+strings: e4g2|d4B2|=c4B2|d6|e4g2|b4g2|e4=c2|g6
+~ pad:halo/3 bass:cello wave:harp@-1 shim:celesta@-5/2
+A' 1 : &A
+strings: &A
+ooh@-1: b6|a6|g6|e6|g6|a6|d6|c6|b6|a6|f6|b6|e6|e6|d6|d6
+~ wave:harp@1/012321 pad:choir@-1/3 bass:cello@1
+O -3 r25 : Gadd9|A/G|Gadd9|A/G|G|G
+flute: d4g2|e4a2|b6|a6|g6-|g6
+~ wave:harp@-1/012321 pad:space@-4/3 drone:slow@-1
+
+// Winding up, winding up... and what jumps out is only a very soft chord.
+== Starlight Door 16 - Jack-in-the-Box ; F ; 80 ; 6
+I -2 : Fadd9|Fadd9|Fadd9|Fadd9
+~ fig:musicbox@1/0-1-2- drone:slow@-3
+A : Fadd9|C/E|Dm7|F/C|Bbmaj7|F/A|Gm7|C7sus|Fadd9|C/E|Dm7|F/C|Bbmaj7|Gm7|C7sus|C7
+musicbox: c2f2a2|g4e2|f2a2c'2|a4f2|d2f2b2|a4f2|g6-|g6|c2f2a2|g4c'2|f2a2d'2|c'4a2|b2a2g2|d4g2|f6|e6
+~ fig:harp@-2/0-1-2- pad:slow@-2/3 bass:pizz@1
+B 1 : Abmaj7|Abmaj7|Fadd9/A|Fadd9/A|Bbmaj7|Bbm6|Fadd9/C|C7sus
+flute: _e6-|_e4c2|c'6-|c'4a2|d'6|_d'4b2|g6-|g6
+~ rise:harp/2 pad:halo/3 bass:cello drops:celesta@-4/3
+A' : &A
+celesta: &A
+clarinet@-2: A6|c6|A6|c6|F6|c6|B6|B6|A6|E6|F6|A6|D6|B6|B6|B6
+~ fig:musicbox@-2/0-1-2- pad:slow@-1/3 bass:cello
+B' 1 : &B
+strings: _e6-|_e4c2|c'6-|c'4a2|d'6|_d'4b2|g6-|g6
+~ rise:harp/2 pad:choir/3 bass:cello shim:celesta@-5/2
+O -3 r35 : Fadd9|Fadd9|Bbmaj7|Fadd9|F
+musicbox: c2f2a2|g4e2|d2f2a2|c'6|z6
+~ fig:musicbox@-3/0-1-2- pad:slow@-2/3 drone:slow@-3
+
+// The bridge is down. An old song from behind the wall, older than the wall.
+== Starlight Door 17 - Broken Drawbridge ; D dor ; 58 ; 8
+I -3 : Dm|G/D|Dm|G/D
+~ drone:organ@-2 pad:choir@-2/3
+A : Dm|C|Fmaj7|G|Dm|Am7|G|Am
+recorder: d4e2f2|g4e2c2|a4g2f2|d8|d4f2a2|c'4b2a2|g4d2B2|A8
+~ drone:organ@-4 pad:slow@-2/3 roll:harp@-1
+B : Fmaj7|C/E|Dm7|Am7|Bbmaj7|F/A|Gm7|A7sus
+choir: A4c2A2|G4E4|F4A2d2|c8|d4c2_B2|A4F4|_B4A2G2|E8
+~ pad:slow/3 bass:contra wave:harp@-1
+A' 1 : &A
+horn: D4E2F2|G4E2C2|A4G2F2|D8|D4F2A2|c4B2A2|G4D2B,2|A,8
+flute@-1: a8|g8|c'8|b8|a8|g4e4|d8|e8
+~ pad:choir@-1/4 bass:contra roll:harp toll:tubular@-6/4
+C 0 : Fmaj7|G|Em7|Am7|Fmaj7|G|Dadd9|Dadd9
+strings: c4A4|B4d4|e4g4|c8|a4c'4|b4g4|^f8|a8
+~ pad:choir/4 bass:contra@1 wave:harp
+O -3 r25 : Dm|G/D|Dadd9|D
+recorder: d4e2f2|g8|^f8-|^f8
+~ drone:organ@-2 pad:choir@-2/3
+
+// The ravens own the wall. They do not hurry, and their gaps are always the same length.
+== Starlight Door 18 - Raven Gallery ; Em ; 63 ; 6
+I -2 : Em|Cmaj7/E|Em|Cmaj7/E
+~ call:english-1@1/2 pad:halo@-2/3 drone:slow@-1
+A : Em9|Em9|Cmaj7|Cmaj7|Am9|Am9|Bm7|Bm7|Em9|Em9|Cmaj7|Cmaj7|F#m7b5|Am6|B7sus|B
+clarinet: B4e2|g4f2|e6|z6|c4e2|a4g2|f6|z6|B4e2|g4b2|a4g2|e6|c4e2|f4e2|e6|^d6
+~ call:english-1@-3/2 pad:slow@-1/3 bass:cello wave:harp@-2
+B : G|D/F#|Em7|Bm7|Cmaj7|G/B|Am7|D7sus
+strings: d4B2|A6|G4B2|d6|e4g2|d4g2|c'6|a6
+~ pad:choir@-2/3 bass:cello wave:harp
+A' 1 : &A
+flute: &A
+strings-1@-2: G6|B6|G6|B6|E6|c6|d6|A6|G6|B6|E6|B6|A6|c6|A6|F6
+~ call:english-1@-4/4 pad:slow/3 bass:cello wave:harp@-1
+O -3 r25 : Cmaj7|Am6|Em9|Eadd9
+clarinet: e4B2|c4A2|F6|^G6
+~ call:english-1@-1/2 pad:halo@-1/3 drone:slow@-1
+
+// The feast is laid. A slow dance for a hall full of candles.
+== Starlight Door 19 - Great Hall ; D ; 60 ; 6
+I -2 : Dadd9|A/C#|Bm7|Asus4
+~ roll:harp@1 pad:slow@-2/3
+A : D|A/C#|Bm7|F#m7|Gmaj7|D/F#|Em9|Asus4|D|A/C#|Bm7|F#m7|Gmaj7|Em7|A7sus|D
+strings: f2f3e|e4c2|d2d3c|c4A2|B2B3d|f4d2|g3fe2|d6|f2f3a|a4e2|f2f3d|c4A2|B2d3g|e4g2|d4e2|d6
+~ roll:harp pad:slow@-1/3 bass:cello
+B : Bm|F#m7|Gmaj7|Dadd9|Bm|E9|Asus4|A
+flute: b4f2|a4c'2|d'3ba2|f6|b4f2|^g4b2|a6-|a6
+~ wave:harp pad:halo@-1/3 bass:cello
+A' 1 : &A
+choir: &A
+flute@-1: a6|a6|f6|a6|g6|a6|b6|a6|a6|c'6|d'6|a6|b6|b6|g6|f6
+~ wave:harp@1 pad:slow/3 bass:cello@1 toll:tubular@-6/4
+O -3 r30 : Gmaj7|Gm6|Dadd9|D
+strings: B2B3d|_B2B3d|A6-|A6
+~ roll:harp pad:slow@-1/3 bass:cello@-1
+
+// They hold the wall, you hold your breath. Only the snow moves.
+== Starlight Door 20 - Snowman Siege ; G dor ; 66 ; 8
+I -1 : Gm|C/G|Gm|C/G
+~ beat:timp/x..x..x. pad:trem@-3/3 fall:celesta@-4/2
+A : Gm9|C/G|Gm9|C/G|Ebmaj7|Bb/D|Cm7|Dm7
+horn: G4B2d2|c6G2|B4A2F2|G8|G4B2_e2|d6B2|c4B2G2|A8
+~ beat:timp@-2/x..x..x. pad:slow@-1/3 bass:cello
+B : Bbmaj7|F/A|Gm7|C|Bbmaj7|F/A|Ebmaj7|D7sus
+flute: d4f4|c'4a4|b4g4|e8|d4f4|c'6a2|g4b4|a8
+~ pad:halo/3 bass:cello wave:harp fall:celesta@-4/2
+A' 1 : &A
+strings: g4b2d'2|c'6g2|b4a2f2|g8|g4b2_e'2|d'6b2|c'4b2g2|a8
+horn@-2: B8|G8|D8|E8|B8|F8|G8|F8
+~ beat:timp/x..x..x. pad:choir@-1/3 bass:cello@1 wave:harp
+C -1 : Ebmaj7|F/Eb|Dm7|Gm7|Ebmaj7|F|Gadd9|Gadd9
+ooh: g4_e4|f4a4|f4d4|B8|g4b4|a4c4|=B8-|=B8
+~ pad:slow/3 bass:cello roll:harp@-1 drops:celesta@-5/2
+O -3 r25 : Gm|C/G|Gadd9|G
+horn: G4B2d2|c8|=B8-|=B8
+~ beat:timp@-3/x..x..x. pad:slow@-2/3 fall:celesta@-5/2
+
+// Garlands: the same turn of melody handed from voice to voice, each time a little higher round the tower.
+== Starlight Door 21 - Garland Climb ; A ; 70 ; 6
+I -2 : Aadd9|Dmaj7/A|Aadd9|Dmaj7/A
+~ wave:harp pad:warm@-3/3
+A : Aadd9|E/G#|F#m7|C#m7|Dmaj7|A/C#|Bm7|E7sus|Aadd9|E/G#|F#m7|C#m7|Dmaj7|Bm7|E7sus|E
+clarinet: E2A2c2|B4E2|F2A2c2|G6|A2d2f2|e4c2|d2B2F2|E6|z6|z6|z6|z6|z6|z6|z6|z6
+flute: z6|z6|z6|z6|z6|z6|z6|z6|e2a2c'2|b4e2|f2a2c'2|g6|a2d'2f2|b4f2|e6|g6
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : Dmaj7|E/D|C#m7|F#m7|Bm7|E7sus|Aadd9|A7sus
+ooh: f4a2|g4e2|e4g2|a6|d4f2|e6|e6-|e6
+~ pad:halo/3 bass:cello wave:harp@-1 drops:celesta@-5/3
+A' 1 : &A
+strings: e2a2c'2|b4e2|f2a2c'2|g6|a2d'2f2|e4c2|d2b2f2|e6|e2a2c'2|b4e'2|c'2a2f2|g6|f2a2d'2|b4f2|e6|e6
+celesta@-2: z4a2|g6|a6|b4g2|f6|a6|b6|b6|c'6|g6|a6|e'6|d'6|d'6|d'6|b6
+~ wave:harp@1 pad:choir@-2/3 bass:cello@1
+O -3 r25 : Dmaj7|Dm6|Aadd9|Aadd9
+clarinet: A2d2f2|=f4d2|c6-|c6
+~ wave:harp@-1 pad:warm@-1/3 bass:cello@-1
+
+// Baubles as big as moons drift from fir to fir. Glass, and nothing under your feet.
+== Starlight Door 22 - Bauble Drift ; E ; 66 ; 6
+I -2 : Emaj7|Amaj7|Emaj7|Amaj7
+~ fig:crystal@-1/0-2-1- pad:space@-5/3
+A : Emaj7|Amaj7|G#m7|C#m7|Amaj7|Eadd9/G#|F#m9|B7sus|Emaj7|Amaj7|G#m7|C#m7|F#m9|Amaj7|B7sus|B7sus
+celesta: b4g2|c'6|b4f2|g6|e4a2|b4e2|g4a2|f6|b4g2|e'6|d'4b2|g6|a4g2|e4c'2|b6-|b6
+~ fig:crystal@-4/0-2-1- pad:halo@-1/3 bass:cello@-1 wave:harp@-2
+B : Cmaj7|Gadd9/B|Am9|Eadd9/G#|Cmaj7|Gadd9/B|F#m7|B7sus
+ooh: =g4e2|=d4B2|=c4B2|B6|=g4e2|=d4=g2|e4c2|e6
+~ pad:slow/3 bass:cello roll:harp@-1 drops:celesta@-5/3
+A' 1 : &A
+flute: &A
+strings-1@-1: g6|g6|f6|e6|c6|e6|e6|e6|g6|c6|f6|e6|c6|e6|e6|c6
+~ fig:crystal@-4/0-2-1- pad:choir@-2/3 bass:cello wave:harp
+O -3 r25 : Amaj7|Am6|Emaj7|Eadd9
+celesta: c'4a2|=c'4a2|b6-|b6
+~ fig:crystal@-3/0-2-1- pad:space@-4/3
+
+// Down from the summit in one long slide: the melody never stops falling, and never lands hard.
+== Starlight Door 23 - Sleigh Run ; C ; 104 ; 8
+I -2 : Cadd9|Cadd9|Cadd9|Cadd9
+~ wave:harp/43210123 pad:halo@-4/3 pulse:glock@-9/2
+A : Cadd9|Cadd9|G/B|G/B|Am7|Am7|Em7|Em7|Fmaj7|Fmaj7|C/E|C/E|Dm7|Dm7|G7sus|G7
+strings: e'8-|e'4d'2c'2|d'8-|d'4b2g2|c'8-|c'4b2a2|b8-|b4g2e2|a8-|a4g2f2|g8-|g4e2c2|f8-|f4e2d2|c8|d8
+~ wave:harp@-1/43210123 pad:slow@-2/3 bass:cello pulse:glock@-11/2
+B : Fmaj7|G|Em7|Am7|Dm7|G7sus|Cadd9|C7sus|Fmaj7|G|Em7|Am7|Dm7|Fmaj7|G7sus|G7sus
+flute: a8|b4d'4|g8|c'8|f4a4|c'8|g8-|g8|a4c'4|b4d'4|b4g4|e8|f4a4|e8|d8-|d8
+~ wave:harp@-1/01232123 pad:halo@-1/3 bass:cello
+A' 1 : &A
+strings: &A
+ooh@-1: g8|e8|g8|b8|e8|a8|g8|b8|a8|f8|e8|g8|a8|a8|g8|f8
+~ wave:harp@1/43210123 pad:choir@-2/3 bass:cello@1 pulse:glock@-9/2
+O -3 r35 : Fmaj7|Fm6|Cadd9|Cadd9|C
+strings: a8|_a8|g8-|g8|z8
+~ wave:harp@-1/43210123 pad:halo@-2/3 bass:cello@-1
+
+// In dulci jubilo. The last door: a tree as high as the sky, and the song goes once around it.
+== Starlight Door 24 - The Great Fir ; D ; 76 ; 6
+I -3 : Dadd9|Gmaj7/D|Dadd9|A7sus
+~ rise:harp/2 pad:choir@-2/3 drone:slow@-1
+A : D|D D G|D D G|Dadd9|D|D D G|D D G|Dadd9|D D G|A7|D D A|D|A|D D A|Bm Bm A|Dadd9
+flute: {In Dulci Jubilo 2-17}
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : Bbmaj7|C|Dadd9|Dadd9|Bbmaj7|C|Em7|A7sus
+celesta: =f4d2|g4e2|a6|f6|_b4=f2|=c'4g2|b4g2|d'6
+~ pad:halo/3 bass:cello wave:harp drops:glock@-7/2
+C 1 : D/F#|D D G|D D G|Dadd9|Bm7|D D G|D D G|Dadd9|D D G|A7|D D A|Bm7|A|D D A|Bm Bm A|Dadd9
+choir: {In Dulci Jubilo 2-17}
+flute@-1: a6|a4b2|a4b2|a6|f6|a4b2|a4b2|a6|a4b2|g6|f4e2|a6|e6|f4e2|d4e2|f6
+~ wave:harp@1 pad:slow/3 bass:cello@1 toll:tubular@-4/2
+D 1 : G|A|D|A|Bm7|A7|Dadd9|Dadd9
+strings: {In Dulci Jubilo 26-33}
+~ wave:harp@1 pad:choir/4 bass:cello@1 toll:tubular@-3/2
+O -3 r30 : Gmaj7|Gm6|Dadd9|D
+celesta: b4d'2|_b4d'2|a6-|a6
+~ rise:harp@-1/2 pad:choir@-2/3 drone:slow@-1
+
+// Every present is found. Peace; and at the very end the first bars of the way home.
+== Starlight Door 25 - Christmas Day ; F ; 58 ; 6
+I -3 : Fadd9|Bbadd9/F|Fadd9|Bbadd9/F
+~ pad:warm@-1/3 drone:slow@-1 roll:harp@-2/2
+A : Fadd9|C/E|Dm7|F/C|Bbmaj7|F/A|Gm7|C7sus|Fadd9|C/E|Dm7|Am7|Bbmaj7|C7sus|Fadd9|F
+ooh: A4c2|G4c2|F3GA2|c6|d4c2|A4F2|B3AG2|G6|A4c2|G4c2|d3cd2|e6|f3ed2|c4B2|A6-|A6
+~ pad:slow@-1/3 bass:cello@-1 roll:harp@-1
+B : Bbmaj7|Am7|Gm9|Fadd9|Bbmaj7|Am7|Gm7|C7sus
+flute: d4f2|e4c2|d3cB2|A6|d4f2|e4a2|g4f2|g6
+~ pad:halo/3 bass:cello wave:harp@-1
+A' 0 : &A
+strings: &A
+celesta@-3: c'6|g6|a6|a6|b6|c'6|b6|c'6|c'6|g6|a6|g6|a6|g6|c'6|a6
+~ wave:harp pad:choir@-2/3 bass:cello
+C -1 : Fadd9|Dm7|Bbmaj9|C7sus|Fadd9|Fadd9
+celesta: {Way Home 1-4}|a6-|a6
+~ pad:slow@-1/3 bass:cello@-1 roll:harp@-1
+O -3 r30 : Bbmaj7|Bbm6|Fadd9|F
+ooh: d4f2|_d4f2|c6-|c6
+~ pad:warm@-1/3 bass:cello@-2 roll:harp@-2/2

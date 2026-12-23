@@ -85,6 +85,7 @@ constexpr uint32_t KindOf(uint32_t id) {
     case 514: case 516: case 762: return 1;      // hedgehogs, and what rolls along
     case 515: case 763: return 12;               // those that roll at him (the sliding penguin)
     case 764: case 765: case 766: return 367;    // the giants
+    case 472: return 367;                        // our own giant hedgehog (random/own_pieces.hpp)
     default: return id;
     }
 }

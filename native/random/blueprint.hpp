@@ -27,9 +27,22 @@
 //   foe <element> x z y <n|e|s|w>         a creature or hazard standing there
 //   line <element> x z y  x z y           one moving straight between two points
 //   prop <element> x z y [quarter turns]
+//   turn <element> x z y [clear]          a big piece of our own that turns or swings by itself (Mill_Sails, Vane, Bell, Ferris_Wheel ...);
+//                                         clear: nothing of the way is moved out of its reach
 //   rail <n|e|s|w> x z n y                a fence of n tiles along that side
 //   sign <n|e|s|w> x z y
-//   side ... endside                      what is between is only for Santa's new moves (checked with their reach)
+//   side ... endside                      a branch: what is between may ask for the original game's longest jumps
+//   dash ... endside                      a branch for the new moves (3 m farther): lives and short cuts only, no present, checkpoint or exit
+//   cane <A|B|up> x z y ... [late]        stakes of candy cane, sharp like the game's spikes; up: they rise and sink (late: the other way round)
+//   rise <S|L> x z y1 y2                  a cut trunk (4.2 / 6.3 m wide) that goes up and down between two heights, first at y1
+//   rise <element> x z y1 y2              ... or another of our own pieces (Rising_Plank, Bauble_Float_Red/Gold/Blue, Ice_Floe[_Big])
+//   ride <element> x z y  x z y           one of them (or the Airship) that goes from one place to another and back
+//   pad <Toadstool|Toadstool_Tall|Toadstool_High|Toy_Drum> x z y ...   throws him up; its top at y (on a floor: 1-2 m over it)
+//   on <Toy_Block_A..D|Gift_Big|Wreath> x z y ...                      stands still; its top at y
+//   garland y x z x z                     a hanging bridge between two garlands
+//   wall <n|e|s|w> x z n y                a parapet of n tiles along that side
+//   drip x z y ... [late]                 icicles that come down to the floor and go up again
+//   jack x z y                            as buffer, a jack-in-the-box in its case
 //   lamps <0..1>                          v51: how often a lantern stands at an open side of the way, whatever the look
 //   mixed                                 v50: narrow ways and wide places both (else a level with a look is mostly narrow)
 //   open                                  uses full look dressing without narrow/wide corridor checks (e.g. vertical Towers)

@@ -1,0 +1,341 @@
+// Fireside for The Long Way Home: what he thinks of on the way. The way-home melody as a memory, in the warmest instruments.
+// 11 and 20 are in samples.py.
+
+// The last evening in town. The clock is polite and strikes softly.
+== Fireside Home 01 - Clock Tower Square ; Ab ; 60 ; 6
+I -2 : Abmaj9|Dbmaj7/Ab|Abmaj9|Eb7sus
+~ broken:ep pad:warm@-3/3 toll:vibes@-4/2
+A : Abmaj9|Dbmaj9|Bbm7|Eb7sus|Abmaj9|Fm9|Bbm9|Eb7sus|Abmaj9|Cm7|Dbmaj9|Fm7|Bbm9|Dbm6|Abmaj9|Eb7sus
+clarinet: {Way Home 1-2}|F6-|F4E2|{Way Home 1-2}|B6|A6|{Way Home 1-2}|A4c2|e6|d3cB2|_A4_F2|G6|F6
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-3
+B : Fm9|Cm7|Dbmaj9|Ab/C|Bbm9|Fm7|Gm7b5|C7|Fm9|Cm7|Dbmaj9|Eb7sus|Eb7sus
+cello: C4F2|G6|A3GF2|E6|D4F2|A4c2|B4A2|G4=E2|C4F2|G4c2|A3GF2|B6|A6
+~ broken:nylon pad:slow/3 bass:fretless@-2
+A' : &A
+musicbox: &A
+cello@-2: C6|F6|D6|D4C2|C6|C6|D6|D6|C6|E6|F6|C6|F6|_F6|C6|D6
+~ broken:ep pad:slow@1/3 bass:fretless@-1
+O -2 r30 : Dbmaj7|Dbm6|Abmaj9|Abadd9
+clarinet: {Way Home 1-1}|_C6|B,6-|B,6
+~ broken:ep pad:warm@-1/3 toll:vibes@-4/2
+
+// The mill turns. A tune for the miller's children, who should be asleep.
+== Fireside Home 02 - Old Windmill ; C ; 66 ; 6
+I -2 : Cmaj9|Am9|Dm9|G7sus
+~ wave:nylon@1/012321 pad:warm@-3/3
+A : Cmaj9|Am9|Dm9|G7sus|Em7|A7sus|Dm9|G7sus|Cmaj9|Am9|Fmaj9|Em7|Dm9|Fm6|Cmaj9|G7sus
+ocarina: G4E2|c3BA2|F4A2|G6|B4G2|A3GE2|F4A2|c6|G4E2|c3BA2|A4c2|B4G2|A3GF2|_A4F2|G6|A6
+~ wave:nylon@-1/012321 pad:warm@-1/3 bass:fretless@-3
+B : Fmaj9|Em7|Am7|D9|Dm9|G7sus|Cmaj9|C7|Fmaj9|Em7|Am7|D9|Dm9|G7sus|Gsus4
+cello: A,4C2|B,4G,2|C4E2|^F6|F3ED2|C4D2|E6-|E4D2|A,4C2|B,4G2|E4C2|^F6|A3GF2|D6|C6
+~ broken:ep pad:slow@-1/3 bass:fretless@-2
+A' : &A
+vibes: &A
+ooh@-4: g6|e6|f6|f6|g6|g6|f6|f6|g6|e6|e6|g6|f6|f6|e6|f6
+~ wave:nylon/012321 pad:slow/3 bass:fretless@-2 drops:musicbox@-5/1
+O -2 r30 : Fmaj7|Fm6|Cmaj9|Cadd9
+ocarina@-1: A4c2|_A4c2|G6-|G6
+~ wave:nylon@-1/012321 pad:warm@-1/3
+
+// The old tree in the middle of the wood. Five slow beats; nobody minds the extra one.
+== Fireside Home 03 - Turning Tree ; F ; 72 ; 10
+I -2 : Fmaj9|Bbmaj7/F|Fmaj9|Bbmaj7/F
+~ wave:ep@1/0-1-2-3-1- pad:warm@-3/3
+A : Fmaj9|Dm9|Bbmaj9|C7sus|Am7|Dm9|Gm9|C7sus
+clarinet: C4F2A4|c6A4|B4A2F4|G10|z2C2G4A2|F6E4|D4F2B4|A10
+~ wave:ep/0-1-2-3-1- pad:warm@-1/3 bass:fretless@-3
+B : Bbmaj9|Am7|Gm9|Fmaj9|Dbmaj7|Ab/C|Gm7|C7sus
+nylon: d6c4|c4B2G4|B4A2F4|A10|_d6c4|c4_B2_e4|d6G4|c10
+~ pad:slow@-1/3 bass:fretless@-2 broken:ep@-1
+A' : &A
+cello: &A
+vibes@-3: e10|e10|d10|f10|e10|a10|a6g4|f10
+~ wave:ep/0-1-2-3-1- pad:slow/3 bass:fretless@-2 drops:kalimba@-5/2
+O -2 r30 : Bbmaj7|Bbm6|Fmaj9|Fadd9
+clarinet: D4F2B4|_D4F2B4|A10-|A10
+~ wave:ep@-1/0-1-2-3-1- pad:warm@-1/3
+
+// A fire on the hill, seen from the kitchen window.
+== Fireside Home 04 - Beacon Hill ; D ; 60 ; 8
+I -2 : Dadd9|Gmaj9|Dadd9|A7sus
+~ roll:piano@-1 pad:warm@-2/3
+A : Dmaj9|Bm9|Gmaj9|A7sus|F#m7|Bm7|Em9|A7sus
+piano: A4d2e2|f6d2|B4d2f2|e8|z2A2c2e2|f4d2B2|G4B2d2|e8
+~ broken:piano@-3 pad:warm@-1/3 bass:fretless@-3
+B : Gmaj9|F#m7|Em9|Dmaj9|Gmaj9|F#m7|Em7|A7sus
+horn: B,4D2F2|A6F2|G4F2E2|F8|B,4D2F2|A4c4|B4G2E2|D8
+~ pad:slow/3 bass:cello broken:nylon
+A' : &A
+cello: &A
+clarinet@-3: F8|A8|F8|G8|A8|F8|F8|G8
+~ broken:ep pad:slow@1/3 bass:fretless@-1
+C -1 : Bbmaj7|C|Dmaj9|Bm7|Bbmaj7|C|Dadd9|A7sus
+musicbox: =f4d4|e4g4|f8|d8|=f4_b4|g4e4|a8|g8
+~ broken:piano@-3 pad:warm/3 bass:fretless@-2
+O -2 r30 : Gmaj7|Gm6|Dmaj9|Dadd9
+piano: B4d4|_B4d4|A8-|A8
+~ roll:piano@-1 pad:warm@-1/3
+
+// A lamp swings round far out on the ice, slower than breathing.
+== Fireside Home 05 - Lighthouse Bay ; Bb ; 52 ; 8
+I -2 : Bbmaj9|Bbmaj9|Gbmaj7|Gbmaj7
+~ broken:ep pad:space@-5/3 wind:sea@-8
+A : Bbmaj9|Gm9|Ebmaj9|F7sus|Dm7|Gm7|Cm9|F7sus
+vibes: f8|z4b2a2|g6f2|c'8|z4a2f2|b6g2|e4g2d'2|c'8
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3 wind:sea@-10
+B : Gbmaj7|Db/F|Ebm9|Bbmaj9/D|Gbmaj7|Db/F|Cm7|F7sus
+clarinet: _d4B2_G2|_A6F2|_G4F2_E2|F8|_d4B2_G2|_A4_d4|c4B2G2|B8
+~ pad:slow/3 bass:cello broken:nylon
+A' : &A
+cello: &A
+ooh@-4: a8|b8|b8|b8|a8|d8|g8|b8
+~ broken:ep pad:slow@1/3 bass:fretless@-1 drops:musicbox@-5/1
+O -2 r30 : Ebmaj7|Ebm6|Bbmaj9|Bbadd9
+vibes: g4b4|_g4b4|a8|f8
+~ broken:ep pad:space@-4/3 wind:sea@-8
+
+// Under a blue roof, with warm hands. Kalimba and a lazy bass.
+== Fireside Home 06 - Mushroom Hall ; G ; 72 ; 8
+I -2 : Gmaj9|Em9|Gmaj9|Em9
+~ fig:kalimba/0-1-2-1- pad:warm@-3/3
+A : Gmaj9|Em9|Cmaj9|D7sus|Bm7|Em9|Am9|D7sus|Gmaj9|Em9|Cmaj9|Cm6|Bm7|Em9|Am9|D7sus
+ep+1: B3A3G2|D8|E3D3C2|A8|z2D2F2A2|B4G4|c3B3A2|G8|B3A3G2|D4B4|c3B3G2|A4_E4|D2F2A2d2|B4G4|A8|G8
+~ fig:kalimba@-2/0-1-2-1- pad:warm@-1/3 bass:fretless
+B : Ebmaj7|F|Gmaj9|Em9|Ebmaj7|F|Am7|D7sus
+cello: _B,4_E4|A,4=F4|D8|G8|_B,4_E4|C4A4|G8|A8
+~ pad:slow/3 bass:fretless broken:nylon@-1
+A' : &A:8
+clarinet: &A:8
+vibes@-3: f8|b8|b8|g8|a8|f8|g8|a8
+~ fig:kalimba@-1/0-1-2-1- pad:slow/3 bass:fretless@1
+O -2 r30 : Cmaj7|Cm6|Gmaj9|Gadd9
+ep+1: E4G4|_E4G4|A8|B8
+~ fig:kalimba@-1/0-1-2-1- pad:warm@-1/3
+
+// Round and round, like the pattern on an old teacup.
+== Fireside Home 07 - Crystal Tower ; Eb ; 72 ; 7
+I -2 : Ebmaj9|Ebmaj9|Cm9|Cm9
+~ fig:vibes@-1/0--1-2- pad:warm@-3/3
+A : Ebmaj9|Ebmaj9|Cm9|Cm9|Abmaj9|Abmaj9|Bb7sus|Bb7sus|Gm7|Gm7|Cm9|Cm9|Fm9|Abm6|Ebmaj9|Bb7sus
+musicbox: g4b3|d'7|e'3d'4|b7|c'4b3|g7|a7-|a7|f4b3|d'7|e'3d'4|g7|a3g4|_c'3a4|b7|a7
+~ fig:vibes@-3/0--1-2- pad:warm@-1/3 bass:fretless@-3 roll:ep@-2
+B : Abmaj9|Gm7|Fm9|Ebmaj9|Abmaj9|Gm7|Cb|Bb7sus|Abmaj9|Gm7|Fm9|Cm7|Fm7|Abm6|Bb7sus|Bb7sus
+clarinet: c4B3|d7|A3G4|B7|c4e3|d7|_e3_d4|c7|c4B3|d7|A3G4|e7|c3A4|_c3A4|F7-|F7
+~ pad:slow/3 bass:fretless@-2 broken:nylon@-1
+A' : &A
+cello: &A
+vibes@-2: b7|g7|g7|e7|g7|c'7|e7|c7|b7|b7|g7|b7|c7|e7|g7|e7
+~ broken:ep pad:slow/3 bass:fretless@-2
+O -2 r30 : Abmaj7|Abm6|Ebmaj9|Ebadd9
+musicbox: c'4a3|_c'4a3|b7-|b7
+~ fig:vibes@-2/0--1-2- pad:warm@-1/3
+
+// The rungs go up past the bedroom window. A cradle song for whoever is climbing.
+== Fireside Home 08 - Ladder to the Moon ; A ; 60 ; 6
+I -2 : Amaj9|Dmaj7/A|Amaj9|Dmaj7/A
+~ broken:nylon pad:warm@-2/3
+A : Amaj9|F#m9|Dmaj9|E7sus|Amaj9/C#|A/E|Dmaj9|F#m7|Amaj9|F#m9|Dmaj9|C#m7|Bm9|Dm6|Amaj9|E7sus
+nylon: {Way Home 1-4}|{Way Home 5-8}|{Way Home 1-2}|F4A2|G6|B3AF2|=F4A2|B6|A6
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3
+B : Dmaj9|C#m7|Bm9|Amaj9|Dmaj9|C#m7|Bm7|E7sus
+cello: F4A2|G4E2|D3EF2|C6|F4A2|B4G2|F4D2|E6
+~ pad:slow/3 bass:fretless@-2 broken:nylon
+A' : &A
+vibes: {Way Home 1-4}|{Way Home 5-8}|{Way Home 1-2}|f4a2|g6|b3af2|=f4a2|b6|a6
+cello@-2: C6|E6|C6|D6|C6|E4C2|C6|E6|C6|A,6|C6|E6|D6|D6|C6|D6
+~ broken:ep pad:slow/3 bass:fretless@-2 drops:musicbox@-5/1
+O -2 r30 : Dmaj7|Dm6|Amaj9|Aadd9
+nylon: F4A2|=F4A2|G6|A6
+~ broken:nylon@-1 pad:warm@-1/3
+
+// It blows round the house. Inside, somebody puts another log on.
+== Fireside Home 09 - Howling Wind ; Dm ; 63 ; 8
+I -2 : Dm9|Bbmaj9|Dm9|Bbmaj9
+~ wind:sea@-1 broken:nylon pad:warm@-2/3
+A : Dm9|Bbmaj9|Gm9|C7sus|Fmaj9|Bbmaj9|Em7b5|A7sus
+cello: A,2D2F2A2|c4A2F2|B4A2G2|G8|A2c2A2G2|F4D2A,2|B,4D2G2|E8
+~ broken:nylon@-1 pad:slow@-1/3 bass:fretless@-3 wind:sea@-4
+B : Fmaj9|C/E|Dm9|Am7|Bbmaj9|Am7|Gm9|C7sus
+clarinet: c4A2F2|G6E2|F4E2D2|C8|D4F2A2|c4G4|B4A2G2|F8
+~ broken:ep pad:slow@-1/3 bass:fretless@-2 wind:sea@-7
+A' : &A
+ep+1: a2d'2f2a2|c'4a2f2|b4a2g2|g8|a2c'2a2g2|f4d2A2|B4d2g2|e8
+cello@-2: F8|D8|D8|D8|E8|D8|D8|D8
+~ broken:nylon pad:slow/3 bass:fretless@-2 wind:sea@-4
+C 0 : Bbmaj9|C|Am7|Dm9|Gm9|C7sus|Fmaj9|A7sus
+vibes: d'4b2f2|g6e2|e4g2c'2|a8|b4a2f2|g4f4|e8|e8
+~ broken:ep pad:slow/3 bass:fretless@-2 guide:cello@-3
+O -2 r30 : Bbmaj7|Bbm6|Fmaj9|Fadd9
+cello@-1: D4F4|_D4F4|A8-|A8
+~ broken:nylon pad:warm@-1/3 wind:sea@-4
+
+// Snowed in: tea in the dining car, and no hurry at all.
+== Fireside Home 10 - Snowed-In Train ; F ; 72 ; 8
+I -2 : F69|Bb69|F69|C7sus
+~ pulse:ep@-1/2 pad:warm@-3/3 tick:wood@-6/2
+A : F69|Dm9|Gm9|C7sus|Am7|Dm9|Gm9|C7sus|F69|Dm9|Bbmaj9|Bbm6|Am7|Dm9|Gm9|C7sus
+clarinet: A3G3F2|D4C4|B,2D2F2A2|G8|c3A3G2|A4F4|D2F2A2c2|B8|A3G3F2|D4c4|A2F2D2F2|_D4G4|G2A2c2e2|d4A4|B8|G8
+~ pulse:ep@-3/2 pad:warm@-1/3 bass:fretless@-1
+B : Dbmaj9|Ab/C|Bbm9|Fmaj9/A|Dbmaj9|Ab/C|Gm7|C7sus
+nylon: _A4F2_D2|_E8|_D4F2_A2|G8|_A4F2_D2|_E4_A4|G4B4|c8
+~ pad:slow/3 bass:fretless@-1 broken:ep@-1
+A' : &A:7|C7sus
+cello: &A:7|G8
+vibes@-3: g8|e8|d8|f8|g8|e8|a8|d8
+~ pulse:ep@-3/2 pad:slow/3 bass:fretless tick:wood@-7/2
+O -2 r35 : Bbmaj9|Bbm6|F69|F69
+clarinet@-1: D4F4|_D4F4|A8-|A8
+~ pulse:ep@-2/2 pad:warm@-1/3
+
+// Over the clouds it is Sunday morning.
+== Fireside Home 12 - Above the Clouds ; E ; 54 ; 8
+I -2 : Emaj9|Amaj9|Emaj9|Amaj9
+~ roll:ep pad:space@-5/3
+A : Emaj9|C#m9|Amaj9|B7sus|G#m7|C#m7|F#m9|B7sus
+horn: B,4E2F2|G6E2|C4E2G2|F8|B,2D2F2B2|G4E2C2|A,4C2E2|E8
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3
+B : Amaj9|G#m7|C#m7|B|Amaj9|G#m7|F#m7|B7sus
+vibes: c'4b2g2|f6d2|e4g2b2|f8|c'4b2g2|b4d'4|c'4a2f2|e8
+~ pad:slow/3 bass:fretless@-2 broken:nylon
+A' 1 : &A
+strings-1: &A
+clarinet@-3: G8|G8|G8|A8|B8|E8|G8|F8
+~ broken:ep pad:slow/3 bass:cello roll:harp@-2
+O -2 r30 : Amaj7|Am6|Emaj9|Eadd9
+horn: C4E4|=C4E4|G8-|G8
+~ roll:ep pad:space@-4/3
+
+// Two wooden men from the attic. One has lost his drumstick, the other his hat.
+== Fireside Home 13 - Nutcracker Gate ; Bb ; 66 ; 8
+I -2 : Bbmaj7|Gm7|Cm7|F7sus
+~ fig:pizz/0-1-2-1- pad:warm@-3/3
+A : Bbmaj7|Gm7|Cm7|F7|Dm7|Gm7|Cm7|F7sus|Bbmaj7|Gm7|Cm7|F7|Ebmaj7|Ebm6|Bbmaj7|F7sus
+musicbox: f3/2g/2f2d2f2|b4g4|e3/2f/2e2c2e2|a8|a3/2b/2a2f2a2|d'4b4|g3/2a/2g2e2g2|c'8|f3/2g/2f2d2f2|b4g4|e3/2f/2e2c2g2|a8|g3/2a/2b2g2b2|_g4e4|f8|f8
+~ fig:pizz@-2/0-1-2-1- pad:warm@-1/3 bass:fretless@-2
+B : Gbmaj7|Db|Ebm7|Bbmaj7|Gbmaj7|Db|Cm7|F7sus
+clarinet: _G4B4|_A4F4|_G4_E4|F8|_G4B4|_d4_A4|G4B4|c8
+~ pad:slow/3 bass:cello broken:ep@-1
+A' : &A:7|F7sus
+ep+1: &A:7|B8
+cello@-3: D8|B,8|C8|E8|F8|D8|E8|E8
+~ fig:pizz@-1/0-1-2-1- pad:slow/3 bass:fretless@-2
+O -2 r30 : Ebmaj7|Ebm6|Bbmaj9|Bbadd9
+musicbox: g3/2a/2b2g2b2|_g4e4|f8-|f8
+~ fig:pizz@-1/0-1-2-1- pad:warm@-1/3
+
+// Hush, the wheels are sleeping: seven soft beats, and the seventh is a sigh.
+== Fireside Home 14 - Sleeping Cogwheels ; Db ; 63 ; 7
+I -2 : Dbmaj9|Gbmaj7/Db|Dbmaj9|Gbmaj7/Db
+~ broken:ep pad:warm@-3/3 tick:wood@-5/7
+A : Dbmaj9|Bbm9|Gbmaj9|Ab7sus|Fm7|Bbm7|Ebm9|Ab7sus|Dbmaj9|Bbm9|Gbmaj9|Fm7|Ebm9|Gbm6|Dbmaj9|Ab7sus
+cello: F,4A,3|D7|B,3A,2F,2|A,7|C4E3|F7|G3F2D2|E7|F,4A,3|D3F4|B3A2F2|A7|G3F4|D3E4|C7|D7
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3
+B : Gbmaj9|Ab|Fm7|Bbm7|Ebm9|Ab7sus|Dbmaj9|Db7sus
+clarinet: B4A3|c7|A3c4|F7|G4B3|d7|c7|B7
+~ pad:slow/3 bass:fretless@-2 broken:nylon
+A' : &A
+musicbox: &A
+clarinet@-3: C7|F7|D7|D7|E7|D7|D7|D7|A7|A7|B7|C7|D7|=A7|A7|G7
+~ broken:ep pad:slow/3 bass:fretless@-2
+O -2 r35 : Gbmaj7|Gbm6|Dbmaj9|Dbadd9
+cello@-1: B,4D3|=A,4D3|F7-|F7
+~ broken:ep@-1 pad:warm@-1/3 tick:wood@-5/7
+
+// The wheel on the last evening of the fair, long ago, with somebody's hand to hold.
+== Fireside Home 15 - Ferris Wheel ; F ; 80 ; 6
+I -2 : Fmaj9|Dm9|Gm9|C7sus
+~ broken:ep pad:warm@-3/3
+A : Fmaj9|Dm9|Gm9|C7|Fmaj9|Dm9|Gm9|C7sus|Bbmaj9|Bbm6|Am7|D7sus|Gm9|C7sus|Fmaj9|C7sus
+nylon: A2c2e2|f6|d2B2A2|G6|A2c2e2|a6|f2d2B2|c6|d2f2a2|g4_d2|e4c2|A4G2|B2d2f2|f4d2|c6|B6
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-2
+B : Dm9|Am7|Bbmaj9|F/A|Gm9|Dm7|Em7b5|A7|Dm9|Am7|Bbmaj9|F/A|Gm9|Bbm6|C7sus|C7sus
+clarinet: F4E2|C6|D4F2|A6|B4A2|F4D2|G6|^C6|F4E2|c6|B4A2|F6|D4F2|_D4G2|F6-|F6
+~ pad:slow/3 bass:fretless@-2 broken:nylon
+A' : &A
+vibes: &A
+cello@-2: F6|F6|D6|E6|E6|F6|D6|D6|D6|_D6|E6|D6|F6|F6|E6|F6
+~ broken:ep pad:slow@1/3 bass:fretless@-1
+O -2 r30 : Bbmaj7|Bbm6|Fmaj9|Fadd9
+nylon: d2f2a2|g4_d2|c6-|c6
+~ broken:ep pad:warm@-1/3
+
+// The night watchman's radio. He knows the tune, but not where from.
+== Fireside Home 16 - Night Shift ; Am ; 72 ; 6
+I -2 : Am9|Am9|Fmaj9|Fmaj9
+~ pulse:ep/2 pad:warm@-3/3
+A : Am9|Am9|Fmaj9|Fmaj9|Dm9|Dm9|Em7|Em7|Am9|Am9|Fmaj9|Fmaj9|Dm9|Bm7b5|E7sus|E7
+vibes: e6|z2c2B2|A6-|A6|f6|z2e2c2|d6-|d6|e6|z2c2g2|a6-|a4g2|f4e2|d4f2|e6|d6
+~ pulse:ep@-2/2 pad:warm@-1/3 bass:fretless@-2
+B : Cmaj9|Am9|Fmaj9|G7sus|Cmaj9/E|C/G|Fmaj9|Em7|Dm9|Fmaj9|G7sus|G7sus
+clarinet: {Way Home 1-8 C}|F4A2|c4A2|G6-|G6
+~ broken:nylon pad:slow@-1/3 bass:fretless@-2
+A' : &A
+cello: &A
+musicbox@-4: c'6|b6|c'6|g6|a6|a6|b6|g6|c'6|b6|c'6|e6|a6|b6|b6|^g6
+~ pulse:ep@-2/2 pad:slow/3 bass:fretless@-1 guide:horn@-4
+O -2 r30 : Fmaj7|Fm6|Cmaj9|Cadd9
+vibes: A4c2|_A4c2|g6-|g6
+~ pulse:ep@-1/2 pad:warm@-1/3
+
+// The photo album. A page for each key.
+== Fireside Home 17 - Memory Lane ; D ; 60 ; 6
+I -2 : Dmaj9|Gmaj7/D|Dmaj9|A7sus
+~ broken:ep pad:warm@-2/3
+A : Dmaj9|Bm9|Gmaj9|A7sus|Dmaj9/F#|D/A|Gmaj9|A7sus
+clarinet: {First Star 1-8}
+~ broken:ep@-1 pad:warm@-1/3 bass:fretless@-3
+B : Fmaj9|Dm9|Bbmaj9|C7sus|Fmaj9/A|Bbmaj9|Gm9|C7sus
+nylon: {Woods 1-8 F}
+~ broken:nylon@-1 pad:warm/3 bass:fretless@-2
+C : Abmaj9|Cm7|Dbmaj9|Abmaj9/C|Fm9|Cm7|Bbm9|Eb7sus
+musicbox: {Lanterns 1-8 Ab}
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-2
+D : Cbmaj9|Abm9|Fbmaj9|Gb7sus|Cbmaj9/Eb|Cb/Gb|Fbmaj9|Ebm7
+vibes: {Way Home 1-8 Cb}
+~ broken:harp@-1 pad:slow/3 bass:fretless@-2
+A' 1 : &A
+cello: {First Star 1-8}
+vibes@-2: a6|a6|f6|g6|a6|a6|d6|e6
+~ broken:ep pad:slow@1/3 bass:fretless@-1 drops:musicbox@-5/1
+O -2 r30 : Gmaj7|Gm6|Dmaj9|Dadd9
+clarinet: B4d2|_B4d2|A6-|A6
+~ broken:ep pad:warm@-1/3
+
+// First light through the curtains. Somebody is already up and has lit the stove.
+== Fireside Home 18 - Sunrise Peak ; C ; 60 ; 6
+I -4 : Cadd9|Cadd9|Fmaj7/C|Fmaj7/C
+~ pad:warm@-1/3 roll:ep@-1/2
+A -2 : Cmaj9|Am9|Fmaj9|G7sus|Em7|Am7|Dm9|G7sus
+piano: G4c2|B3AG2|A4c2|d6|G4B2|e4c2|A3Bc2|d6
+~ broken:piano@-3 pad:warm@-1/3 bass:fretless@-4
+B -1 : Fmaj9|C/E|Dm9|Am7|Fmaj9|Am9|Dm9|G7sus
+clarinet: {Way Home 9-12}|{Way Home 13-14}|D4F2|G6
+~ broken:ep@-1 pad:slow@-1/3 bass:fretless@-3
+C 0 : Cmaj9|Am9|Fmaj9|G7sus|C/E|C/G|Fmaj9|Em7|Fmaj9|C/E|Dm9|Am7|Fmaj9|Am9|G7sus|Cadd9
+cello: {Way Home 1-16}
+vibes@-3: g6|e6|g6|f6|g6|g6|a6|g6|e6|g6|a6|g6|a6|c6|f6|g6
+~ broken:ep pad:slow/3 bass:fretless@-2
+D 0.5 : Abmaj7|Bb|Cmaj9|Am9|Abmaj7|Bb|Cadd9|G7sus
+strings-1: _e4c2|d4=f2|g6|e6|_e4_a2|f4d2|e6|c6
+~ broken:harp pad:slow@1/3 bass:cello
+O -2 r30 : Fmaj7|Fm6|Cmaj9|Cadd9
+piano: A4c2|_A4c2|G6-|G6
+~ roll:ep@-1 pad:warm@-1/3
+
+// Paper lanterns, folded at the kitchen table.
+== Fireside Home 19 - Lantern Valley ; Ab ; 63 ; 6
+I -2 : Abadd9|Fm7|Abadd9|Fm7
+~ drops:kalimba@1/4 pad:warm@-2/3
+A : Abadd9|Fm7|Dbmaj9|Eb7sus|Abadd9/C|Fm7|Bbm9|Eb7sus|Abadd9|Fm7|Dbmaj9|Ab/C|Bbm9|Dbmaj9|Eb7sus|Eb7sus
+kalimba: e4c2|b6|a3fe2|f6|e4c2|e3fa2|b4f2|a6|e4c2|b6|a3fe2|c6|B3ce2|f4e2|a6-|a6
+~ fig:nylon@-2/0-2-1- pad:warm@-1/3 bass:fretless@-2
+B : Abmaj9|Fm9|Dbmaj9|Eb7sus|Ab/C|Ab/Eb|Dbmaj9|Cm7|Dbmaj9|Ab/C|Bbm9|Fm7|Eb7sus|Eb7sus
+cello: {Way Home 1-12}|D6-|D6
+~ broken:nylon pad:slow@-1/3 bass:fretless@-2
+A' : &A
+clarinet: &A
+cello@-3: C6|C6|C6|D6|C6|C6|D6|D6|C6|C6|C6|E6|F6|A6|D6|D6
+~ broken:ep pad:slow/3 bass:fretless@-1 drops:kalimba@-4/2
+O -2 r30 : Dbmaj9|Dbm6|Abmaj9|Abadd9
+kalimba: a3fe2|_f6|e6-|e6
+~ drops:kalimba@-1/3 pad:warm@-1/3 broken:ep@-2

@@ -35,6 +35,7 @@ int g_episode = -1, g_number = -1;
 uint32_t g_step = 0;
 int g_logs = 0;
 double g_fadeAt = -100.0;
+int g_fall = 0;                 // 1: asked for, 2: the pit reaches up to him for this one update
 adv::RescueGuard g_guard;
 constexpr float kAround = 0.55f;     // m: floor must be there on all four sides
 constexpr double kFadeSec = 0.45;
@@ -94,7 +95,7 @@ void GroundStep(void* controller, const game::Vec3& feet) {
 }
 
 bool Frame(bool airborne) {
-    if (!airborne || !(On() || team::BubbleAllowed()) || !SameLevel() || !g_safe.valid) return false;
+    if (g_fall || !airborne || !(On() || team::BubbleAllowed()) || !SameLevel() || !g_safe.valid) return false;
     auto* world = static_cast<uint8_t*>(game::World());
     float kill = 0.f;
     game::Vec3 feet{}, v{};
@@ -116,6 +117,27 @@ bool Frame(bool airborne) {
         diagnostics::Logger::Instance().Log(LogLevel::Info, "pit", "caught at %.1f (kill height %.1f), back to (%.1f %.1f %.1f)",
                                             double(feet.y), double(kill), double(to.x), double(to.y), double(to.z));
     return true;
+}
+
+uint8_t* g_fallWorld = nullptr;
+float g_fallHeight = 0.f;
+void FallNow() { if (!g_fall) g_fall = 1; }
+void Step() {
+    if (!g_fall) return;
+    auto* world = static_cast<uint8_t*>(game::World());
+    if (g_fall == 2) {
+        if (world && world == g_fallWorld) game::WriteF(world + game::kWorldKillHeight, g_fallHeight);
+        g_fall = 0;
+        return;
+    }
+    game::Vec3 feet{};
+    g_fall = 0;
+    if (!world || !game::GetPos(feet) || !game::ReadF(world + game::kWorldKillHeight, g_fallHeight) || !std::isfinite(g_fallHeight)) return;
+    g_fallWorld = world;
+    if (!game::WriteF(world + game::kWorldKillHeight, feet.y + 50.f)) return;
+    g_fall = 2;
+    g_fadeAt = Now();
+    diagnostics::Logger::Instance().Log(LogLevel::Info, "pit", "back to the checkpoint, from the pause menu");
 }
 
 bool LastSafe(game::Vec3& at, float& yaw) {

@@ -1,0 +1,428 @@
+// Starlight for Rosso Rabbit: spring. Morning dew, pines, giant trees, old walls, dizzy heights and Easter. No carols, no bells: birds, wood and air.
+
+// Dew on the grass. The first bird is awake, and so is he.
+== Starlight Rosso 01 - First Carrots ; C ; 66 ; 6
+I -3 : Cadd9|Fmaj7/C|Cadd9|Fmaj7/C
+~ pad:warm@-2/3 call:ocarina@-2/1 drops:kalimba@-4/2
+A : Cadd9|Fmaj7|Cadd9/E|G7sus|Am7|Em7|Fmaj7|G7sus|Cadd9|Fmaj7|Am7|D9|Fmaj7|G|Cadd9|C
+pan: G3cd2|e4c2|d3cG2|A6|c3ed2|B4G2|A3Bc2|d6|G3cd2|e4a2|g3ec2|d6|c3BA2|B4d2|c6-|c6
+~ wave:harp@-1 pad:slow@-1/3 bass:cello@-1 call:ocarina@-5/2
+B : Fmaj7|Em7|Dm7|Cadd9|Fmaj7|Em7|Dm7|G7sus
+flute: a4c'2|b4g2|f4a2|g6|a4c'2|b3c'd'2|a4f2|g6
+~ pad:halo@-1/3 bass:cello roll:harp@-1
+A' 1 : &A
+strings: &A
+flute@-2: e6|a6|g6|c6|e6|g6|c'6|g6|e6|c'6|g6|a6|c'6|b6|g6|e6
+~ wave:harp pad:slow/3 bass:cello call:ocarina@-6/4
+O -3 r25 : Fmaj7|G/F|Cadd9|Cadd9
+pan: c3BA2|d6|c6-|c6
+~ pad:warm@-1/3 bass:cello@-2 call:ocarina@-4/1
+
+// Hop, hop, wait. The stakes set the rhythm.
+== Starlight Rosso 02 - The Spiky Path ; F ; 76 ; 7
+I -2 : Fadd9|Fadd9|Bbmaj7/F|Bbmaj7/F
+~ fig:pizz/0-1-2-- pad:warm@-3/3
+A : Fadd9|Dm7|Bbmaj7|C7sus|Am7|Dm7|Gm7|C7sus|Fadd9|Dm7|Bbmaj7|F/A|Gm7|Bbmaj7|C7sus|C
+clarinet: F2A2c3|d4A3|F2B2d3|c7|E2G2c3|A4F3|G2B2d3|c7|F2A2c3|d4f3|d2B2F3|c7|B2A2G3|F4D3|G7-|G7
+~ fig:pizz@-2/0-1-2-- pad:slow@-1/3 bass:cello@-1 wave:harp@-3
+B : Dbmaj7|Ab/C|Bbm7|F/A|Dbmaj7|Ab/C|Gm7|C7sus
+ooh: _A4F3|_E7|_D4F3|C7|_A4_d3|c4_A3|B4G3|c7
+~ pad:halo/3 bass:cello wave:harp@-1 drops:kalimba@-4/2
+A' : &A
+flute: &A
+strings-1@-2: c7|f7|f7|g7|g7|f7|d7|f7|c7|d7|f7|f7|d7|d7|f7|e7
+~ fig:pizz@-1/0-1-2-- pad:slow/3 bass:cello wave:harp@-1
+B' 0 : &B
+strings: &B
+~ pad:choir@-2/3 bass:cello wave:harp
+O -3 r25 : Bbmaj7|C/Bb|Fadd9|F
+clarinet: F2B2d3|c7|A7-|A7
+~ fig:pizz@-3/0-1-2-- pad:warm@-1/3
+
+// Logs across the gaps, and light on the water below.
+== Starlight Rosso 03 - Fallen Logs ; G ; 69 ; 8
+I -2 : Gadd9|D/F#|Em7|Cmaj7
+~ wave:harp/0-1-2-3- pad:halo@-3/3 call:ocarina@-5/2
+A : Gadd9|D/F#|Em7|Cmaj7|Gadd9/B|Cmaj7|Am7|D7sus
+oboe-1: d6B2|A8|B2d2e2g2|e8|d6g2|e4d2B2|c4A2B2|G8
+~ wave:harp@-1/0-1-2-3- pad:slow@-1/3 bass:cello
+B : Em7|Bm7|Cmaj7|G/B|Am7|Bm7|Cmaj7|D7sus
+flute: g6e2|f4d4|e4g4|d8|e6g2|f4b4|g4e4|a8
+~ pad:warm/3 bass:cello wave:harp@-1
+A' 1 : &A
+strings: d'6b2|a8|b2d'2e'2g'2|e'8|d'6g'2|e'4d'2b2|c'4a2b2|g8
+ooh@-1: b8|a8|g8|g8|g8|g8|e8|c8
+~ wave:harp@1 pad:slow/3 bass:cello@1
+C -1 : Ebmaj7|F|Gadd9|Em7|Ebmaj7|F|D7sus|D
+celesta: g4_b4|a4=f4|b8|g8|g4_b4|c'4a4|g8|f8
+~ pad:halo/3 bass:cello drops:kalimba@-4/2 roll:harp@-1
+O -3 r25 : Gadd9|D/F#|Em7|Cmaj7|Gadd9|G
+oboe-1: d6B2|A8|B8|G8|B8-|B8
+~ wave:harp@-1/0-1-2-3- pad:halo@-2/3 call:ocarina@-5/2
+
+// They are small, they are round, and they are everywhere: a tune that rolls downhill and is carried up again.
+== Starlight Rosso 04 - Hedgehog Hill ; D ; 80 ; 6
+I -2 : Dadd9|Gadd9/D|Dadd9|Gadd9/D
+~ fig:marimba@-1/0-2-1- pad:warm@-3/3
+A : Dadd9|Bm7|Gmaj7|A7sus|F#m7|Bm7|Em7|A7sus|Dadd9|Bm7|Gmaj7|D/F#|Em7|Gmaj7|A7sus|A
+recorder: a3fd2|f3dB2|d2e2f2|e6|c'3ae2|d'4b2|g3fe2|a6|a3fd2|f3dB2|d2e2f2|a6|g3ab2|d'4b2|a6-|a6
+~ fig:marimba@-3/0-2-1- pad:slow@-1/3 bass:cello@-1 wave:harp@-2
+B : Gmaj7|A|F#m7|Bm7|Em7|A7sus|Dadd9|D
+ooh: B4d2|c4e2|c4A2|d6|G4B2|e4d2|A6-|A6
+~ pad:halo@-1/3 bass:cello wave:harp@-1
+A' : &A
+flute: &A
+cello@-1: F6|F6|B,6|E4D2|E6|F6|G6|E6|F6|D6|B,6|A,6|B,6|D6|E6|E6
+~ fig:marimba@-2/0-2-1- pad:slow/3 bass:contra wave:harp
+B' 1 : &B
+strings: b4d'2|c'4e'2|c'4a2|d'6|g4b2|e'4d'2|a6-|a6
+~ pad:choir@-2/3 bass:cello@1 wave:harp
+O -3 r25 : Gmaj7|A/G|Dadd9|Dadd9
+recorder: d2e2f2|e6|d6-|d6
+~ fig:marimba@-3/0-2-1- pad:warm@-1/3
+
+// The pines close in. It smells of resin; somewhere above there must be a sky.
+== Starlight Rosso 05 - Into the Pines ; A dor ; 60 ; 8
+I -3 : Am|D/A|Am|D/A
+~ pad:choir@-2/3 drone:cello@-1 call:pan@-4/2
+A : Am9|D/A|Fmaj7|G|Am7|Em7|Fmaj7|Em7
+pan: e4d2c2|A6B2|c4d2e2|d8|e4g2a2|b6g2|a4g2e2|B8
+~ pad:slow@-1/3 bass:cello roll:harp@-1
+B : Cadd9|G/B|Am7|D|Cadd9|G/B|Fmaj7|G
+strings: g4e2g2|d6B2|c4e2a2|f8|g4e2g2|b6d2|=f4a4|g8
+~ pad:slow/3 bass:cello wave:harp@-1
+A' : &A
+flute: &A
+ooh@-2: c8|d8|A8|B8|c8|d8|c8|G8
+~ wave:harp@-1 pad:choir@-1/3 bass:cello call:pan@-6/4
+B' 1 : &B:6|Fmaj7|Em7
+strings: &B:6|=f4a4|g8
+flute@-1: g8|b8|a8|a8|g8|b8|e8|b8
+~ wave:harp pad:choir/3 bass:cello@1
+O -3 r25 : Am|D/A|Am|D/A|Aadd9|A
+pan: e4d2c2|A8|B8|A8|B8|^c8
+~ pad:choir@-1/3 drone:cello@-1 call:pan@-6/2
+
+// A field of stakes, with morning mist up to the knees.
+== Starlight Rosso 06 - The Stake Field ; Bb ; 72 ; 6
+I -2 : Bbadd9|Bbadd9|Gm7|Gm7
+~ fig:harp/0--1-2 pad:halo@-3/3
+A : Bbadd9|F/A|Gm7|Ebmaj7|Cm7|F7sus|Bbadd9|F7sus|Bbadd9|F/A|Gm7|Dm7|Ebmaj7|Cm7|F7sus|F7
+celesta: f4b2|a4f2|d'4b2|g6|e4g2|f4c'2|d'6|c'6|f4b2|a4c'2|d'4b2|a6|g4b2|e'4c'2|b6|a6
+~ fig:harp@-2/0--1-2 pad:slow@-1/3 bass:cello@-1
+B : Ebmaj7|F/Eb|Dm7|Gm7|Ebmaj7|F|Bbadd9|Bbadd9
+oboe-1: G4B2|A4c2|F4A2|B6|G4e2|c4A2|B6-|B6
+~ pad:warm/3 bass:cello wave:harp@-1
+A' 1 : &A
+strings: f4b2|a4f2|d'4b2|g6|e4g2|f4c'2|d'6|c'6|f4b2|a4c'2|d'4b2|a6|g4b2|e'4c'2|b6|a6
+flute@-1: d6|c6|b6|b6|g6|b6|b6|c'6|d'6|f6|b6|f6|b6|g6|f6|c'6
+~ wave:harp pad:choir@-2/3 bass:cello@1
+O -3 r25 : Bbadd9|Ebmaj7/Bb|Bbadd9|Bbadd9
+celesta: f4b2|g6|f6-|f6
+~ fig:harp@-1/0--1-2 pad:halo@-2/3
+
+// Carrots as tall as trees. They have eyes, but they look the other way.
+== Starlight Rosso 07 - The Giant Carrots ; F lyd ; 63 ; 8
+I -2 : Fadd9|G/F|Fadd9|G/F
+~ pad:space@-4/3 drone:slow fig:kalimba@-2/0---2-1-
+A : Fadd9|G/F|Fadd9|G/F|Dm7|Em7|Am7|G
+vibes: c4e2g2|b6a2|g4e2c2|d8|f4a2c'2|b4g4|e4c2A2|B8
+~ pad:slow@-1/3 bass:cello@-1 wave:harp@-2 fig:kalimba@-4/0---2-1-
+B : Fmaj7|Em7|Dm7|Cmaj7|Fmaj7|G|Am7|Bsus4
+choir: A4c4|B4G4|A4F4|G8|A4c2e2|d4g4|e8|e8
+~ pad:halo/3 bass:cello drops:celesta@-5/2
+A' 1 : &A
+flute: &A
+strings-1@-1: a8|g8|c'8|b8|a8|g8|c'8|d8
+~ wave:harp pad:choir@-2/3 bass:cello@1
+C 0 : Dbmaj7|Ebadd9|Fadd9|Fadd9|Dbmaj7|Ebadd9|G7sus|G
+strings: _a4f4|_b4g4|c'8|a8|_a4f4|g4_b4|c'8|=b8
+~ wave:harp pad:slow/3 bass:cello
+O -3 r25 : Fadd9|G/F|Fadd9|G/F|F|F
+vibes: c4e2g2|b8|g4e4|d8|c8|z8
+~ pad:space@-3/3 drone:slow fig:kalimba@-4/0---2-1-
+
+// From stump to stump under bare branches: the buds are only just open.
+== Starlight Rosso 08 - Timber Trail ; A ; 88 ; 6
+I -2 : Aadd9|Aadd9|F#m7|F#m7
+~ wave:nylon@1/012321 pad:warm@-4/3
+A : Aadd9|C#m7|Dmaj7|A/C#|Bm7|E7sus|F#m7|E|Aadd9|C#m7|Dmaj7|A/C#|Bm7|Dmaj7|E7sus|E7
+flute: e2a2b2|g4e2|f2a2d'2|c'4a2|d2f2b2|a4e2|c6|B6|e2a2b2|g4b2|a2f2d2|e4a2|b2d'2f2|a4f2|e6-|e6
+~ wave:nylon@-1/012321 pad:slow@-1/3 bass:cello@-1
+B : Dmaj7|E/D|C#m7|F#m7|Dmaj7|E/D|Bm7|E7sus
+ooh: f4d2|e4B2|e4g2|c6|f4a2|b4g2|f4d2|e6
+~ pad:halo/3 bass:cello wave:harp@-1
+A' 1 : &A
+strings: &A
+celesta@-2: c'6|b6|a6|e'6|d'6|b6|a6|g6|c'6|b6|f6|c'6|f6|d'6|b6|g6
+~ wave:harp@1/012321 pad:choir@-2/3 bass:cello
+B' 0 : &B
+clarinet: &B
+~ pad:slow/3 bass:cello wave:harp@-1 call:ocarina@-5/2
+O -3 r25 : Dmaj7|A/C#|Bm7|Aadd9|Aadd9
+flute: f2a2d'2|c'4a2|f6|e6-|e6
+~ wave:nylon@-1/012321 pad:warm@-2/3
+
+// The trunks are as thick as houses. One feels very small, and very safe.
+== Starlight Rosso 09 - Between Giants ; Db ; 56 ; 8
+I -3 : Dbadd9|Gbadd9/Db|Dbadd9|Gbadd9/Db
+~ pad:choir@-2/4 drone:contra rise:harp@-2/2
+A : Dbadd9|Fm7|Gbmaj7|Ab|Bbm7|Fm7|Gbmaj7|Ab7sus
+cello: F4A2d2|c6A2|B4A2F2|E8|F4B2d2|A6F2|G4B2d2|A8
+~ pad:slow/3 bass:contra roll:harp@-1
+B : Gbmaj7|Ab/Gb|Fm7|Bbm7|Ebm9|Ab7sus|Dbadd9|Dbadd9
+flute: b6a2|e4c4|c4e2a2|f8|g4f2d2|e4a4|f8-|f8
+~ pad:halo/3 bass:cello wave:harp@-1 call:oboe-1@-6/2
+A' 1 : &A
+horn: &A
+strings@-1: f8|e8|b8|a8|b8|e8|b8|d'8
+~ pad:choir/4 bass:contra@1 wave:harp
+O -3 r25 : Gbmaj7|Gbm6|Dbadd9|Dbadd9
+cello: B4A2F2|=A4G4|F8-|F8
+~ pad:slow@-1/3 bass:contra rise:harp@-2/2
+
+// The trunk rises under your feet. Hold on to an ear and enjoy the view.
+== Starlight Rosso 10 - Up the Trunk ; G ; 70 ; 6
+I -3 : Gadd9|Cadd9/G|Gadd9|Cadd9/G
+~ rise:harp@-1/1 pad:warm@-2/3
+A : Gadd9|Am7|G/B|Cmaj7|D|Em7|D/F#|Gadd9|Gadd9|Am7|G/B|Cmaj7|D|Em7|Cmaj7|D7sus
+clarinet: D2G2A2|C4E2|D2G2B2|c4B2|A2d2f2|e4B2|A2d2f2|g6|D2G2A2|C4E2|D2G2B2|c4e2|d2f2a2|g4e2|e6|d6
+~ rise:harp@-3/2 pad:slow@-1/3 bass:cello
+B : Ebmaj7|F|Gadd9|Em7|Ebmaj7|F|D7sus|D
+strings: g4_b2|a4=f2|b6|g6|g4_b2|c'4a2|g6|f6
+~ pad:halo/3 bass:cello wave:harp drops:celesta@-5/2
+A' 1 : &A
+flute: d2g2a2|c4e2|d2g2b2|c'4b2|a2d'2f2|e4b2|a2d'2f2|g6|d2g2a2|c4e2|d2g2b2|c'4e2|d2f2a2|g4e2|e6|d6
+strings-1@-1: b6|a6|b6|g6|f6|g6|a6|b6|b6|a6|b6|g6|a6|b6|g6|a6
+~ wave:harp@1 pad:choir@-2/3 bass:cello@1
+O -3 r25 : Cmaj7|Cm6|Gadd9|Gadd9
+clarinet: E2G2B2|_e4c2|d6-|d6
+~ rise:harp@-1/1 pad:warm@-1/3 bass:cello@-2
+
+// Behind the last trees stands a wall nobody remembers building. Leaves carry you across.
+== Starlight Rosso 11 - The Forest Wall ; Bm ; 63 ; 6
+I -2 : Bm|Gmaj7/B|Bm|Gmaj7/B
+~ fall:celesta@-3/2 pad:halo@-2/3 drone:slow@-1
+A : Bm9|Gmaj7|D/F#|A|Em9|Gmaj7|F#m7|F#m7|Bm9|Gmaj7|D/F#|A|Em9|Gmaj7|A7sus|A
+english: F3GF2|D4B,2|A3BA2|E6|G3AB2|d4B2|A6|C6|F3GF2|B4d2|A3BA2|e6|d3cB2|G4F2|D6|E6
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : Gmaj7|A/G|F#m7|Bm7|Em9|A7sus|Dadd9|Dadd9
+flute: b4a2|e4c2|c4e2|d6|g4f2|e4a2|f6-|f6
+~ pad:choir@-2/3 bass:cello wave:harp fall:celesta@-5/2
+A' 1 : &A
+strings: f3gf2|d4B2|a3ba2|e6|g3ab2|d'4b2|a6|c6|f3gf2|b4d'2|a3ba2|e'6|d'3c'b2|g4f2|d6|e6
+ooh@-2: d6|f6|f6|c6|e6|f6|e6|A6|d6|f6|d6|a6|g6|b6|a6|c6
+~ wave:harp pad:slow/3 bass:cello@1
+O -3 r25 : Gmaj7|A/G|Dadd9|Dadd9
+english: B3AG2|c6|A6-|A6
+~ fall:celesta@-4/2 pad:halo@-1/3 bass:cello@-1
+
+// Red, round and soft: one good bounce, and you hang in the air a little longer than you should.
+== Starlight Rosso 12 - Toadstool Hill ; Eb ; 72 ; 8
+I -2 : Ebadd9|Abmaj7/Eb|Ebadd9|Abmaj7/Eb
+~ fig:kalimba/0--1--2- pad:warm@-3/3
+A : Ebadd9|Abmaj7|Gm7|Cm7|Fm9|Abmaj7|Bb7sus|Bb
+celesta: B2b6|g4e4|d2b6|g4e2c2|c2a6|g4c'4|b8|f8
+~ fig:kalimba@-2/0--1--2- pad:slow@-1/3 bass:cello@-1 wave:harp@-3
+B : Cm7|Gm7|Abmaj7|Eb/G|Fm7|Bb7sus|Ebadd9|Eb
+recorder: e4g2c'2|b6g2|a4c'4|b8|a4f2c'2|b4e4|g8-|g8
+~ pad:halo/3 bass:cello wave:harp@-1
+A' : &A
+vibes: &A
+ooh@-2: g8|c8|f8|e8|e8|e8|f8|d8
+~ fig:kalimba/0--1--2- pad:slow/3 bass:cello wave:harp@-1
+B' 1 : &B
+strings: &B
+~ wave:harp pad:choir@-2/3 bass:cello@1 fig:kalimba@-4/0--1--2-
+O -3 r25 : Abmaj7|Abm6|Ebadd9|Ebadd9
+celesta: c2c'6|_c'8|b8-|b8
+~ fig:kalimba@-2/0--1--2- pad:warm@-1/3
+
+// A staircase with more gaps than steps. The melody has holes in it, too.
+== Starlight Rosso 13 - Crumbling Steps ; D dor ; 66 ; 7
+I -3 : Dm|G/D|Dm|G/D
+~ pad:slow@-1/3 drone:cello@-1 drops:celesta@-4/2
+A : Dm9|C/E|Fmaj7|G|Am7|G/B|Cadd9|Am7|Dm9|C/E|Fmaj7|G|Bbmaj7|C|Dm7|A7sus
+harp+1: d2f2a3|z2g2e3|f2a2c'3|z2b2g3|a2c'2e'3|z2d'2b3|c'4g3|e7|d2f2a3|z2g2c'3|a2f2c3|z2d2g3|f2_b2d'3|z2c'2g3|a7|g7
+~ pad:slow/3 bass:cello
+B : Fmaj7|Em7|Dm7|Cadd9|Bbmaj7|F/A|Gm7|A7sus
+clarinet: A4c3|B4G3|A4F3|G7|F4_B3|A4c3|_B4G3|E7
+~ pad:warm/3 bass:cello wave:harp@-1
+A' 1 : &A
+flute: &A
+cello@-1: F7|G7|A7|D7|E7|D7|G7|C7|F7|G7|A7|B7|F7|E7|F7|D7
+~ wave:harp@-1 pad:choir@-1/3 bass:contra drops:celesta@-6/2
+B' 0 : &B
+strings: &B
+~ wave:harp pad:slow/3 bass:cello
+O -3 r25 : Dm|G/D|Dadd9|D
+harp+1: d2f2a3|z2g2d3|^f7-|^f7
+~ pad:slow@-1/3 drone:cello@-1
+
+// A narrow ledge, a deep shadow, and one line of sun that moves along the stones.
+== Starlight Rosso 14 - Under the Wall ; Cm ; 60 ; 8
+I -3 : Cm|Fm/C|Cm|Fm/C
+~ pad:bowed@-1/3 drone:cello@-1 shim:celesta@-6/2
+A : Cm9|Abmaj7|Eb/G|Bb|Fm9|Cm/Eb|Dm7b5|G7sus
+flute-1: G4c2d2|e6c2|B4G2B2|F8|A4G2F2|G4c4|d4f4|c8
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B 0 : Ebadd9|Bb/D|Cm7|Gm7|Abmaj7|Eb/G|Fm7|Bb7sus
+strings: g4b4|f6d2|e4g2c'2|b8|c'4a4|b4g4|a4f4|e8
+~ wave:harp pad:warm/3 bass:cello
+A' : &A
+viola: &A
+ooh@-2: e8|g8|g8|d8|c8|e8|A8|G8
+~ wave:harp@-1 pad:bowed/3 bass:contra shim:celesta@-7/2
+B' 1 : &B:7|Bb
+strings: &B:7|d8
+flute@-1: b8|b8|g8|f8|e8|g8|c'8|b8
+~ wave:harp@1 pad:choir@-1/3 bass:cello@1
+O -3 r25 : Abmaj7|Abm6|Ebadd9|Eb
+flute-1: c6B2|_c4A4|B8-|B8
+~ pad:bowed@-1/3 bass:cello@-1 roll:harp@-2
+
+// Snow in April. He knows it from stories, and it is just as quiet as they say.
+== Starlight Rosso 15 - The Snowy Pass ; E ; 54 ; 8
+I -3 : Eadd9|Amaj7/E|Eadd9|Amaj7/E
+~ drops:celesta@-1/4 pad:halo@-1/3 drone:slow@-1
+A : Eadd9|G#m7|Amaj7|Eadd9/G#|F#m9|C#m7|Amaj7|B7sus
+ooh: B6e2|d8|c4e4|B8|A6c2|B4G4|A4E4|F8
+~ pad:halo/3 bass:cello@-1 drops:celesta@-4/3 roll:harp@-1
+B : C#m7|G#m7|Amaj7|B|C#m7|G#m7|F#m7|B7sus
+celesta: g4e'4|d'6b2|c'4a4|b8|g4c'4|b4f4|a4g2e2|f8
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+A' 1 : &A
+flute: b6e2|d8|c'4e4|b8|a6c'2|b4g4|a4e4|f8
+strings-1@-1: g8|f8|e8|g8|c8|e8|c8|e8
+~ wave:harp pad:choir@-1/3 bass:cello@1 drops:celesta@-5/2
+O -3 r25 : Amaj7|Am6|Eadd9|Eadd9
+ooh: c6B2|=c4A4|G8-|G8
+~ drops:celesta@-2/3 pad:halo@-1/3 bass:cello@-1
+
+// Green shoots out of the wall. It grows while you listen.
+== Starlight Rosso 16 - First Vines ; C lyd ; 80 ; 6
+I -4 : Cadd9|D/C|Cadd9|D/C
+~ fig:kalimba/0-1--- pad:warm@-2/3 drone:slow@-1
+A -2 : Cadd9|D/C|Cadd9|D/C|Am7|Bm7|Em7|D
+kalimba: g3ab2|a6|g3e d2|f6|e3gc'2|b4f2|g6|f6
+~ fig:harp@-1/0-1-2- pad:slow@-1/3 bass:cello@-1
+B 0 : Cadd9|D/C|Em7|Bm7|Cmaj7|G/B|Am7|D7sus
+flute: g3ab2|a4d'2|b3ge2|f6|e3gb2|d'4b2|c'3ba2|g6
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+A' 1 : &A
+strings: &A
+flute@-1: e6|f6|e6|a6|c'6|d'6|b6|a6
+~ wave:harp pad:slow/3 bass:cello
+B' 1.5 : &B
+strings: &B
+ooh: e6|f6|g6|d6|g6|g6|e6|e6
+~ wave:harp@1 pad:choir/3 bass:cello@1 fig:celesta@-5/0-1-2-
+C -1 : Cadd9|D/C|Cadd9|D/C|Am9|Bm7|Cmaj7|Dsus4|D
+clarinet: G4B2|A6|G4E2|F6|c4e2|d4f2|e4g2|g6|f6
+~ pad:halo/3 bass:cello drops:kalimba@-3/3
+A'' 1 : &A
+flute: &A
+~ wave:harp pad:choir@-1/3 bass:cello
+O -3 r25 : Cadd9|D/C|Cadd9|D/C|C|C
+kalimba: g3ab2|a6|g6|f6|e6-|e6
+~ fig:harp@-2/0-1-2- pad:warm@-1/3 drone:slow@-1
+
+// From leaf to leaf, over the clouds, and the ladder keeps growing.
+== Starlight Rosso 17 - Climbing Vines ; Ab ; 72 ; 6
+I -2 : Abadd9|Dbmaj7/Ab|Abadd9|Dbmaj7/Ab
+~ wave:harp pad:space@-5/3
+A : Abadd9|Bbm7|Ab/C|Dbmaj7|Eb|Fm7|Eb/G|Abadd9|Dbmaj7|Eb/Db|Cm7|Fm7|Bbm7|Dbmaj7|Eb7sus|Eb
+strings-1: e4a2|b4f2|a4e2|c'4a2|b4g2|c'6|b4e2|c'6|a4f2|b4g2|b4e2|a6|f4b2|a4f2|a6|g6
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : Dbmaj7|Cm7|Bbm9|Abadd9|Dbmaj7|Cm7|Bbm7|Eb7sus
+flute: f4a2|g4e2|f3gf2|c6|f4a2|b4g2|d'4b2|a6
+~ pad:halo/3 bass:cello wave:harp@-1 call:ocarina@-6/2
+A' 1 : &A
+flute: e4a2|b4f2|a4e2|c'4a2|b4g2|c'6|b4e2|c'6|a4f2|b4g2|b4e2|a6|f4b2|a4f2|a6|g6
+choir@-1: c6|d6|c6|f6|e6|c6|B6|e6|f6|e6|e6|c6|d6|f6|d6|B6
+~ wave:harp@1 pad:slow/3 bass:cello@1
+O -3 r25 : Dbmaj7|Dbm6|Abadd9|Abadd9
+strings-1: a4f2|a4_f2|e6-|e6
+~ wave:harp@-1 pad:space@-3/3 bass:cello@-1
+
+// Flowers as big as tables, high in the sun. A waltz with nothing under it but air.
+== Starlight Rosso 18 - Flower Crowns ; D ; 69 ; 6
+I -2 : Dmaj7|Gmaj7|Dmaj7|Gmaj7
+~ broken:harp@1 pad:halo@-3/3
+A : Dmaj7|Gmaj7|F#m7|Bm7|Em9|A7sus|Dmaj7|A7sus|Dmaj7|Gmaj7|F#m7|Bm7|Em9|Gmaj7|A7sus|A7
+flute: f4a2|d'4b2|c'4a2|f6|g4b2|e4d2|a6-|a6|f4a2|d'4b2|c'4e2|d'6|b4g2|f4b2|a6|g6
+~ broken:harp pad:slow@-1/3 bass:cello@-1
+B : Bbmaj7|C|Dmaj7|Bm7|Bbmaj7|C|Em7|A7sus
+celesta: =f4d2|g4=c'2|a6|f6|=f4_b2|=c'4g2|b4g2|e6
+~ pad:warm/3 bass:cello wave:harp@-1 drops:kalimba@-5/2
+A' 1 : &A
+strings: &A
+ooh@-1: d6|f6|e6|d6|d6|d6|f6|e6|d6|f6|c6|f6|d6|d6|d6|c6
+~ broken:harp@1 pad:choir@-1/3 bass:cello
+O -3 r30 : Gmaj7|Gm6|Dmaj7|Dadd9
+flute: b4g2|_b4g2|a6-|a6
+~ broken:harp pad:halo@-1/3 bass:cello@-1
+
+// Behind the wall? Under the leaf? A tune that peeps out and hides again.
+== Starlight Rosso 19 - Egg Hunt ; G ; 84 ; 6
+I -2 : Gadd9|Cmaj7|Gadd9|Cmaj7
+~ fig:marimba/0-12-1 pad:warm@-4/3
+A : Gadd9|Gadd9|Cmaj7|Cmaj7|Am7|D7sus|Gadd9|D7sus|Gadd9|Em7|Cmaj7|Cmaj7|Am7|D7sus|Gadd9|Gadd9
+celesta: z2dga2|b6|z2ega2|g6|z2ceg2|a4g2|d'6|c'6|z2dga2|b4d'2|z2gab2|e'6|z2c'ba2|g4a2|b6-|b6
+~ fig:marimba@-2/0-12-1 pad:slow@-2/3 bass:cello@-1 call:ocarina@-4/2
+B : Cmaj7|Bm7|Am7|Gadd9|Cmaj7|Bm7|Am7|D7sus
+clarinet: e4c2|d4B2|c3BA2|B6|e4g2|f4d2|e4c2|d6
+~ pad:halo/3 bass:cello wave:harp@-1
+A' : &A
+recorder: &A
+strings-1@-2: d6|d6|e6|g6|e6|c6|b6|a6|d6|g6|e6|b6|e6|c6|d6|g6
+~ fig:marimba@-1/0-12-1 pad:slow@-1/3 bass:cello wave:harp@-1
+B' 1 : &B
+strings: e'4c'2|d'4b2|c'3ba2|b6|e'4g'2|f'4d'2|e'4c'2|d'6
+~ wave:harp pad:choir@-2/3 bass:cello
+O -3 r25 : Cmaj7|Cm6|Gadd9|Gadd9
+celesta: z2gab2|_e6|d6-|d6
+~ fig:marimba@-3/0-12-1 pad:warm@-1/3 call:ocarina@-5/2
+
+// Painted eggs roll over the bridges. Let them go first; they are in no hurry either.
+== Starlight Rosso 20 - Egg Bridges ; Bb ; 66 ; 8
+I -2 : Bbadd9|Ebmaj7/Bb|Bbadd9|Ebmaj7/Bb
+~ wave:harp@-1/0-1-2-1- pad:warm@-3/3
+A : Bbadd9|Gm7|Ebmaj7|F7sus|Dm7|Gm7|Cm9|F7sus
+ocarina: d2f6|b2a2f2d2|g2b6|c'8|a2f6|d'2b2g2d2|e2g6|f8
+~ wave:harp@-1/0-1-2-1- pad:slow@-1/3 bass:cello@-1
+B : Ebmaj7|F/Eb|Dm7|Gm7|Cm7|F7sus|Bbadd9|Bb7sus
+strings: g4b4|a4c'4|a4f4|d'8|e'4c'2g2|b4f4|d8|e8
+~ wave:harp pad:halo@-1/3 bass:cello
+A' : &A
+flute: &A
+cello@-1: F8|D8|D8|G8|F8|F8|G8|E8
+~ wave:harp/0-1-2-1- pad:slow/3 bass:contra drops:kalimba@-5/2
+B' 1 : &B:6|Bbadd9|Bbadd9
+strings: g4b4|a4c'4|a4f4|d'8|e'4c'2g2|b4f4|d8-|d8
+ooh: b8|f8|f8|b8|g8|c'8|b8-|b8
+~ wave:harp@1 pad:choir@-1/3 bass:cello@1
+O -3 r25 : Ebmaj7|Ebm6|Bbadd9|Bbadd9
+ocarina: g2b6|_g8|f8-|f8
+~ wave:harp@-1/0-1-2-1- pad:warm@-1/3
+
+// The last eggs hang high in the air. After them there is only the meadow, and the sun going down over it.
+== Starlight Rosso 21 - Mushroom Meadow ; F ; 63 ; 6
+I -3 : Fadd9|Bbadd9/F|Fadd9|Bbadd9/F
+~ pad:warm@-1/3 call:ocarina@-4/2 drops:kalimba@-3/3
+A : Fadd9|Am7|Bbmaj7|F/A|Gm7|Dm7|Bbmaj7|C7sus|Fadd9|Am7|Bbmaj7|F/A|Gm7|C7sus|Fadd9|F
+pan: c4A2|G3Ac2|d4f2|c6|B3AG2|A4F2|D3EF2|G6|c4A2|G3Ac2|d4f2|a6|g3fd2|c4B2|A6-|A6
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : Dbmaj7|Eb|Fadd9|Dm7|Dbmaj7|Eb|C7sus|C
+flute: f4_a2|_b4g2|a6|f6|f4_a2|g4_b2|c'6|g6
+~ pad:halo/3 bass:cello wave:harp
+A' 1 : &A
+strings: c'4a2|g3ac'2|d'4f'2|c'6|b3ag2|a4f2|d3ef2|g6|c'4a2|g3ac'2|d'4f'2|a'6|g'3f'd'2|c'4b2|a6-|a6
+flute@-1: a6|c'6|b6|f6|d'6|a6|b6|c'6|a6|c'6|b6|f6|b6|g6|c'6|a6
+~ wave:harp@1 pad:choir@-1/3 bass:cello@1
+C -1 : Bbmaj7|Am7|Gm9|Fadd9|Bbmaj7|C7sus|Fadd9|Fadd9
+clarinet: D3FA2|c4G2|B3AG2|A6|D3FA2|B4G2|A6-|A6
+~ pad:slow/3 bass:cello@-1 roll:harp@-1 call:ocarina@-5/2
+O -3 r30 : Bbadd9/F|Bbm6/F|Fadd9|F
+pan: d3cB2|_d6|c6-|c6
+~ pad:warm@-1/3 drops:kalimba@-4/3

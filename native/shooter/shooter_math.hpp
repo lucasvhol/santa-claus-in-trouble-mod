@@ -269,7 +269,7 @@ constexpr int kLevels = 20;
 inline int LevelIndex(int episode, int level) {      // 1 .. 20; anything else (a chapter of the mod's) counts as the last
     return episode >= 1 && episode <= 5 ? (episode - 1) * 4 + std::clamp(level, 1, 4) : kLevels;
 }
-// v76: a chapter of the mod (Towers, Remix, Journeys, Homeward) is long and is often the only one played: its first six
+// v76: a chapter of the mod (the calendar, The Long Way Home) is long and is often the only one played: its first six
 // levels each hold a weapon, in the same order. `n` is the level counted through that set, 1 .. 20; the answer is the
 // level of the game's own twenty it counts as.
 inline int OwnLevelIndex(int chapter, int level) {

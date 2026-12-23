@@ -718,4 +718,38 @@ bool BuildClips(const XNode& x, const std::vector<AniClip>& ani, float scale, Mo
     }
     return true;
 }
+
+void Rolling(Model& m, V3 pivot, int keys, float seconds, santa_anim::Clip& out) {
+    ModelBone b;
+    b.name = "Bip01";
+    const Mat at = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, pivot.x, pivot.y, pivot.z, 1 };
+    b.bind = Mul(InverseRigid(at), InverseRigid(kAxes));
+    m.bones = { b };
+    for (auto& p : m.parts) for (auto& v : p.v) { v.bone[0] = 0; v.w[0] = 1.f; }
+    out = {};
+    out.duration = seconds;
+    out.loop = 1;
+    out.events = std::string(4, '\0');
+    std::vector<santa_anim::Vec4> pos, rot;
+    for (int s = 0; s <= keys; ++s) {
+        const float a = -2.f * 3.14159265f * float(s) / float(keys), co = std::cos(a), si = std::sin(a);
+        const Mat turn = { 1, 0, 0, 0, 0, co, si, 0, 0, -si, co, 0, 0, 0, 0, 1 };   // the top goes to -z
+        const Mat w = Mul(kAxes, Mul(turn, at));
+        pos.push_back({ w[12], w[13], w[14], 1 });
+        auto q = Quat(w);
+        if (s) { float d = 0; for (int k = 0; k < 4; ++k) d += q[size_t(k)] * rot.back()[size_t(k)]; if (d < 0) for (float& v : q) v = -v; }
+        rot.push_back(q);
+    }
+    for (int kind = 0; kind < 2; ++kind) {
+        const auto& v = kind ? rot : pos;
+        out.tracks.push_back({ uint32_t(out.times.size()), uint32_t(keys + 1), uint32_t(kind), BoneHash(b.name) });
+        for (int s = 0; s <= keys; ++s) {
+            const int a = std::max(0, s - 1), z = std::min(keys, s + 1);
+            santa_anim::Value k{ v[size_t(s)], {} };
+            for (size_t j = 0; j < 4; ++j) k.tangent[j] = (v[size_t(z)][j] - v[size_t(a)][j]) * float(keys) / float(z - a);
+            out.times.push_back(float(s) / float(keys));
+            out.values.push_back(k);
+        }
+    }
+}
 } // namespace scit::importer

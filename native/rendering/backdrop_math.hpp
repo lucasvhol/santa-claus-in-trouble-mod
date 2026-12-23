@@ -39,16 +39,20 @@ inline Fog Make(const Fog& level, const float sky[6], int strength, bool route =
         float c[3];
         for (int i = 0; i < 3; ++i) c[i] = std::max(0.f, low[i]) * 0.18f * 0.45f;   // 0.18: the sky picture's grey
         const float grey = (0.3f * c[0] + 0.5f * c[1] + 0.2f * c[2]) * 1.4f;
-        const float more = strength >= 2 ? 1.7f : 1.f;
-        for (int i = 0; i < 3; ++i) c[i] = std::min((c[i] + (grey - c[i]) * 0.35f) * more, 0.45f);
-        if (std::max({ c[0], c[1], c[2] }) < 0.03f) { c[0] += 0.024f; c[1] += 0.027f; c[2] += 0.036f; }   // a sky with no colour: a dark grey still
+        // v99: a deep blue, well under the path's own light, so the path stands out as it does over the original's black
+        // (before: a grey violet as bright as the path).
+        const float more = strength >= 2 ? 0.50f : 0.38f, sheer = 0.10f * std::max(c[2] - c[1], 0.f);
+        for (int i = 0; i < 3; ++i) c[i] = std::min((c[i] + (grey - c[i]) * 0.08f + (i == 1 ? sheer : 0.f)) * more, 0.45f);
+        if (std::max({ c[0], c[1], c[2] }) < 0.02f) { c[0] += 0.024f; c[1] += 0.027f; c[2] += 0.036f; }   // a sky with no colour: a dark grey still
         for (int i = 0; i < 3; ++i) f.colour[i] = float(Byte(c[i])) / 255.f;
     }
     // Quantize both built-in and sky-derived colours to the lower sky's byte palette.
-    if (dark) for (float& c : f.colour) c = float(Byte(c * 0.50f)) / 255.f;
+    if (dark) for (float& c : f.colour) c = float(Byte(c * (own <= 0.02f ? 0.72f : 0.50f))) / 255.f;
     if (route) {
-        const float top = routeLow - (strength >= 2 ? 0.8f : 1.5f);
-        const float thick = strength >= 2 ? 14.f : 18.f;   // v86: it thickens slowly (v85: 7 / 9 m, a hard floor)
+        // v99: a night's lies deeper and thickens more slowly: the valley is seen, the path is never touched.
+        const bool night = own <= 0.02f;
+        const float top = routeLow - (strength >= 2 ? 0.8f : 1.5f) - (night ? 0.8f : 0.f);
+        const float thick = (strength >= 2 ? 14.f : 18.f) + (night ? 5.f : 0.f);   // v86: it thickens slowly (v85: 7 / 9 m, a hard floor)
         f.heightFrom = std::round((top - thick) * 10.f) / 10.f;
         f.heightSpan = thick;
     } else if (level.heightSpan > 8.f) {

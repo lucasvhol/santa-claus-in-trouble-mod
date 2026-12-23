@@ -127,6 +127,30 @@ void SetAllOriginal(ModConfig& c) {
     SetAll(c, 0, 0, 0, 0);
     c.gift_finder = c.checkpoint_travel = c.pit_rescue = c.practice_mode = c.present_combo = false;
 }
+int GetGraphics(const ModConfig& c) {
+    if (c.world_enabled == 2 && c.plusSuit && c.santa_anims == 3) return 1;
+    return c.world_enabled != 2 && !c.plusSuit && c.santa_anims == 0 ? 0 : kOwn;
+}
+void SetGraphics(ModConfig& c, int option) {
+    c.world_enabled = option ? 2 : 1;   // 1: only in Blizzard, which has a place for it of its own
+    c.plusSuit = option != 0;
+    c.santa_anims = option ? 3 : 0;
+    c.feet_ground = option != 0;
+}
+void KeepFixes(ModConfig& c) {
+    c.world_sky = c.world_solid = c.world_bases = c.world_mist_surface = c.world_valley = true;
+    c.world_dark_mist = false;
+    c.chapter_tone = true;
+    if (c.fps_limit <= 0) c.fps_limit = 144;   // there is no "off" any more
+}
+std::string NotOriginal(const ModConfig& c) {
+    static const char* const kNames[kCount] = { "Controls", "Moves", "Creatures", "Bells" };
+    std::string s;
+    const auto add = [&s](const char* what) { s += (s.empty() ? "" : ", ") + std::string(what); };
+    for (int i = 0; i < kCount; ++i) if (Get(c, i) != 0) add(kNames[i]);
+    if (c.gift_finder || c.checkpoint_travel || c.pit_rescue || c.practice_mode || c.present_combo) add("Assists");
+    return s;
+}
 void SetDefaults(ModConfig& c) {
     SetAll(c, 1, 1, 1, 1);
     c.gift_finder = c.checkpoint_travel = true;

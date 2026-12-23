@@ -1,5 +1,5 @@
 #pragma once
-// Soundtrack choice: the game's own OST, the classic 2002 tracks, both, Christmas MIDIs, a custom folder, or the mod's carols by place.
+// Soundtrack choice: the game's own OST, the classic 2002 tracks, both, Christmas MIDIs, a custom folder, or one of the mod's own three, with a piece for every level.
 //
 // The game plays its music through one FMOD channel group named "playlist" (0x514A90): it stops the group,
 // then plays every stream loaded from audio/music/*.mp3 into it (paused, delayed back to back, then unpaused).
@@ -30,9 +30,9 @@ enum Source : int {
     kMidi = 3,           // Christmas MIDI (scit-music\midi, falls back to carols\)
     kEverything = 4,     // All of the above
     kCustom = 5,         // Custom folder (mp3 / ogg / wav / flac / mid)
-    kCarols = 6,         // Starlight Carols (tools/make_carols.py)
-    kWinter = 7,         // Nocturne Carols (tools/make_laments.py)
-    kFireside = 8,       // Fireside Carols (tools/make_fireside.py)
+    kCarols = 6,         // Starlight (this and the next two: tools/make_music.py)
+    kWinter = 7,         // Nocturne
+    kFireside = 8,       // Fireside
     kSourceCount,
     // The Definitive edition. There kGame is each game's own music: the HD game's, the tune of 2002 in its levels, Rosso's in his.
     kRosso = kSourceCount,  // Rosso's music (scit-music\rosso)
@@ -67,7 +67,8 @@ struct TestHooks {
     bool (*level)();
     std::vector<Track> classic, midi;
     bool threads = false;   // music_probe: close on another thread, as in the game
-    CarolPlace (*place)() = nullptr;   // v52: where the game is, for Carols
+    CarolPlace (*place)() = nullptr;   // where the game is, for the mod's own soundtracks
+    uintptr_t makeDsp = 0, setDsp = 0, addDsp = 0, removeDsp = 0, releaseDsp = 0;   // the hall
 };
 void UseForTests(const TestHooks& t);
 int TestCreate(void* system, const char* name, void** sound);

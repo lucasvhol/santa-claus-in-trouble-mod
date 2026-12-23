@@ -6,6 +6,11 @@
 #include <iterator>
 #include <string>
 #include <windows.h>
+#ifndef SCIT_DEFINITIVE_BUILD
+#include "picture_title.h"
+#include "picture_original.h"
+#include "picture_rewrapped.h"
+#endif
 namespace scit::rendering::logos {
 namespace {
 struct Logo { IDirect3DTexture9* tex = nullptr; float aspect = 1.f; bool tried = false; } g_logo[kTitles];
@@ -16,14 +21,24 @@ std::wstring File(int title) {
     dir.resize(dir.find_last_of(L"\\/") + 1);
     return dir + (title == kClassic ? L"bin_win32\\textures\\ui\\ct_title.dds" : L"bin_win32\\textures\\ui\\ag_title.dds");
 }
+std::string Bytes(int title) {
+#ifndef SCIT_DEFINITIVE_BUILD
+    const auto of = [](const auto& a) { return std::string(reinterpret_cast<const char*>(a), sizeof a); };
+    if (title == kRewrapped) return of(kPictureTitle);
+    if (title == kGraphicsOriginal) return of(kPictureOriginal);
+    if (title == kGraphicsRewrapped) return of(kPictureRewrapped);
+#endif
+    if (title >= kRewrapped) return {};
+    std::ifstream f(File(title), std::ios::binary);
+    return { std::istreambuf_iterator<char>(f), {} };
+}
 }
 IDirect3DTexture9* Get(IDirect3DDevice9* dev, int title, float& aspect) {
     if (title < 0 || title >= kTitles) return nullptr;
     Logo& l = g_logo[title];
     if (!l.tried && dev) {
         l.tried = true;
-        std::ifstream f(File(title), std::ios::binary);
-        const std::string dds{ std::istreambuf_iterator<char>(f), {} };
+        const std::string dds = Bytes(title);
         std::vector<uint8_t> rgba;
         uint32_t w = 0, h = 0;
         if (overlay::skin::DecodeDds(dds, rgba, w, h)) {

@@ -89,6 +89,7 @@ private:
     void Heart(float cx, float cy, float size, bool full, D3DCOLOR line);
     void DrawHearts(float W, float H);
     void DrawBells(float W, float H);
+    void DrawOwnTitle(IDirect3DDevice9* device, float H);
     // v25: the game's own counter style (overlay/hud_art.hpp); `hk` = pixels per HUD unit
     void HudIcon(hudart::Icon icon, float cx, float cy, float w, float h);
     void HudNumber(hudart::Style style, std::string_view s, float x, float y, float hk);

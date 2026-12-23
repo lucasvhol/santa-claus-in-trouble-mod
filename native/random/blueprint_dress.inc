@@ -80,7 +80,7 @@ struct Dresser {
         for (const Item& i : D.items) {
             const auto& e = S.el.Get(i.r.element);
             const std::string& n = e.name;
-            if (n == "Collect_Waypoint" || n == "Platform_Exit" || n == "Sign" || n.rfind("Jumper", 0) == 0) keep.push_back(i.r.a);
+            if (n == "Collect_Waypoint" || n == "Platform_Exit" || n == "Sign" || S.el.Get(i.r.element).cls == "Jumper") keep.push_back(i.r.a);
             if (n.rfind("Collect_", 0) == 0) { ways.push_back({ Around(i.r.a.x, i.r.a.z, 0.6f, i.r.a.y - 1.f, i.r.a.y + 1.f), 0.4f, -1, true }); continue; }
             if (e.kind == levelwalk::kEnemy) {
                 std::vector<Vec3> pts = { i.r.a, i.r.b };
@@ -383,10 +383,6 @@ struct Dresser {
                 const float cy = y - Between(0.f, 2.f);
                 Put("Kamin", x, z, cy, 0.8f, 2.f, 0);
                 if (HashRoll(x, z, 0x801u) < 0.7f) Add("Smoke", { std::round(x * 2) / 2, std::round(cy * 2) / 2 + 2.4f, std::round(z * 2) / 2 }, 0);
-            }
-            if (HashRoll(px, pz, 0x802u) < 0.06f) {
-                const auto [x, z] = place(out + 1.5f, 0.f);
-                accent(HashRoll(x, z, 0x803u) < 0.5f ? "Danger_A" : "Danger_B", x, z, y + 0.2f, 0.8f, 2.5f, int(HashRoll(x, z, 0x804u) * 4.f));
             }
             break;
         }

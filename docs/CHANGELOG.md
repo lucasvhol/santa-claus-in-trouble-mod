@@ -3,9 +3,37 @@
 ## Unreleased: Rewrapped
 
 - The mod is called **Rewrapped** now (it was SCIT HD Enhanced). Its files and settings keep their names, so nothing has to be set again.
+- **New music, composed for every level**: *Starlight* (wonder and hope: harp, flute, soft voices), *Nocturne* (longing and mystery: low bells, cello,
+  glassy echoes) and *Fireside* (comfort and memories: soft piano, warm strings, a music box). Each has 93 pieces of 2 to 3 minutes: one for every level of
+  Santa, The Long Way Home, the Advent Calendar and Rosso Rabbit, for Long Night, the menu and the results, and an ending for each of the four sets.
+  - They follow what happens in a level: bells that swing near and far in Swinging Bells, one more candle in every verse of Candle Lane, five beats for the
+    turning floes of Drifting Ice. Rosso's levels sound of spring: birds, wood and air instead of bells.
+  - Santa's levels each hide an old carol. The Long Way Home has a tune of its own that comes back a few notes at a time and is heard whole in Home at Last.
+  - The music plays in a hall now, with a long soft echo, and every piece is equally loud.
+  - They take the place of the earlier Starlight, Nocturne and Fireside arrangements. The installer clears those away.
 - **Free camera** in Third Person, with every kind of controls: the mouse or the right stick turns it all round Santa, up and down too. It
   stops at walls. The middle mouse button or R3 puts it behind him. *Settings > Camera*, and on the page before a level: *Original*, *Free*
   or *First Person*. With tank controls the mouse then turns the camera, and the keys or the left stick turn Santa.
+- **The Advent Calendar**: 24 new levels, one behind each door, in six chapters: *Village Eve*, *Whispering Woods*, *Frozen Peaks*, *Toy Works*,
+  *Snowbound Castle* and *Christmas Eve*. Each has one idea of its own: toadstools and drums that throw Santa up, trunks that rise and sink,
+  sharp candy canes, rolling logs, icicles that fall, drifting ice, hammers, an airship, jack-in-the-boxes, garland bridges, floating baubles.
+  - Every level can be finished, and all its 100 presents found, with the original run and double jump. The dash opens short cuts and extra lives.
+  - They take the place of *Towers*, *Journeys* and *Machinations*, whose medals and times are not shown any more.
+  - The game's files are not changed for the new pieces: the mod writes its models next to them.
+- **The Long Way Home** takes the place of *Homeward* and of the *Remixes*: 20 new levels in five chapters, 470 to 570 m long, from sunset
+  to Christmas morning. Each has one landmark and one idea.
+  - 1 **Sunset Town**: Clock Tower Square, Old Windmill, Turning Tree, Beacon Hill.
+  - 2 **Midnight Lake**: Lighthouse Bay, Mushroom Hall, Crystal Tower, Ladder to the Moon.
+  - 3 **Stormy Ridge**: Howling Wind, Snowed-In Train, Swinging Bells, Above the Clouds.
+  - 4 **Northern Lights**: Nutcracker Gate, Sleeping Cogwheels, Ferris Wheel, Night Shift.
+  - 5 **Christmas Morning**: Memory Lane, Sunrise Peak, Lantern Valley, Home at Last.
+  - What was good about the Remixes is in here: in every level there is a passage where something familiar has turned naughty. Rungs turn
+    over, logs roll by themselves, bells ring in the storm, polar bears race along the rails.
+  - Every level can be finished, and all its 100 presents found, with the original run and double jump.
+  - Every chapter has a sky of its own: a setting sun, stars and a moon, storm clouds, northern lights, a sunrise.
+  - Medals and times of Homeward and the Remixes are not shown any more.
+- **Nothing hangs in the air over deep valleys**: firs stand on their trunks and houses on their walls, however deep it goes down (a small
+  floating clump before). The warning signs beside the walkways of the Toy Works, which stood on nothing, are gone.
 - The mod's own looks are called *Rewrapped* where there is a choice (model, animations, scenery, lighting), and technical settings have
   their usual names.
 

@@ -1,4 +1,5 @@
 #include "random/relight.hpp"
+#include "random/own_pieces.hpp"
 #include "random/bake.hpp"
 #include "random/level.hpp"
 #include "random/levelwalk.hpp"
@@ -268,7 +269,8 @@ bool Relighter::Load(const levelgen::ReadFn& read, std::string& err) {
     std::string et, pt;
     if (!read("settings/elements.txt", et)) { err = "settings/elements.txt missing"; return false; }
     read("settings/physics.txt", pt);
-    impl_->el = levelwalk::LoadElements(et, pt);
+    et = own::With(et, own::kElements);
+    impl_->el = levelwalk::LoadElements(et, own::With(pt, own::kPhysics));
     impl_->flags = bk::ParseLightFlags(et);
     return true;
 }

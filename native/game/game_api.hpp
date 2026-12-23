@@ -105,6 +105,8 @@ constexpr uint32_t kBehaviourSavepoint = 10;
 constexpr uint32_t kBehaviourExit = 8;
 constexpr uint32_t kBehaviourBullet = 17;
 constexpr uint32_t kElemLife      = 0x70;    // s a snowball still has
+// Animated, so a creature; not our own pieces that roll or wait (random/own_pieces.hpp).
+bool IsCreatureType(const uint8_t* type);
 // Creatures (the exe's behaviour table at 0x2892F0): Enemy 9, EnemyWaylist 13, EnemyShooting 16, EnemyRollOver 18.
 inline bool IsCreatureBehaviour(uint32_t b) { return b == 9 || b == 13 || b == 16 || b == 18; }
 
@@ -144,6 +146,7 @@ bool LevelShown();   // InLevel, and still in the window after a level (the desk
 bool WindowVisible(uint32_t desk_offset);   // a desk window (main / pause / game over) is shown
 bool Paused();                   // pause menu or game over on screen
 bool SessionLevel(int& episode, int& level);
+void CountClassicLevels(bool on);   // Classic Mode's ten (episode 0) are levels like any other then: Rewrapped
 
 // Presents in the current level: total and collected (false outside a level).
 bool CountPresents(int& total, int& collected);

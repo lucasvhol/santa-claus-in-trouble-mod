@@ -171,7 +171,8 @@ fronts below them, and for every record a lit donor of the same element, whose l
 with `fresh`: it computes all the light anew, because donors from different places would show as patches of brightness.
 The checks: checkpoints and the exit within 2.7 m up and 4.8 m across, presents reachable, 60 + 30 + 10 of them, no solids in
 each other, creatures on floors, and no checkpoint that the longest jumps can pass by. The native tests build every plan.
-Chapters go by an id (`random/hard_version.hpp`): 1-5 Remix, 11-15 New, 21-25 Hard 2 (v30, v32); the folder under `bin_win32\hard`, the records and
+Chapters go by an id (`random/hard_version.hpp`): 31-35 The Long Way Home, 41 Long Night, 61-67 the Advent calendar, 71-76 Rosso (no more: 1-5 Remix, 11-15 Towers,
+21-25 Journeys, 51-55 Machinations: `Retired(id)`); the folder under `bin_win32\hard`, the records and
 the co-op message carry it. A New chapter's version is a hash of its plan, so a changed plan is rebuilt by itself.
 v28: what is plain reach grows with the chapter (up 2.7 + 0.08 m, across 4.8 + 0.25 m for each). "too far" names the easiest
 missing jump, as if each one told were mended. Nothing to stand on above the start (0 0): the game may put Santa on top of it.
@@ -453,8 +454,11 @@ its volume on the channel itself (0x5134BE, squared); tracks the mod starts get 
 - The test "high ground" in `TestCreatures` lets one creature deal with Santa on 324 ledges and posts; 181 of them were safe before.
 - Tests run in parts: `ctest -j 6`. `scit_native_tests` alone runs everything, with names only those groups.
 
-## Homeward (v50)
-- Ids 31-35 (`kHome`), plans `random/blueprints/home1.inc` .. `home5.inc`, `chapter_levels = 4`. `IsHard2` is 21-25 only.
+## The Long Way Home (Homeward, v50; laid anew for Rewrapped)
+- Ids 31-35 (`kHome`), plans `random/blueprints/home1.inc` .. `home5.inc`, `chapter_levels = 4`. The plans are written by a generator outside this repository.
+- They use pieces of our own (`own_pieces.cpp`), so like the calendar they need those installed: `OfOwnPieces(id)`.
+- `turn <element> x z y [clear]` in a plan: a big piece that turns or swings by itself.
+- One string literal holds 16 KB at most: a long plan is two literals, one after the other.
 - `mixed` in a plan: at least 30% narrow floor (trunks, platforms and drums count as one place each) and 20% in places of 4 x 4 tiles and more.
 - `look home`: houses and firs close by, lanterns all along. New looks go at the end of the tables, or the older chapters change.
 - `Theme(31..35, dir, level)`: the sky by level. `[31]`..`[35]` in scit-hard-themes.ini change all four levels of one.
@@ -471,17 +475,22 @@ its volume on the channel itself (0x5134BE, squared); tracks the mod starts get 
 - An exit level with its floor tile ties with the tile: the level may never end. The originals put the exit's top 1 m over the pavement.
   `Settle()` in blueprint.cpp does the same for every plan, the scenery keeps 3.6 m away, and `Check()` reports any piece at or over the
   exit's height within reach of its top. `SCIT_FLUSH_EXIT=1` builds the old way, to see the check fire.
-- `lamps <0..1>` in a plan: lanterns at open sides whatever the look. Homeward rises from 0.05 to 0.64 over its 20 levels. Lanterns can be
+- `lamps <0..1>` in a plan: lanterns at open sides whatever the look. Lanterns can be
   stood on, so more of them can open a short cut past a checkpoint; the check for that shows it.
 - The game stops its loop while its window is not in front, so nothing can be tried in the running game from a script in the background.
 
-## Carols by place (v52)
-- `music_source = 6`. `audio/carol_places.hpp` says which file plays where (pure, tested); `PlaceNow()` in music_player.cpp reads the
-  place: session episode and level, `CurrentHard() % 10` for a drawn chapter, the finish flag `world+0x1C4` for the end of a level.
-- One track in the list, so it loops; `Tick()` counts another place as a change (fade, then the new piece).
-- tools/make_carols.py: tunes in ABC, feel `six` for 6/8, `HOME` for Homeward's versions, `CREDITS` for the MIDI text. A new file needs
-  its line in `kCarols` (setup_core.hpp) and setup.rc.in, both in the order of the file names.
-- The melodies were typed from memory and checked for bar lengths only; nobody has compared them with a printed source yet.
+## The mod's own soundtracks
+- `music_source` 6 Starlight, 7 Nocturne, 8 Fireside. `audio/carol_places.hpp` says which file plays where (pure, tested): 93 places, the same names in all three.
+  `PlaceNow()` in music_player.cpp reads the session's level, the mod's chapter in the slot and the game's own "exit reached" flag (world +0x1C4). One piece goes round until the place changes.
+- FMOD plays MIDI with Windows' gm.dls: velocity, CC7 and CC11 each count 40*log10(v/127) dB, and there is no reverb. So the music player puts FMOD's SFXREVERB
+  and a limiter on the channel of every own piece (`audio/hall.hpp`, `GiveRoom`), both after the channel's volume. An effect has to be taken off before it can be released.
+- **Making the music**: `tools/scores/<santa|home|advent|rosso|extra>_<starlight|nocturne|fireside>.txt` hold the pieces (chords, melodies in ABC, layers; the format is
+  described at `load()` in tools/compose.py), samples.py the first nine. `tools/make_music.py` writes them, records each with the game's own fmod.dll through `render_music`
+  (no sound, no game), levels all to -14 LUFS (`levels.json`) and reports what rubs, leaves an instrument's soft range or is shrill; `--similar` finds pieces that are too much
+  alike; `--assets` takes them into assets/carols and setup.rc.in. Several `--part k/n` can run at once.
+- `tools/carol_tunes.py` has the old tunes, note by note, for `{Name first-last}` in a score. They were typed from memory and
+  checked for bar lengths only; nobody has compared them with a printed source yet.
+- `music_probe --own` (in the game's folder) walks through the places on the real FMOD: slowest frame, one piece at a time, no effect left behind.
 
 ## Blizzard, the first-person mode (v54)
 
@@ -527,3 +536,18 @@ Found for `native/shooter/` (all for the exe with TimeDateStamp 0x64A72F36).
   levels 81% have a piece of the same name in the game of 2002 or in "Again"; most of the others only have another name there (houses, trolls,
   snow platforms). Of those in Rosso's 21 levels 67% have one in the HD game, nearly all with the same radius; what is missing is mostly his
   own plants, earth beds, leaves and flowers.
+
+## What the game hides in black (own measurements, 2026-12-23)
+
+- **Black feet.** Houses, chimneys and the lowest pieces of walls (`House_*`, `Kamin`, `BuildWall_*_End`, `Wall_*_End`) carry a second
+  picture whose alpha fades them to black at the bottom: `overlays_01_c` (DXT5, 2048 x 2048; the black patch is u 0.887 to 1, v 0 to 0.172) and
+  `overlays_03_c` (u 0 to 0.115, v 0.25 to 0.385). The hills (`hill_01`, `hill_01_b`, `hill_02`) end black in their own `hills_01_c` (v from 0.66
+  on). Before a black sky that hides where they end; over a lit valley it is a black box in the air. `rendering/backdrop_plan.hpp`:
+  `SoftenFade`, `SnowyFoot` make copies without it, `backdrop.cpp` `PutSoft` puts them in for those draws only.
+- `House_02` and `House_03` have scraps of other pictures on their long sides up to the eaves (0.42 of the height): the black hid them.
+- **Wall pictures** repeat: `buildwalls_01_c` 3 x 3 m, `rockwall_01_c` 3 x 2 m, `wall_01_c` 3 x 3 m. In a .crf the number after the names of
+  the pictures has bit 2 set when a picture repeats; then the stored u and v run from -3 to 3 instead of 0 to 1.
+- **Light.** A lit piece is picture x (light from above and below, by its normal, x lightmap + sun) with the numbers of
+  `settings/environment_01.txt`, times 1.8 (measured on snow and walls in pictures of the game).
+- In a pixel program, never multiply a direction taken from `ddx` / `ddy` with a world position: at 150 m from the middle of a level its small
+  error moves a picture by half a metre and the stones turn to dots. Snap it (`scenery.hlsl`, `solid`).

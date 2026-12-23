@@ -21,8 +21,12 @@ struct HardTheme {
 
 // Chapter 1..5; the built-in look, then <game>\scit-hard-themes.ini on top (read on every call, so an edit
 // shows on the next start of a Hard chapter). ini: [1]..[5], name=..., blurb=..., Key=values.
-// v50: 31..35 is Homeward, where the level (1..4) counts too: the sky goes from sunset to Christmas morning.
+// v50: 31..35 is The Long Way Home (Homeward before), where the level (1..4) counts too: the sky goes from sunset to Christmas morning.
 HardTheme Theme(int chapter, const std::wstring& game_dir = L"", int level = 1);
+
+// The sky rendering/backdrop.hlsl draws over a level of The Long Way Home: one for each hour of the walk (0: the night as in every other level).
+enum Sky { kSunset = 5, kMidnight = 6, kStorm = 7, kAurora = 8, kMorning = 9, kOverClouds = 10 };
+int SkyOf(int chapter, int level);
 
 // The level's own .txt with the theme merged in: theme keys replace the level's lines of the same key
 // (all of them); every other line (dead zone, fog height band, snow lower limit, sky offset) stays.

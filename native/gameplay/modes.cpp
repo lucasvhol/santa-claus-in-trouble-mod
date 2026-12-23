@@ -98,7 +98,7 @@ std::string RecordKey(int mode) {
     char b[64];
     // v9: a Random chapter's levels are new every chapter, so their records go by the chapter's seed.
     if (g_ep == random_chapter::kEpisode && random_chapter::CurrentHard())   // v10: Hard chapters
-        std::snprintf(b, sizeof b, "hard_%d_%d_%d", random_chapter::CurrentHard(), g_lvl, mode);
+        std::snprintf(b, sizeof b, "%s_%d_%d_%d", scit::random::RecordName(random_chapter::CurrentHard()), random_chapter::CurrentHard(), g_lvl, mode);
     else if (g_ep == random_chapter::kEpisode && random_chapter::Seed())
         std::snprintf(b, sizeof b, "random_%08X_%d_%d", random_chapter::Seed(), g_lvl, mode);
     else
@@ -181,7 +181,7 @@ void WinMedals(const View& v) {
 
 int BestOf(int hard, int episode, int level, int mode) {
     char b[64];
-    if (hard) std::snprintf(b, sizeof b, "hard_%d_%d_%d", hard, level, mode);
+    if (hard) std::snprintf(b, sizeof b, "%s_%d_%d_%d", scit::random::RecordName(hard), hard, level, mode);
     else std::snprintf(b, sizeof b, "level_%d_%d_%d", episode, level, mode);
     const auto rec = LoadRecords();
     const auto it = rec.find(b);
@@ -191,14 +191,19 @@ int BestOf(int hard, int episode, int level, int mode) {
 // ---- counting ----
 void Count(int& pTotal, int& pFound, int& cTotal, int& cDone) {
     pTotal = pFound = cTotal = cDone = 0;
+    for (int i = 0; i < 3; ++i) g_view.colour_total[i] = g_view.colour_found[i] = 0;
     game::ForEachElement([&](const game::Element& e) {
         if (e.flags & 2) return true;   // inactive
         if (e.behaviour == game::kBehaviourPresent) {
             ++pTotal;
             if (e.flags & 1) ++pFound;
+            uint32_t variant = 0;
+            game::ReadU32(e.type + game::kTypeMisc, variant);
+            variant = std::min<uint32_t>(variant, 2);
+            ++g_view.colour_total[variant];
+            if (e.flags & 1) ++g_view.colour_found[variant];
         } else if (game::IsCreatureBehaviour(e.behaviour)) {
-            uint32_t tflags = 0;
-            if (game::ReadU32(e.type + game::kTypeFlags, tflags) && (tflags & (1u << 28))) {
+            if (game::IsCreatureType(e.type)) {
                 ++cTotal;
                 if (e.flags & 1) ++cDone;
             }
@@ -403,6 +408,13 @@ int RecordMode(const core::ModConfig& c) {
     return m == 5 && c.nightmare_hit >= 2 ? kTrueNightmare : m;
 }
 
+void CountHere(View& v) {
+    int pt = 0, pf = 0, ct = 0, cd = 0;
+    Count(pt, pf, ct, cd);
+    v = g_view;
+    v.presents_total = pt; v.presents_found = pf; v.creatures_total = ct; v.creatures_defeated = cd;
+}
+
 void Frame(const core::ModConfig& c, double dt) {
     // v11: playing together is the game's own mode (Story), without ranks or records (presents are shared).
     const bool together = coop::Active();
@@ -482,7 +494,7 @@ void Frame(const core::ModConfig& c, double dt) {
 Medals MedalsOf(int hard, int episode, int level) {
     ReadMedals();
     char b[48];
-    std::snprintf(b, sizeof b, hard ? "hard_%d_%d" : "level_%d_%d", hard ? hard : episode, level);
+    std::snprintf(b, sizeof b, "%s_%d_%d", hard ? scit::random::RecordName(hard) : "level", hard ? hard : episode, level);
     const auto it = g_medals.find(b);
     return it == g_medals.end() ? Medals{} : it->second;
 }

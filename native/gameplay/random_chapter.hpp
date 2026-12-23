@@ -19,6 +19,7 @@ constexpr int kEpisode = 6;
 // v28: what a Hard chapter (1-5, 11-15) and its level (1-4) are called in the game's own windows.
 std::wstring HardChapterName(int id);
 std::string IdText(int id);   // for the log: "Hard chapter 2 (New)"
+void OwnPieces(bool there);            // before Install: the pieces of our own are in place (or not: no Advent levels then)
 std::wstring HardStageName(int id, int level);
 
 // Once at startup (exact build only): the renderer hook that gives each chapter's lightmap pages their own
@@ -30,14 +31,13 @@ void Frame(double now);   // every frame: starts / watches the builder
 // "Random" picked: puts the chapter in place. False (with a notice shown) if none is ready yet.
 bool Start();
 
-// v10 Hard chapters: chapter c (1-5) of the original game made longer and harder (levelgen::BuildHardChapter),
-// built once by scit-levels.exe into bin_win32\hard\<c> and copied into the episode-6 slot when picked.
-// v27: StartHard, HardStatus and CurrentHard take and give ids: 1-5 Remix, 11-15 New (random/hard_version.hpp).
+// The mod's own chapters, by id (random/hard_version.hpp): built once by scit-levels.exe into bin_win32\hard\<id> and copied into the
+// episode-6 slot when picked.
 bool HaveChapters();              // v41: there are, or will be, chapters besides the original ones
 bool StartHard(int c);            // the chapter in place (true), or a notice why not
 std::wstring HardStatus(int c);   // "Ready", "Preparing 40 s", "Waiting", ...
 std::wstring HardThemeName(int c);    // v12: "Moonlit Night" (scit-hard-themes.ini may rename it)
-int HardId(int c);                // v27: chapter c as the list shows it now (New where it exists, or Remix)
+int HardId(int c);                // chapter c of the levels that are chosen (0: the game's own)
 int CurrentHard();                // the Hard chapter in the slot (0: none)
 
 bool InRandomLevel(int* level = nullptr);   // 1..4 (episode 6: a Hard or Random chapter)
@@ -53,5 +53,6 @@ void RequestSkip();   // puts Santa on the exit once the menu has closed
 
 // The notice under the menus ("Preparing the Random chapter..."); empty when none.
 std::string Notice(double now);
+void Tell(const std::string& text, double seconds);   // something else to say there
 
 } // namespace scit::gameplay::random_chapter

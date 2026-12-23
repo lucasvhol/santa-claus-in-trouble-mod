@@ -15,6 +15,7 @@
 #include "gameplay/travel.hpp"
 #include "gameplay/random_chapter.hpp"
 #include "menu/menu_files.hpp"
+#include "importer/own_models.hpp"
 #include "menu/native_menu.hpp"
 #include "diagnostics/logger.hpp"
 #include "display/display_manager.hpp"
@@ -121,6 +122,10 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         for (int i = 0; i < choices::kCount; ++i) now += " " + std::to_string(choices::Get(config_, i));
         diagnostics::Logger::Instance().Log(diagnostics::LogLevel::Info, "core", "The four choices, set for the first time:%s", now.c_str());
     }
+    if (!kDefinitive && edition == 1 && !config_.fpsShell) {
+        choices::KeepFixes(config_);   // its menus have no rows for them
+        game::CountClassicLevels(true);
+    }
     if (kDefinitive) {
         if (!cfgRes.loaded_from_file) {   // the first start: the enhanced looks, all of them one row away from the original ones
             config_.world_enabled = 2;
@@ -206,6 +211,13 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
                 const auto slash = e.find_last_of(L"\\/");
                 if (slash != std::wstring::npos) gameDir = e.substr(0, slash);
             }
+        }
+        if (!kDefinitive) {   // the pieces of our own, before the game reads its lists. Without the extra levels nothing needs them.
+            std::string note;
+            const bool wanted = config_.extra_levels, there = wanted && importer::EnsureOwnPieces(gameDir, note);
+            if (!wanted) importer::RemoveOwnPieces(gameDir);
+            else log.Log(there ? diagnostics::LogLevel::Info : diagnostics::LogLevel::Warn, "pieces", "Pieces of our own: %s", note.c_str());
+            gameplay::random_chapter::OwnPieces(there);
         }
         const auto menuFiles = menu::EnsureMenuFiles(gameDir, config_.fpsShell?3:config_.edition==1?(kDefinitive?4:6):5);
         menu::Install(menuFiles.ok && menuFiles.native_window);

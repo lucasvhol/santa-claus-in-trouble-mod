@@ -3,7 +3,7 @@
 // (The HD game's own title and Rosso's are in the menu's atlas, see overlay/game_skin.hpp.)
 #include <d3d9.h>
 namespace scit::rendering::logos {
-enum Title { kClassic, kAgain, kTitles };
+enum Title { kClassic, kAgain, kRewrapped, kGraphicsOriginal, kGraphicsRewrapped, kTitles };   // from kRewrapped on: the platform mod's own, inside the DLL
 IDirect3DTexture9* Get(IDirect3DDevice9* dev, int title, float& aspect);   // null: not imported. Read once, at the first look.
 void Release();
 }

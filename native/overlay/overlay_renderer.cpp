@@ -1353,11 +1353,16 @@ static bool TitleBehind() {
     return core::kDefinitive && menu::IsOpen() && !game::InLevel() && desk && game::ReadU32(desk + game::kDeskMode, mode) && mode == 1;
 }
 
+// The platform mod's own title: the game's menu shows, and what it had there is hidden (menu::OwnTitle).
+static bool OwnTitleShows() {
+    return menu::OwnTitle() && !game::InLevel() && (OnTitleScreen() || game::WindowVisible(game::kDeskMainMenu));
+}
+
 bool OverlayRenderer::WantsToDraw(const core::ModConfig& cfg, bool overlay_open) const {
     menu::ViewTracks tracks;
     menu::SantaView preview;
     menu::ListDraw list;
-    if (menu::PreviewSanta(preview) || menu::WeaponTracks(tracks) || menu::ListWidgets(list) || OnTitleScreen() || TitleBehind()) return true;
+    if (menu::PreviewSanta(preview) || menu::WeaponTracks(tracks) || menu::ListWidgets(list) || OnTitleScreen() || TitleBehind() || OwnTitleShows()) return true;
     menu::PlayDraw play;
     if (menu::PlayScreen(play) || menu::FrontScreen() || gameplay::bells::Get().show) return true;
     if (overlay_open || cfg.show_fps_counter || cfg.show_frametime_graph) return true;
@@ -1523,6 +1528,7 @@ void OverlayRenderer::Render(IDirect3DDevice9* device, core::ModConfig& cfg, boo
             }
         }
         if (core::kDefinitive && !overlay_open) { if (TitleBehind()) DrawGames(W, H, true); else if (OnTitleScreen()) DrawGames(W, H, false); }
+        if (!overlay_open && OwnTitleShows()) DrawOwnTitle(device, H);
         menu::PlayDraw play;
         if (!overlay_open && menu::PlayScreen(play)) { play_w_ = W; play_h_ = H; DrawPlay(device, play, cfg); UseTex(atlas_); }
         menu::ListDraw list;

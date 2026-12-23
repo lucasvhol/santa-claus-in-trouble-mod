@@ -1,0 +1,405 @@
+// Starlight for Santa's 20 levels: wonder and hope. In every piece a bar or two of an old carol is hidden (named above it).
+// 01 is in samples.py. How to read this: load() in ../compose.py
+
+// Coventry Carol. Quiet steps past locked doors; the carol ends in major, and so does the night.
+== Starlight 02 - The Troll Village ; Gm ; 66 ; 6
+I -3 : Gm|Cm/G|Gm|Dsus4
+~ pad:halo@-2/3 drone:slow beat:timp@-4/x..... fig:celesta@-1/0--2--1--2--
+A : Gmadd9|Gmadd9|Ebmaj7|Ebmaj7|Cm7|Cm7|Dsus4|D|Gmadd9|Gmadd9|Ebmaj7|Bbadd9/D|Cm7|Ebmaj7|Dsus4|D
+celesta: z2d2g2|a4b2|g6|z2g2f2|e4g2|c6|d4g2|^f6|z2d2g2|a4b2|d'4b2|c'4b2|b3ag2|g4f2|a4g2|^f6
+~ pad:slow@-1/3 bass:cello beat:timp@-5/x..... wave:harp@-2
+B : Gm|Gm|F|D|Gm F Bb|Cm F F|Gm|Gm|Gm|F/A|Dm7|Am7b5|D|Gm D Gm|D7|G
+ooh: {Coventry Carol 1-7}|z6|{Coventry Carol 8-15}
+~ pad:halo@-1/3 bass:cello roll:harp@-1 drops:celesta@-5/2
+C 1 : &A
+strings: z2d2g2|a4b2|g6|z2g2f2|e4g2|c6|d4g2|^f6|z2d2g2|a4b2|d'4b2|c'4b2|b3ag2|g4f2|a4g2|^f6
+flute@-2: d6|d6|b6|d'6|c'6|b6|a6|a6|b6|d'6|g6|f6|e4c2|b6|a6|a6
+~ pad:slow@1/3 bass:cello@1 wave:harp echo:celesta@-1/3
+O -3 r25 : Gm|Cm/G|G|G
+celesta: z2d2g2|e6|d6-|d6
+~ pad:halo@-1/3 drone:slow roll:harp@-1/2 beat:timp@-5/x.....
+
+// Good King Wenceslas: he too walked through the deep snow.
+== Starlight 03 - The Mountain Road ; A ; 76 ; 8
+I -3 : Aadd9|D/A|Aadd9|E7sus
+~ wave:harp@1/0-2-1-3- bass:cello@-1/h pad:slow@-2/3
+A : Aadd9|F#m7|Dmaj7|E7sus|Aadd9/C#|Dmaj9|Bm7|E7sus
+flute: e4c2e2|a4g2e2|f4e2d2|e8|z2e2a2b2|c'4b2a2|f4a2b2|b8
+~ wave:harp/0-2-1-3- bass:cello/h pad:slow@-1/3
+B : A|F#m7|D E|A|F#m7|A/C#|D E7sus|Aadd9
+horn@-1: {Good King Wenceslas 1-8}
+~ pad:halo@-1/3 bass:cello/h drops:celesta@-3/2 roll:harp@-2/2
+A' 1 : &A
+strings-1: &A
+flute@-1: c'8|c'4b4|a8|b4a4|a8|a8|b4a4|b8
+~ wave:harp bass:cello/h pad:choir@-2/3
+C : Fmaj7|Cadd9/E|Dm9|Aadd9|Fmaj7|Cadd9/E|Bm7|E7sus
+celesta: z2=c2e2a2|=g6e2|=f4e2d2|e8|z2=c2e2a2|=g4=c'4|b4a2f2|e8
+~ pad:slow/3 bass:cello guide:ooh@-1 drops:celesta@-5/2
+D 1 : A/C# E|F#m7|Bm7 E|A|A E|F#m7 E|A E/G#|F#m7 D|Aadd9
+horn: {Good King Wenceslas 9-17}
+flute@-2: a4g4|a8|f4g4|e8|e'4d'4|c'4b4|c'4b4|a4f4|e8
+~ wave:harp@1 bass:cello@1/h pad:choir@-1/3
+O -3 r25 : Aadd9|D/A|Aadd9|A
+flute: z2e2c2e2|f8|e8-|e8
+~ wave:harp/0-2-1-3- bass:cello@-1 pad:slow@-1/3
+
+// We Three Kings, its star. High bridges: glass and open air.
+== Starlight 04 - Ice Bridges ; C lyd ; 72 ; 6
+I -2 : Cadd9|D/C|Cadd9|D/C
+~ fig:crystal@-1/0--1--2--1-- pad:halo@-2/3 drone:slow@-1
+A : Cadd9|D/C|Cadd9|D/C|Bm7|Em7|Am9|D|Cadd9|D/C|Cadd9|G/B|Am9|Cmaj7|Dsus2|D
+vibes: z2g2b2|a4f2|g4e2|d6|z2f2b2|d'4b2|c'4b2|a6|z2g2b2|a4f2|e4g2|d6|c4e2|g4e2|d4e2|f6
+~ pad:space@-3/3 bass:cello@-1 fig:crystal@-3/0-----1-----
+B : C|F C|C|F C|C Gsus4|F G|C|F C
+flute: {We Three Kings 10-17 Am}
+~ pad:slow/3 bass:cello wave:harp
+A' 1 : &A
+celesta: &A
+ooh@-1: e6|f6|g6|f6|d6|g6|e6|f6|e6|f6|g6|g6|e6|e6|e6|d6
+~ wave:harp@1 pad:halo@-1/3 bass:cello
+B' 1 : &B
+strings: &B
+flute@-1: g6|a4e2|g4e2|a4g2|g4d2|a4b2|g6|e6
+~ wave:harp@1 pad:choir@-1/3 bass:cello
+O -3 r25 : Cadd9|D/C|Cadd9|D/C|Cadd9|Cadd9
+vibes: z2g2b2|a4f2|g6|f6|e6-|e6
+~ fig:crystal@-1/0--1--2--1-- pad:halo@-2/3 drone:slow@-1
+
+// O Christmas Tree. Green moss under the snow.
+== Starlight 05 - Into the Woods ; F ; 63 ; 6
+I -3 : Fadd9|Bbmaj7/F|Fadd9|Csus4
+~ pad:warm@-2/3 drone:cello@-2 call:ocarina@-3/2
+A : Fadd9|Dm7|Bbmaj7|C7sus|Fadd9/A|Bbmaj7|Gm7|C7sus|Fadd9|Dm7|Bbmaj7|Am7|Gm7|Bbmaj7|C7sus|C
+recorder: c4A2|d3cA2|F4A2|G6|z2A2c2|f4e2|d3cd2|c6|c4A2|d3cA2|f4d2|e4c2|d3cB2|A4B2|G6|G6
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : F|F|C|F|F|Bb|Gm7 C7|Fadd9
+ooh: {O Christmas Tree 2-5}|{O Christmas Tree 6-8}|F6
+~ pad:warm/3 bass:cello roll:harp@-1 call:ocarina@-4/2
+C : Bbmaj7|C/Bb|Am7|Dm7|Gm7|C7sus|Fadd9|F
+celesta: z2f2a2|g4e2|c'4a2|f6|z2d2f2|b4g2|a6-|a6
+~ pad:halo/3 bass:cello shadow:ooh drops:celesta@-5/2
+A' 1 : &A
+recorder@-1: &A
+cello@-1: F6|F6|D6|F4C2|C6|D6|B,6|C6|F6|A6|F6|C6|D6|D6|C6|E6
+~ wave:harp pad:slow/3 bass:contra
+O -3 r25 : Fadd9|Bbmaj7/F|Fadd9|F
+recorder: c4A2|d6|c6-|c6
+~ pad:warm@-1/3 drone:cello@-2 call:ocarina@-4/2
+
+// Softly Falls the Snow. Snowflakes: nothing but falling runs and one voice.
+== Starlight 06 - Snowman Hill ; E ; 69 ; 6
+I -2 : Eadd9|C#m7|Aadd9|B7sus
+~ fall:celesta/1 pad:halo@-3/3
+A : Eadd9|C#m7|Aadd9|B7sus|Eadd9/G#|C#m7|F#m9|B7sus
+harp+1: z2e2g2|b4g2|c'4b2|f6|z2g2b2|e'4b2|a4g2|f6
+~ pad:slow@-1/3 bass:cello fall:celesta@-3/2
+B : E|E|A|E|B7|E|F#m B7|Eadd9
+flute-1: {Softly Falls the Snow 1-8}
+~ pad:slow/3 bass:cello wave:harp@-1 drops:celesta@-4/2
+A' : &A
+harp+1: &A
+ooh@-1: e6|e6|e6|f6|g6|g6|f6|f4e2
+~ pad:halo/3 bass:cello fall:celesta@-3/2
+C : Cmaj7|G/B|Am9|Eadd9|Cmaj7|G/B|F#m7b5|B7sus
+strings: =c'4b2|b4=g2|e4=c2|e6|=c'4b2|=d'4b2|a4=c'2|b6
+~ pad:slow@-1/3 bass:cello wave:harp drops:glock@-7/2
+B' 1 : &B
+flute: &B
+strings-1@-1: b6|g6|e6|e6|f6|g6|a4f2|g6
+~ pad:choir@-2/3 bass:cello@1 wave:harp@1 fall:celesta@-5/2
+O -3 r25 : Aadd9|Eadd9|Aadd9|Eadd9|Eadd9|E
+harp+1: c'4b2|g6|c'4b2|g6|e6-|e6
+~ fall:celesta@-1/2 pad:halo@-2/3
+
+// I Saw Three Ships. Boards that swing: the harp goes to and fro, the tune hangs in the air at every turn.
+== Starlight 07 - The Rope Swings ; D mix ; 80 ; 6
+I -2 : Dadd9|Dadd9|Cadd9/D|Cadd9/D
+~ pend:harp@2/3 pad:space@-4/3 drone:slow@-1
+A : Dadd9|Dadd9|Cadd9|Cadd9|G/B|G/B|Am7|Am7|Dadd9|Dadd9|Cadd9|Cadd9|Em7|G|A7sus|A7sus
+ooh: z3A3|d6|z3G3|c6|z3B3|d4e2|c6-|c6|z3A3|d6|e3d3|g6|z3e3|d3B3|A6-|A6
+~ pend:harp@1/3 pad:slow@-1/3 bass:cello drops:celesta@-4/2
+B : D|D|D A|D A|D|D A|D G|A7sus D
+celesta: {I Saw Three Ships 2-5}|{I Saw Three Ships 6-9}
+~ wave:harp pad:halo@-1/3 bass:cello
+C : Bbmaj7|Bbmaj7|Fadd9|Fadd9|Gm9|Gm9|A7sus|A7sus
+flute-1: z3d'3|a4=f2|g3a3|=c'6|z3b3|a4=f2|e6-|e6
+~ pad:slow/3 bass:cello pend:harp/3
+A' 1 : &A
+strings: z3a3|d'6|z3g3|c'6|z3b3|d'4e'2|c'6-|c'6|z3a3|d'6|e'3d'3|g'6|z3e'3|d'3b3|a6-|a6
+horn@-1: d6|A6|G6|G6|G6|B6|A6|E6|F6|A6|c6|G6|G6|B6|d6|B6
+~ wave:harp@1 pad:choir@-2/3 bass:cello@1
+O -3 r25 : Dadd9|Dadd9|Cadd9/D|Cadd9/D|Dadd9|Dadd9
+ooh: z3A3|d6-|d6|z6|z6|z6
+~ pend:harp@1/3 pad:space@-3/3 drone:slow@-1
+
+// Lo, How a Rose. Trunks like church towers: a choir far below, light far above.
+== Starlight 08 - The Giant Trees ; Eb ; 58 ; 8
+I -3 : Ebadd9|Abadd9/Eb|Ebadd9|Bb7sus
+~ pad:choir@-2/3 drone:organ@-3 rise:harp@-1/2
+A : Ebadd9|Cm7|Abmaj7|Bbsus4 Bb|Gm7|Abmaj7|Fm9|Bb7sus
+choir: G4B4|e6d2|c6B2|B8|d4B2G2|A4G2E2|F4G2A2|B8
+~ pad:slow@-2/4 bass:contra roll:harp@-1
+B : Eb|Eb Ab|Eb/G Cm|Fm7 Bb|Cm Bb|Eb|Eb|Eb Ab
+flute: {Lo How a Rose 1-6 Eb}|b8|z8
+~ pad:slow/3 bass:contra wave:harp@-1
+A' 1 : &A
+strings: g4b4|e'6d'2|c'6b2|b8|d'4b2g2|a4g2e2|f4g2a2|b8
+horn@-1: B8|G8|E8|F8|D8|E8|F8|A8
+~ pad:choir@-1/4 bass:contra@1 wave:harp toll:tubular@-6/4
+C 0 : Cbmaj7|Gbadd9/Bb|Abm7|Gbadd9|Cbmaj7|Dbadd9|Bb7sus|Bb7sus
+celesta: _g4b4|_d'6b2|_c'6b2|_a8|_g4b4|_d'4f'4|e'8|z8
+~ pad:halo/3 bass:contra drops:celesta@-5/2
+O -3 r25 : Ebadd9|Abadd9/Eb|Ebadd9|Eb
+choir: G4B4|c8|B8-|B8
+~ pad:slow@-2/3 drone:organ@-3 rise:harp@-1/2
+
+// God Rest Ye Merry. A cold wall, and one warm voice that keeps climbing.
+== Starlight 09 - The Stone Wall ; B dor ; 66 ; 8
+I -3 : Bm|E/B|Bm|F#m7
+~ pad:bowed@-1/3 drone:contra shim:celesta@-3/2
+A : Bmadd9|E/B|Gmaj7|F#m7|Em9|Bm/D|Gmaj7|F#7sus F#
+oboe-1: B4d2f2|g6f2|d4f2b2|a8|=g4f2e2|f4d2B2|d4c2B2|c4^a4
+~ pad:slow@-1/3 bass:cello wave:harp@-1/0-2-1-3-
+B : Bm|Bm|Bm|F#m7|Bm|Bm|Em9|F#sus4 F#
+horn@-1: {God Rest Ye Merry Gentlemen 1-8}
+~ pad:slow@-1/3 bass:cello beat:timp@-4/x...o... shim:celesta@-5/2
+C : Em9|A|Dmaj7|Gmaj7|Em9|A|Dadd9|F#7sus
+strings: =g4f2e2|e4c2A2|f4e2d2|d6B2|=g4a2b2|a4c'2e'2|d'8|c'8
+flute@-3: z8|z4a4|a8|b8|e'8|c'8|a8|b8
+~ wave:harp pad:choir@-2/3 bass:cello
+A' 1 : &A
+oboe: &A
+cello@-1: F8|B,4E4|D8|E8|E8|F8|B,8|F8
+~ wave:harp pad:slow/3 bass:contra@1 shim:celesta@-4/2
+O -3 r25 : Bm|E/B|Bm|Badd9
+oboe-1: B4d2f2|g8|f8-|f8
+~ pad:bowed@-1/3 drone:contra roll:harp@-2/2
+
+// Bring a Torch. Penguins on the logs: a light three-in-a-bar, a little unsteady.
+== Starlight 10 - Log Bridges ; A lyd ; 84 ; 6
+I -2 : Aadd9|B/A|Aadd9|B/A
+~ fig:pizz@-1/0-12-1 pad:halo@-3/3 drone:slow@-1
+A : Aadd9|B/A|Aadd9|B/A|F#m7|C#m7|D#m7b5|E7sus|Aadd9|B/A|Aadd9|C#m7|F#m7|Dmaj7|E7sus|E
+flute: e2c2e2|f3ed2|c6|z2B2d2|c2e2a2|g4e2|f3ed2|e6|e2c2e2|f3ga2|b4a2|g6|a2f2c2|=d4f2|e6-|e6
+~ wave:harp@-1 bass:cello@-1 pad:slow@-2/3 fig:pizz@-4/0---1-
+B : A F#m|Bm E7|A F#m|E7 A|A E|A E|D A|Bm7 E7
+celesta-1: {Bring a Torch 1-8 A}
+~ pad:slow@-1/3 bass:cello roll:harp@-2
+C : Dmaj9|E/D|C#m7|F#m7|Bm7|E7sus|Aadd9|A
+ooh: f4a2|g4f2|e4g2|c'6|b3a=d2|e4f2|e6-|e6
+~ pad:halo/3 bass:cello wave:harp@-1 drops:celesta@-4/3
+A' 1 : &A
+flute: &A
+clarinet@-2: A6|d6|e6|f6|c6|e6|A4c2|B6|A6|d6|e6|e6|f6|A6|B6|g6
+~ wave:harp bass:cello pad:slow@-1/3 fig:pizz@-3/0-12-1
+O -3 r25 : Aadd9|B/A|Aadd9|B/A|A|A
+flute: e2c2e2|f6|e6|f6|e6-|e6
+~ fig:pizz@-2/0-12-1 pad:halo@-2/3 drone:slow@-1
+
+// Quem Pastores. A garden of ice behind little fences.
+== Starlight 11 - The Frozen Garden ; Bb ; 66 ; 6
+I -3 : Bbadd9|Ebmaj7/Bb|Bbadd9|F7sus
+~ drops:celesta@1/5 pad:halo@-2/3 drone:slow@-1
+A : Bbadd9|Gm7|Ebmaj7|F7sus|Bbadd9/D|Ebmaj7|Cm7|F7sus|Gm7|Dm7|Ebmaj7|Bbadd9/D|Cm7|Ebmaj7|F7sus|F
+celesta: f4d2|b3ag2|g4b2|f6|z2d2f2|d'4b2|g4e2|f6|b4g2|a4f2|g3fe2|d6|c4e2|g4b2|c'6|a6
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : Bb|Bb|Eb Bb Eb|F|Bb Eb Bb|Cm Cm F|Bb Bb Gm|F|Gm Gm Cm|F F Cm|Bb Bb F|Bb|Eb Eb Cm|Gm F Bb|Bb Eb F|Bbadd9
+flute: {Quem Pastores 1-16}
+~ pad:slow@-1/3 bass:cello roll:harp@-1
+A' 1 : &A
+strings: &A
+flute@-2: d'6|d'6|e'6|c'6|b6|b6|c'6|c'6|d'6|d'4c'2|b6|f'6|e'6|d'6|b6|c'6
+~ wave:harp pad:halo@-1/3 bass:cello drops:celesta@-5/3
+O -3 r25 : Bbadd9|Ebmaj7/Bb|Bbadd9|Bb
+celesta: f4d2|g6|f6-|f6
+~ drops:celesta/4 pad:halo@-1/3 drone:slow@-1
+
+// Patapan. The hammers wait: a pulse that never hurries, and light that falls between the blows.
+== Starlight 12 - Hammer Pass ; F dor ; 72 ; 8
+I -2 : Fm|Bb/F|Fm|Bb/F
+~ beat:taiko@-1/x...o... fig:marimba@-1/0-1-2-1- pad:slow@-3/3
+A : Fm9|Bb/F|Fm9|Bb/F|Dbmaj7|Ebadd9|Cm7|Fm7
+celesta: z2c2f2g2|b4f2d2|c6e2|d8|z2f2a2c'2|b4g2e2|g4e2c2|f8
+~ beat:taiko@-3/x...o... wave:harp@-1/0-2-1-3- pad:slow@-1/3 bass:cello
+B : Fm|Fm C7|Fm C7|C Fm|C|C|Fm|Fm
+recorder@-1: {Patapan 1-8 Fm}
+~ beat:taiko@-3/x.o.x... pad:halo@-1/3 bass:cello fig:marimba@-3/0---1-2-
+C : Dbmaj7|Ab/C|Bbm9|Ab|Dbmaj7|Ab/C|Gbmaj7|C7sus
+strings: f4_a2c'2|c'6b2|_d'4c'2b2|_a8|f4_a2c'2|e'6c'2|b4_a2f2|g8
+~ wave:harp pad:choir@-2/3 bass:cello guide:horn@-3
+A' 1 : &A
+celesta: &A
+strings@-1: a8|f8|g8|f8|a8|g4b4|e8|a8
+~ beat:taiko@-2/x...o... wave:harp pad:slow/3 bass:cello@1
+O -3 r25 : Fm|Bb/F|Fm|Bb/F|Fadd9|F
+celesta: z2c2f2g2|g4f4|c8|z8|=a8-|=a8
+~ beat:taiko@-3/x...o... fig:marimba@-3/0-1-2-1- pad:slow@-1/3
+
+// O Come, O Come, Emmanuel. One bare voice in a maze of ice, and an echo that shows the way.
+== Starlight 13 - The Ice Maze ; Em ; 63 ; 8
+I -3 : Em|Em|Cmaj7/E|Em
+~ pad:halo@-2/3 drone:slow drops:crystal@-4/3
+A : Em|Am7 D|Gadd9|Em|Am7 Bm|Em7|Am7|Em
+ooh: {O Come O Come Emmanuel 2-8}|E6z2
+~ pad:halo@-1/3 drone:slow@-1 echo:crystal@-3/8
+B : Cmaj7|G/B|Am9|G|Fmaj7|Cadd9/E|D7sus|D
+flute: z2e2g2b2|d'6b2|c'4b2e2|g8|z2c2=f2a2|g6e2|a4g2a2|f8
+~ wave:harp pad:slow@-1/3 bass:cello
+A' 0 : Em D|D7sus|G|Am D|G|D|Em|D7sus
+ooh: {O Come O Come Emmanuel 9-15}|A8
+celesta@-3: b4a4|a8|b8|c'4a4|b8|a8|g8|a8
+~ pad:slow@-1/3 bass:cello roll:harp@-1
+C 1 : Gadd9|D/F#|Em7|Cmaj7|Gadd9/B|Cmaj7|Am7|D7sus
+strings: d'6b2|a6f2|g4a2b2|e8|d4g2b2|e'4d'2b2|c'4b2a2|a8
+flute@-2: g8|f8|b8|g8|g8|g8|e4g4|g8
+~ wave:harp@1 pad:choir@-1/3 bass:cello@1
+O -3 r25 : Gadd9|Cmaj7/G|Gadd9|G
+ooh: B6A2|G8|G8-|G8
+~ pad:halo@-1/3 drone:slow@-1 drops:crystal@-4/3
+
+// Jolly Old Saint Nicholas, slowly, as if hummed on a roof.
+== Starlight 14 - Chimneys and Ravens ; C ; 69 ; 8
+I -3 : Cadd9|Fmaj7/C|Cadd9|G7sus
+~ pad:warm@-3/3 drone:slow@-1 call:oboe@-5/2 roll:harp@-2
+A : Cmaj9|Am9|Fmaj7|G7sus|Em7|Am7|Dm9|G7sus
+clarinet: G4c2d2|e6c2|A4c2e2|d8|z2B2e2g2|a4g2e2|f4e2A2|c8
+~ broken:harp@1 pad:slow@-1/3 bass:cello@-1 call:oboe@-6/2
+B : C|G/B|Am|Em|Fmaj7|C/E|Dm7 G|G
+vibes: {Jolly Old Saint Nicholas 1-8}
+~ pad:warm@-2/3 bass:cello wave:harp@-1/0-2-1-3-
+C : Abmaj7|Ebadd9/G|Fm9|Cadd9/E|Abmaj7|Ebadd9/G|Dm7|G7sus
+ooh: _e6c2|_B4G4|_A4G2F2|G8|_e4f2g2|_e4_B4|A4G2F2|G8
+~ pad:halo/3 bass:cello drops:celesta@-4/3
+A' 1 : &A
+clarinet: &A
+strings@-1: e8|g8|a8|g4f4|g8|e8|a8|f8
+~ wave:harp pad:slow/3 bass:cello
+O -3 r25 : Fmaj7|Fm6|Cadd9|Cadd9
+vibes: a4g2f2|_a4g2f2|e8|z8
+~ pad:warm@-1/3 bass:cello@-1 roll:harp@-1 call:oboe@-6/2
+
+// Angels We Have Heard on High: its Gloria is a stair, so it climbs with you.
+== Starlight 15 - The Long Climb ; D ; 72 ; 8
+I -3 : Dadd9|Dadd9|G/D|Dadd9
+~ rise:harp/1 pad:slow@-2/3 drone:cello@-2
+A : Dadd9|A/C#|Bm7|F#m7|Gmaj7|D/F#|Em9|A7sus
+strings-1: d4e2f2|a6e2|f4d2B2|c8|B4d2g2|f4e2d2|e4f2g2|a8
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : Dadd9|A/C#|Bm|F#m7|Gmaj7|A7sus|Dadd9|Dadd9
+celesta: z8|z4a4|b4f4|a8|b4d'4|c'2b2a2e2|f8|z8
+~ rise:harp@1/1 pad:halo@-1/3 bass:cello
+C : D Bm|Em A7|D Bm|A|D|D A|Dadd9|A7sus
+flute: {Angels We Have Heard on High 9-14}|f8|e8
+~ pad:slow@-1/3 bass:cello wave:harp
+A' 1 : &A
+strings: &A
+flute@-1: f'8|e'8|d'4f'4|e'8|d'8|a8|g4b4|d'4e'4
+~ wave:harp@1 pad:choir@-1/3 bass:cello@1
+O -3 r25 : Gmaj7|D/F#|Em9|Dadd9|D
+strings-1: B4d2g2|f4e2d2|B8|A8-|A8
+~ rise:harp/1 pad:slow@-1/3 bass:cello@-2
+
+// Greensleeves. Fire and ice take turns: warm bars and cold bars.
+== Starlight 16 - Fire and Ice ; Am ; 69 ; 6
+I -2 : Am|Am|Fmaj7|Fmaj7
+~ shim:crystal@-1/2 pad:halo@-2/3 drone:slow@-1
+A : Am9|Am9|Fmaj7|Fmaj7|Cadd9|G/B|Am7|Em7|Am9|Am9|Fmaj7|Fmaj7|Dm9|Dm9|Esus4|E
+flute: z2e2a2|b4c'2|a6|z2g2a2|g4e2|d4B2|c4A2|B6|z2e2a2|b4c'2|c'4b2|a6|z2f2a2|g4f2|e6|^g6
+~ wave:harp@-1 pad:slow@-1/3 bass:cello
+B : Am|G|Am|E|Am|G|Am E|Am
+cello: {Greensleeves 2-8 Am}|A6
+~ pad:slow/3 bass:contra broken:harp shim:crystal@-5/2
+C : C|G|Am|E|C|G|Am E|Aadd9
+strings: {Greensleeves 10-17 Am}
+flute@-2: g6|g6|e6|b6|g4c'2|b6|c'3b3|a6
+~ wave:harp@1 pad:choir@-2/3 bass:cello
+D -1 : Fmaj7|Em7|Dm9|Cmaj7|Fmaj7|Em7|Bm7b5|E7
+celesta: a4c'2|b4g2|f4e2|e6|a4c'2|d'4b2|a4f2|e6
+~ pad:halo/3 bass:cello drops:crystal@-5/2
+O -3 r25 : Am9|Fmaj7|Am9|Fmaj7|Aadd9|A
+flute: z2e2a2|c'6|b6|a6|^c'6-|^c'6
+~ shim:crystal@-2/2 pad:halo@-1/3 drone:slow@-1
+
+// The First Noel. Lanterns all night: a waltz so slow that it only glows.
+== Starlight 17 - Lantern Square ; E ; 72 ; 6
+I -3 : Eadd9|Amaj7/E|Eadd9|B7sus
+~ broken:harp@1 pad:warm@-3/3 drops:glock@-7/2
+A : Eadd9|G#m7|Amaj7|Eadd9/G#|C#m7|G#m7|F#m9|B7sus|Eadd9|G#m7|Amaj7|Eadd9/G#|F#m9|Amaj7|B7sus|B7
+celesta: g4b2|d'4b2|c'3ba2|b6|e'4c'2|b4g2|a3gf2|f6|g4b2|d'4b2|c'3ba2|e'6|c'4a2|g4e2|f6-|f6
+~ broken:harp pad:slow@-1/3 bass:cello
+B : E|E|B/D#|A|E|A|F#m7 B7|E/G#|E|E|B/D#|A|E|A|B7|Eadd9
+choir: {The First Noel 2-13}|{The First Noel 6-8}|g6
+~ pad:slow@-1/3 bass:cello roll:harp@-1
+A' 1 : &A
+strings: g4b2|d'4b2|c'3ba2|b6|e'4c'2|b4g2|a3gf2|f6|g4b2|d'4b2|c'3ba2|e'6|c'4a2|g4e2|f6-|f6
+flute@-2: b6|b6|a6|g4e2|g6|b6|c'6|a6|b6|b6|e'6|b6|a6|c'6|b6|a6
+~ wave:harp pad:choir@-2/3 bass:cello@1 drops:glock@-8/2
+O -3 r25 : Amaj7|Am6|Eadd9|Eadd9|E
+celesta: c'4b2|=c'4b2|b6|g6-|g6
+~ broken:harp pad:warm@-1/3 bass:cello@-1
+
+// Carol of the Bells: its four notes are the trapdoors. They never stop.
+== Starlight 18 - Trapdoor Tower ; Bm ; 96 ; 6
+I -2 : Bm|Bm|Bm|Bm|Gmaj7|Gmaj7|Em7|F#m7
+celesta@-1: ({Carol of the Bells 1-1})*8
+~ pad:halo@-3/3 drone:slow@-1
+A : Bm|Bm|A|A|G|G|F#m7|F#m7|Bm|Bm|A|A|G|G|Em7|F#m7
+celesta@-2: ({Carol of the Bells 1-1})*16
+strings-1@1: z6|z6|e6-|e6|d6-|d6|A6-|A6|f6|b6|a6-|a6|g6|d6|e6|A6
+~ pad:slow@-2/3 bass:cello
+B 0 : Gmaj9|Gmaj9|D/F#|D/F#|Em9|Em9|A7sus|A7|Gmaj9|Gmaj9|D/F#|D/F#|Em9|A7sus|Dadd9|Dadd9
+flute: z2B2d2|f4e2|d6|z2f2a2|b4a2|g4f2|e6-|e6|z2B2d2|f4a2|d'4a2|f6|g4f2|e4d2|d6-|d6
+~ wave:harp pad:slow@-1/3 bass:cello fig:celesta@-3/2-121-0--0--
+A' 1 : &A
+celesta@-2: ({Carol of the Bells 1-1})*16
+strings@1: f6|f6|e6-|e6|d'6-|d'6|a6-|a6|f'6|b6|a6-|a6|g'6|d'6|e'6|a6
+~ wave:harp@-1 pad:choir@-1/3 bass:cello@1
+C -1 : Gmaj7|Gmaj7|Em7|Em7|Gmaj7|A|Bm|Bm
+ooh: b6|a4f2|g6|f4e2|d6|e6|f6-|f6
+~ pad:halo/3 bass:cello drops:celesta@-4/3
+O -3 r30 : Bm|Bm|Gmaj7|Em7|Badd9|B
+celesta@-1: ({Carol of the Bells 1-1})*3|f6|^d6-|^d6
+~ pad:halo@-2/3 drone:slow@-1
+
+// Hark the Herald Angels. Airships: long lines that never seem to land.
+== Starlight 19 - Airship Harbour ; A ; 66 ; 8
+I -3 : Aadd9|Dmaj7/A|Aadd9|Dmaj7/A
+~ pad:space@-3/4 drone:slow@-1 wave:harp@-2/0-1-2-3-
+A : Aadd9|C#m7|Dmaj9|Aadd9/C#|F#m9|Dmaj7|Bm9|E7sus
+flute: z4e4|b6g2|a4f4|e8|z4a4|c'6a2|b4a2f2|e8
+~ pad:slow@-1/4 bass:cello wave:harp@-1
+B : A|A E|A|E A|A F#m|A E|A/C# B7|E
+horn@-1: {Hark the Herald Angels Sing 1-8}
+~ pad:slow@-1/3 bass:cello rise:harp@-1/2
+C : Fmaj9|Cadd9/E|Dm9|Aadd9/C#|Fmaj9|G|E7sus|E7sus
+strings: =c'6a2|=g6e2|=f4e2d2|e8|=c'6a2|b4=c'2d'2|e'8|b8
+~ pad:slow/3 bass:cello wave:harp shim:celesta@-4/2
+A' 1 : &A
+strings: z4e'4|b6g2|a4f4|e8|z4a4|c'6a2|b4a2f2|e8
+flute@-1: c'8|e'8|f'8|e'6c'2|c'8|f'8|d'8|d'4b4
+~ pad:choir@-1/4 bass:cello@1 wave:harp@1
+O -3 r25 : Aadd9|Dmaj7/A|Aadd9|Aadd9
+flute: z4e4|c'8|b8-|b8
+~ pad:space@-2/4 drone:slow@-1 wave:harp@-2/0-1-2-3-
+
+// O Holy Night. The last level: the machines turn softly, and over them it becomes Christmas.
+== Starlight 20 - The Great Clockwork ; C ; 66 ; 8
+I -3 : C|C|Fmaj7/C|C
+~ tick:wood@-2/2 fig:musicbox@-2/0-1-2-1- pad:halo@-3/3 drone:slow@-1
+A : Cadd9|Fmaj7|Cadd9|G7sus|Am7|Fmaj7|Dm7|G7sus
+celesta: z2e2g2c'2|a6g2|e4g2c'2|d'8|z2c'2b2a2|a4g2f2|f4e2d2|d8
+~ tick:wood@-3/2 fig:harp@-1/0-1-2-1- pad:slow@-1/3 bass:cello
+B : C|C F|C|G7|C|Am|Fmaj7 G|C
+horn: {O Holy Night 1-5}|z4E2E3/2E/2|A4G4|E8
+~ pad:slow@-1/3 bass:cello fig:musicbox@-4/0-1-2-1-
+C : Em|Bm7|Em|G|C|G7|C|C
+strings: B4e4|d4B4|e4f2g2|g8|c'4g2e2|d4f2a2|g8|z8
+~ pad:choir@-2/3 bass:cello wave:harp
+D 1 : C G|C Dm|C G|C|G G7|C Dm|C G7|Cadd9
+strings: {O Holy Night 19-26}
+flute@-1: c'4b4|g4a4|g4b4|c'8|b8|g4a4|g4b4|g8
+~ pad:choir/4 bass:cello@1 wave:harp@1 toll:tubular@-6/4
+O -3 r30 : Fmaj7|Fm6|Cadd9|C|C
+celesta: a4c'4|_a4c'4|d'8|c'8-|c'8
+~ tick:wood@-2/2 fig:musicbox@-2/0-1-2-1- pad:halo@-2/3 drone:slow@-1

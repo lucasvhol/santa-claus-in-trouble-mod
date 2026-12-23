@@ -110,17 +110,12 @@ int wmain(int argc, wchar_t** argv) {
     levelgen::Chapter ch;
     uint32_t seed = seed0;
     bool built = false;
-    const bool drawn = hard && scit::random::IsNewHard(hardChapter);
-    if (drawn) {   // v27: levels of their own, from the plans
+    if (hard) {   // levels of their own, from the plans
         std::vector<scit::random::BlueprintReport> br;
         built = scit::random::BuildBlueprints(read, scit::random::BlueprintOf(hardChapter), ch, br, err);
-        if (!built) Log("new hard chapter failed: %s", err);
+        if (!built) Log("chapter failed: %s", err);
         for (auto& r : br) for (auto& p : r.problems) Log("%s", std::to_string(r.number) + ": " + p);
         seed = 0x27000000u + uint32_t(hardChapter) + 1;
-    } else if (hard) {
-        built = levelgen::BuildHardChapter(lib, hardChapter, ch, err);
-        if (!built) Log("hard chapter failed: %s", err);
-        seed = ch.seed + 1;
     }
     for (int tries = 0; !hard && tries < 8 && !built; ++tries, ++seed) {
         built = levelgen::BuildChapter(lib, seed, ch, err, &avoid);
@@ -133,7 +128,7 @@ int wmain(int argc, wchar_t** argv) {
     Log("%s", buf);
 
     scit::random::Relighter relight;
-    relight.fresh = drawn;
+    relight.fresh = hard;
     // A few threads only: the game keeps its cores; a chapter takes about half a minute this way.
     relight.threads = int(std::clamp(std::thread::hardware_concurrency() / 4, 1u, 4u));
     std::vector<scit::random::RelightReport> rr;
@@ -172,7 +167,7 @@ int wmain(int argc, wchar_t** argv) {
             snprintf(buf, sizeof buf, "exit %d %.2f %.2f %.2f\n", l.number, double(stand[0]), double(stand[1]), double(stand[2]));
             txt += buf;
         }
-        if (drawn) {   // v28: the way as it is walked, for the Time Attack target
+        if (hard) {   // v28: the way as it is walked, for the Time Attack target
             snprintf(buf, sizeof buf, "route %d %.0f\n", l.number, double(l.length));
             txt += buf;
         }
