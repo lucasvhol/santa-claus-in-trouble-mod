@@ -122,7 +122,7 @@ const std::vector<int>& HardIds() {
             for (int id = scit::random::kRosso + 1; scit::random::IsRosso(id); ++id) v.push_back(id);
             return v;
         }
-        for (int base : { scit::random::kAdvent, scit::random::kNight, scit::random::kHome })
+        for (int base : { scit::random::kCut, scit::random::kAdvent, scit::random::kNight, scit::random::kHome })
             for (int c = 1; c <= 7; ++c) if (scit::random::HardExists(base + c) && (!scit::random::OfOwnPieces(base + c) || g_ownPieces)) v.push_back(base + c);
         return v;
     }();
@@ -132,7 +132,7 @@ const std::vector<int>& HardIds() {
 void LookForRosso() { for (int id = scit::random::kRosso + 1; scit::random::IsRosso(id); ++id) g_hardReady[id] = HardOk(id); }
 std::string HardName(int id) {
     if (scit::random::IsRosso(id)) return scit::random::HardChapterTitle(id);
-    return std::string(scit::random::IsAdvent(id) ? "Advent Calendar" : scit::random::IsNight(id) ? "Long Night" : "The Long Way Home") + " chapter " + std::to_string(scit::random::HardChapterOf(id));
+    return std::string(scit::random::IsCut(id) ? "Blizzard" : scit::random::IsAdvent(id) ? "Advent Calendar" : scit::random::IsNight(id) ? "Long Night" : "The Long Way Home") + " chapter " + std::to_string(scit::random::HardChapterOf(id));
 }
 
 void Notify(const std::string& text, double seconds) {
@@ -223,9 +223,17 @@ bool StartProcess(const std::wstring& cmdIn, double now) {
 }
 
 // v10: the next Hard chapter not built yet (the one the player picked first).
+// Which chapters are made without being asked for: Blizzard's own version of the originals in Blizzard, and the mod's own levels where the player
+// chose to install them (the installer asks, in either mod).
+bool Wanted(int id) {
+    const auto& c = core::PluginMain::Instance().GetConfig();
+    if (scit::random::IsCut(id)) return c.edition != 1;
+    if (scit::random::IsNight(id) && core::BlizzardOnly(c)) return false;
+    return c.edition == 0 || c.extra_levels;
+}
 void LaunchHard(double now) {
     int c = g_want && !g_hardReady[g_want] ? g_want : 0;
-    for (int i : HardIds()) if (!c && !g_hardReady[i]) c = i;
+    for (int i : HardIds()) if (!c && !g_hardReady[i] && Wanted(i)) c = i;
     if (!c) return;
     CreateDirectoryW((Bin() + L"\\hard").c_str(), nullptr);
     const std::wstring cmd = L"\"" + Builder() + L"\" \"" + GameDir() + L"\" hard " + std::to_wstring(c) + L" \"" + HardDir(c) + L"\"";
@@ -234,16 +242,8 @@ void LaunchHard(double now) {
     else g_building = 0;
 }
 
-// Rewrapped alone, without its own levels (the installer asks).
-bool Steam() {
-    const auto& c = core::PluginMain::Instance().GetConfig();
-    return !core::kDefinitive && c.edition == 1 && !c.extra_levels;
-}
-
 void Launch(double now) {
     if (core::kDefinitive) { g_noBuilder = true; return; }
-    if (!g_want && core::BlizzardOnly(core::PluginMain::Instance().GetConfig()) && core::PluginMain::Instance().UserConfig().chapter_levels == 0) return;   // v64: it has no extra chapters; v69: unless one of the sets was chosen on Play Blizzard
-    if (!g_want && Steam()) return;   // the player installed the game's own levels only
     if (!Exists(Builder())) {
         if (!g_noBuilder) Log("scit-levels.exe is missing next to the game: Hard chapters can't be built");
         g_noBuilder = true;
@@ -391,7 +391,7 @@ void ApplyRossoLook(int c) {
 int g_toneShown = -1;   // v29: what the files in the slot have: 1 the chapter's own look, 0 the original level's, -1 not known
 void ApplyHardTheme(int c) {
     if (scit::random::IsRosso(c)) { ApplyRossoLook(c); return; }
-    const bool tone = core::PluginMain::Instance().GetConfig().chapter_tone, own = (tone && !scit::random::IsAdvent(c)) || scit::random::IsNight(c);   // (chapter_tone: The Long Way Home without its own light)
+    const bool tone = core::PluginMain::Instance().GetConfig().chapter_tone, own = (tone && !scit::random::IsAdvent(c) && !scit::random::IsCut(c)) || scit::random::IsNight(c);   // (chapter_tone: The Long Way Home without its own light)
     g_toneShown = tone;
     const auto look = [c](int level) { return scit::random::Theme(scit::random::IsHome(c) ? c : scit::random::HardChapterOf(c), GameDir(), level); };
     const scit::random::HardTheme t = look(1);
@@ -505,7 +505,7 @@ void Frame(double now) {
     // v29: the setting changed while a Hard chapter is in place: its next level start shows it.
     if (g_current.hard && g_toneShown >= 0 && g_toneShown != int(core::PluginMain::Instance().GetConfig().chapter_tone)) ApplyHardTheme(g_current.hard);
     bool need = kRandomEnabled ? !g_ready : false;
-    if (!kRandomEnabled) for (int c : HardIds()) need |= !g_hardReady[c];
+    if (!kRandomEnabled) for (int c : HardIds()) need |= !g_hardReady[c] && (c == g_want || Wanted(c));   // v112: nothing to build: no look at the disk either
     if (!g_proc && need && !g_noBuilder && g_fails < 3 && now >= g_retryAt) Launch(now);
     // "Skip this Random level": once the menu has closed and the game runs again.
     if (g_skipPending && !menu::IsOpen() && game::InLevel() && game::Paused()) menu::ContinueGame();

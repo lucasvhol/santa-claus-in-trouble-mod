@@ -13,6 +13,9 @@
 #include "rendering/partner_santa.hpp"
 #include "menu/menu_files.hpp"
 #include "overlay/game_skin.hpp"
+#include "shooter/attack_art.hpp"
+#include "shooter/attack_fx.hpp"
+#include "shooter/original_art.hpp"
 #include "shooter/paint.hpp"
 #include "shooter/santa_arms.hpp"
 #include "rendering/world_camera.hpp"
@@ -48,7 +51,7 @@ IDirect3DTexture9* g_tex[paint::kMats] = {};
 bool g_texTried[paint::kMats] = {};
 bool g_prepared = false;
 // Santa's model and picture, read once from the game's own files.
-arms::Arm g_right, g_left, g_under;
+arms::Arm g_right, g_left, g_under, g_boots[2];
 std::vector<uint8_t> g_santa;      // RGBA
 uint32_t g_santaW = 0, g_santaH = 0;
 int g_armsState = 0;               // 0 not tried, 1 there, -1 not to be had
@@ -87,6 +90,9 @@ void LoadArmsOnce() {
     std::string noteU;
     const bool under = arms::Cut(model, 1, vm::UnderPose(), g_santa, g_santaW, g_santaH, g_under, noteU);
     vm::UseArms(&g_right, &g_left, under ? &g_under : nullptr);
+    std::string boots[2];
+    if (arms::Boot(model, 0, g_boots[0], boots[0]) && arms::Boot(model, 1, g_boots[1], boots[1])) vm::UseBoots(&g_boots[0], &g_boots[1]);
+    Log((boots[0] + "; " + boots[1]).c_str());
     g_armsState = 1;
     Log(noteR.c_str());
     Log(noteL.c_str());
@@ -104,6 +110,10 @@ IDirect3DTexture9* Texture(IDirect3DDevice9* dev, int mat) {
         px.resize(size_t(w) * h);
         for (size_t i = 0; i < px.size(); ++i) px[i] = 0xFF000000u | uint32_t(g_santa[i * 4]) << 16 | uint32_t(g_santa[i * 4 + 1]) << 8 | g_santa[i * 4 + 2];
         std::vector<uint8_t>().swap(g_santa);
+    } else if (art::Is(mat)) {   // v100: a panel of one of the game's pictures, or one painted by us
+        uint32_t aw = 0, ah = 0;
+        if (!art::Pixels(mat, px, aw, ah)) return nullptr;
+        w = aw; h = ah;
     } else if (!baked::resource(600+mat).array(px) || px.size()!=size_t(w)*h) paint::Make(paint::Mat(mat), px);
     IDirect3DTexture9* t = nullptr;
     if (FAILED(dev->CreateTexture(w, h, 0, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &t, nullptr)) || !t) return nullptr;
@@ -282,6 +292,50 @@ void UpdateTone(IDirect3DDevice9* dev, IDirect3DSurface9* back) {
 }
 vm::Drawn g_world;   // v62: what lies in the world
 vm::Drawn g_world2;  // v79: and a second lot when the first is full (a lot holds 60000 corners: a big fight needed more)
+// v102: the creatures' attacks (attack_fx.hpp): their models, in as many lots as they need, their soft pictures, and the sheet.
+constexpr int kLots = 4;
+vm::Drawn g_fight[kLots];
+afx::Soft g_soft;
+IDirect3DTexture9* g_sheet = nullptr;
+void AttackSheet(IDirect3DDevice9* dev) {
+    if (g_sheet) return;
+    afx::Prepare();
+    std::vector<uint32_t> levels[afx::kSheetLevels];
+    if (!afx::Take(levels)) return;
+    bool ok = SUCCEEDED(dev->CreateTexture(afx::kSheetW, afx::kSheetH, afx::kSheetLevels, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &g_sheet, nullptr)) && g_sheet;
+    for (int l = 0; ok && l < afx::kSheetLevels; ++l) {
+        D3DLOCKED_RECT r{};
+        ok = SUCCEEDED(g_sheet->LockRect(UINT(l), &r, nullptr, 0));
+        if (!ok) break;
+        const size_t w = size_t(afx::kSheetW >> l);
+        for (size_t y = 0; y < size_t(afx::kSheetH >> l); ++y) std::memcpy(static_cast<uint8_t*>(r.pBits) + y * size_t(r.Pitch), &levels[l][y * w], w * 4);
+        g_sheet->UnlockRect(UINT(l));
+    }
+    if (!ok && g_sheet) { g_sheet->Release(); g_sheet = nullptr; }
+    afx::Placed(ok);
+    Log(ok ? "the attacks are drawn with the game's own effect pictures" : "the attacks' pictures can't be put on the graphics card: the plain ones are used");
+}
+void BuildAttacks(bool terms, float aspect, float tanHalf) {
+    for (vm::Drawn& d : g_fight) { d.v.clear(); d.ix.clear(); d.batches.clear(); }
+    g_soft.Clear();
+    static std::vector<afx::Shot> shots;
+    shooter::Attacks(shots);
+    if (shots.empty()) return;
+    afx::View view = shooter::OwnView();
+    float m[3][4];
+    if (terms && rendering::world_camera::ViewSpace(aspect, tanHalf, m)) std::memcpy(view.at.r, m, sizeof m);
+    view.tanX = aspect * tanHalf; view.tanY = tanHalf;
+    int lot = 0;
+    for (const afx::Shot& s : shots) {
+        if (g_fight[lot].v.size() > 40000) {
+            if (lot + 1 == kLots) break;
+            vm::Finish(g_fight[lot++]);   // (before the next begins: what is added is gathered in one place until then)
+        }
+        afx::Build(s, view, s.much >= 0.f ? s.much : shooter::FxAmount(), g_fight[lot], g_soft);
+    }
+    vm::Finish(g_fight[lot]);
+    g_soft.Finish();
+}
 D3DMATRIX Identity() {
     D3DMATRIX m{};
     m._11 = m._22 = m._33 = m._44 = 1.f;
@@ -318,6 +372,7 @@ void OnDeviceLost() {
 void OnDeviceGone() {
     OnDeviceLost();
     for (auto*& t : g_tex) if (t) { t->Release(); t = nullptr; }
+    if (g_sheet) { g_sheet->Release(); g_sheet = nullptr; afx::Forget(); }
     if (g_toy) { g_toy->Release(); g_toy = nullptr; }
     if (g_toyVertex) { g_toyVertex->Release(); g_toyVertex = nullptr; }
 }
@@ -449,6 +504,7 @@ void Draw(IDirect3DDevice9* dev) {
     }
     // v62: first what lies in the world (the level's weapon, boxes of ammo), through the world's own lens; then the
     // weapon in his hand over it, through its own.
+    if (!platform && !preview) AttackSheet(dev);
     static shooter::Item items[160];   // v72: with what flies and lies in a fight
     int count = (platform || preview || hud.menu) ? 0 : shooter::Items(items, 160);
     float verticalFov = hud.fov;
@@ -528,10 +584,13 @@ void Draw(IDirect3DDevice9* dev) {
         } else vm::BuildBox(it.kind, at, world);
     }
     vm::Finish(second ? g_world2 : g_world);
+    if (!platform && !preview && !hud.menu && afx::Ready()) BuildAttacks(terms, pw / ph, tanHalf);
+    else { for (vm::Drawn& d : g_fight) d.ix.clear(); g_soft.Clear(); }
+    const bool fight = !g_fight[0].ix.empty() || !g_soft.ix.empty();
     const bool weapon = preview ? cfg.blizzard_weapon != 2 : !platform && shooter::WeaponShown() && anim.raise > 0.001f;
     if (weapon) vm::Build(shooter::CurrentGun(), anim, shooter::WeaponLook(), g_drawn);
     else { g_drawn.v.clear(); g_drawn.ix.clear(); g_drawn.batches.clear(); }
-    if (g_drawn.ix.empty() && g_world.ix.empty()) return;
+    if (g_drawn.ix.empty() && g_world.ix.empty() && !fight) return;
 
     IDirect3DSurface9* back = nullptr;
     if (FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back)) || !back) return;
@@ -554,7 +613,7 @@ void Draw(IDirect3DDevice9* dev) {
     bool inWorld = false;
     const char* whyNot = "";
     if (!platform && !cfg.blizzard_in_world) whyNot = "switched off";
-    else if (g_world.ix.empty()) whyNot = nullptr;   // nothing to draw: nothing to say
+    else if (g_world.ix.empty() && !fight) whyNot = nullptr;   // nothing to draw: nothing to say
     else if (!g_scene.have) whyNot = "the game's main pass was not seen";
     else if (!terms) whyNot = "the game's camera is not known";
     else {
@@ -746,7 +805,7 @@ void Draw(IDirect3DDevice9* dev) {
                 dev->SetRenderState(D3DRS_SPECULARENABLE, TRUE);
                 dev->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
                 dev->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-                const paint::Gloss g = paint::kGloss[b.mat];
+                const paint::Gloss g = paint::GlossOf(b.mat);
                 D3DMATERIAL9 mat{};
                 mat.Diffuse = mat.Ambient = { 1.f, 1.f, 1.f, 1.f };
                 mat.Specular = { g.strength, g.strength, g.strength, 1.f };
@@ -755,6 +814,13 @@ void Draw(IDirect3DDevice9* dev) {
                 IDirect3DTexture9* t = Texture(dev, b.mat);
                 dev->SetTexture(0, t);
                 dev->SetTextureStageState(0, D3DTSS_COLOROP, t ? D3DTOP_MODULATE2X : D3DTOP_SELECTARG2);
+                if (t && art::Is(b.mat)) {   // v100: snow hanging in drops: seen through beside them
+                    dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+                    dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+                    dev->SetRenderState(D3DRS_ALPHAREF, 100);
+                    dev->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+                    dev->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+                }
                 tone(true);
                 if (b.powder) {
                     dev->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
@@ -769,7 +835,7 @@ void Draw(IDirect3DDevice9* dev) {
                     const bool model=&drawn==&g_drawn;
                     const float finish[4]={model && b.mat==paint::kMetal?1.f:0.f,
                         model && b.mat==paint::kLacquer?1.f:0.f,
-                        model && b.mat==paint::kIce?1.f:0.f,0.f};
+                        model && b.mat==paint::kIce?1.f:0.f,art::Is(b.mat)?1.f:0.f};
                     dev->SetPixelShaderConstantF(1,finish,1);
                     dev->SetPixelShaderConstantF(0,constants,1);
                     const float material[4]={bright,g.strength,std::max(1.f,g.power),
@@ -782,12 +848,13 @@ void Draw(IDirect3DDevice9* dev) {
             }
             const HRESULT r = dev->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, nv, UINT(b.count / 3), drawn.ix.data() + b.first, D3DFMT_INDEX16, drawn.v.data(), sizeof(vm::Vtx));
             if (FAILED(r)) hr = r;
+            dev->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
             dev->SetVertexShader(nullptr);
             dev->SetPixelShader(nullptr);
         }
     };
     const float aspect = float(desc.Width) / float(desc.Height ? desc.Height : 1);
-    if (!g_world.ix.empty()) {
+    if (!g_world.ix.empty() || fight) {
         D3DMATRIX far_ = Projection(aspect, std::clamp(verticalFov, 5.f, 120.f), 0.2f, 120.f);
         // v83: in the game's own depth buffer, with the game's own depths, so that walls, floors and creatures hide
         // what is behind them; the game's fog over it; a hair nearer than the ground, for the marks that lie on it.
@@ -811,8 +878,32 @@ void Draw(IDirect3DDevice9* dev) {
             if (g_scene.fog[0]) for (int i = 0; i < 8; ++i) dev->SetRenderState(kFogStates[i], g_scene.fog[i]);
         }
         dev->SetTransform(D3DTS_PROJECTION, &far_);
-        pass(g_world,far_);
+        if (!g_world.ix.empty()) pass(g_world,far_);
         if (!g_world2.ix.empty()) pass(g_world2,far_);
+        for (const vm::Drawn& d : g_fight) if (!d.ix.empty()) pass(d,far_);
+        if (!g_soft.ix.empty() && g_sheet) {   // v102: all the soft ones at once: they don't hide each other, only what is solid hides them
+            tone(false);
+            dev->SetFVF(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1);
+            dev->SetRenderState(D3DRS_LIGHTING, FALSE);
+            dev->SetRenderState(D3DRS_SPECULARENABLE, FALSE);
+            dev->SetRenderState(D3DRS_FOGENABLE, FALSE);
+            dev->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+            dev->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+            dev->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+            dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
+            dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+            dev->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+            dev->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+            dev->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+            dev->SetTexture(0, g_sheet);
+            dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+            dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+            dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+            const HRESULT r = dev->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, UINT(g_soft.v.size()), UINT(g_soft.ix.size() / 3), g_soft.ix.data(), D3DFMT_INDEX16, g_soft.v.data(), sizeof(afx::SoftVtx));
+            if (FAILED(r)) hr = r;
+            dev->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_ANISOTROPIC);
+            dev->SetFVF(kFvf);
+        }
         if (inWorld) {
             dev->SetDepthStencilSurface(g_depth);
             dev->SetViewport(&vp);

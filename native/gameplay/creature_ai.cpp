@@ -11,6 +11,8 @@
 #include "gameplay/adventure.hpp"
 #include "gameplay/coop.hpp"
 #include "shooter/enemy_brain.hpp"
+#include "shooter/creature_pose.hpp"
+#include "shooter/guard.hpp"
 #include "night/night.hpp"
 #include "shooter/shooter.hpp"
 #include "gameplay/creature_brain.hpp"
@@ -77,6 +79,52 @@ double g_speedWait = 0.0;
 // Not the trolls and snowmen of the Elevator kind: they may stand on a platform that moves with them.
 bool Speeds(uint32_t behaviour, uint32_t id) { id = brain::KindOf(id); return behaviour == 9 || behaviour == 13 || behaviour == 18 || id == 8 || id == 10; }
 
+// v119 Blizzard: a sled that races round its track keeps the speed it has there.
+bool Racer(uint32_t own) { return shooter::Active() && core::PluginMain::Instance().GetConfig().blizzard_paths && shooter::guard::Races(own); }
+
+// v119 Blizzard: the game's own sliding penguin (behaviour 18, number 12) only goes faster along its path while he stands in
+// line with it. It becomes one that walks (13), as its sister number 11 is, and with that one of the brain's, which lets it
+// throw itself at him. Two steps, so that the game itself ends a slide it is in: it sees nobody any more and has its walking
+// speed; a moment later it is another kind. Put back as soon as the mode is over.
+// Looked up anew each time: nothing is kept of a level that may be gone.
+float g_slideRange = 50.f;                   // m, the type's own
+double g_slideWait = 0.0, g_slideEnds = 0.0;
+int g_slideLogs = 0;
+void Sliders(bool want, double dt, bool newLevel) {
+    g_slideWait -= dt;
+    g_slideEnds -= dt;
+    if (g_slideWait > 0.0 && !newLevel) return;
+    g_slideWait = 0.2;
+    uint8_t* done = nullptr;
+    bool begun = false;
+    game::ForEachElement([&](const game::Element& e) {
+        if (e.type == done || (e.behaviour != 13 && e.behaviour != 18) || IdOf(e.type) != 12) return true;
+        if (!want) {
+            if (e.behaviour == 13) { game::WriteF(e.type + game::kTypeRange, g_slideRange); game::WriteU32(e.type + game::kTypeBehaviour, 18); }
+            done = e.type;
+            return true;
+        }
+        if (e.behaviour == 13) { done = e.type; return true; }
+        float range = 0.f, walk = 0.f;
+        if (!game::ReadF(e.type + game::kTypeRange, range)) return true;
+        if (range > 0.f) {
+            g_slideRange = range;
+            game::WriteF(e.type + game::kTypeRange, 0.f);
+            g_slideEnds = 0.15;
+            begun = true;
+        } else if (!begun && g_slideEnds <= 0.0) {
+            if (game::WriteU32(e.type + game::kTypeBehaviour, 13) && ++g_slideLogs <= 4) Log("the sliding penguins walk now, and come for him");
+            done = e.type;
+            return true;
+        }
+        if (game::ReadF(e.type + game::kTypeSpeed, walk) && walk > 0.f) game::WriteF(e.elem + game::kElemSpeed, walk);
+        return true;
+    });
+}
+
+// What it is to the brain: the sliding penguin that walks now is one as number 11.
+uint32_t KindNow(const game::Element& e) { const uint32_t own = IdOf(e.type); return own == 12 && e.behaviour == 13 ? 11u : brain::KindOf(own); }
+
 bool Managed(const uint8_t* elem);
 void ApplySpeed(float k, bool force) {
     const float was = g_speedNow;
@@ -96,6 +144,7 @@ void ApplySpeed(float k, bool force) {
             it = g_orig.emplace(id, o).first;
         }
         const Orig& o = it->second;
+        const float asked = k, k = Racer(id) ? 1.f : asked;   // v119
         const auto set = [&](uint8_t* at, float orig) {
             float v = 0.f;
             if (orig > 0.f && game::ReadF(at, v) && v != orig * k) game::WriteF(at, orig * k);
@@ -121,6 +170,7 @@ void ApplySpeed(float k, bool force) {
 struct Slot {
     uint8_t* elem; uint8_t* type;
     uint32_t id;                  // brain::KindOf
+    uint32_t own = 0;             // v119: its number in elements.txt
     const char* voice = "Goblin_Idle";
     float reach;                  // touching distance on the ground
     brain::Body b;
@@ -131,6 +181,12 @@ struct Slot {
     int warpTry = 0;                      // v67: places tried for a warp
     float close = 0.f, turret = 0.f;       // v69: s he has been near it while it has not left its path; s until it throws from there again
     float warpRest = 0.f;                 // s until it may warp again
+    shooter::guard::Temper temper;        // v114
+    float strikeNear = 0.f;               // v115: how near its strike came to him, for the log
+    float len = 1.f, pace = 1.f, deep = 1.f;   // v118: how long its sign is and how fast its clock runs, for its movement; how deep its voice is
+    float since = 0.f;                    // v118: s since the first sign of what it is doing, for the log
+    float sinceThere = -1.f;              // and how many it had been when it was at him
+    float winds = -1.f;                   // v118: s until it throws from where it stands
     bool checked = false, sent = false;   // does it go where it is sent? (Follows)
     V sentDir;
     float checkT = 0.f, along = 0.f;
@@ -139,12 +195,15 @@ constexpr size_t kMax = 16;
 std::vector<Slot> g_slots;
 int g_active = 0;                 // attacking now
 float g_platformGap = 0.f;
+int g_angry = 0;                  // v114: that are coming for him now
+unsigned g_angryLogs = 0, g_strikeLogs = 0;
 shooter::enemy::PatrolPace g_patrol;
 size_t g_next = 0;
 bool g_sideNext = false;
 double g_scanWait = 0.0;
 bool g_wasDead = false;
 V g_santa, g_santaVel;
+float g_santaAir = 0.f, g_santaHigh = 0.f, g_santaUp = 0.f;   // v116: s until he lands, and how he flies
 brain::Rules g_rules;
 brain::Perch g_perch;             // v49
 
@@ -167,6 +226,11 @@ unsigned g_nearLogs = 0, g_turretLogs = 0;
 constexpr float kWarpAfter[3] = { 4.5f, 3.2f, 2.4f }, kWarpTime[3] = { 1.5f, 1.2f, 1.0f }, kWarpRest[3] = { 14.f, 10.f, 7.f };   // by the mode's level
 std::vector<WarpEvent> g_warpEvents;
 int g_warps = 0;
+// v113: this one fights from its own path (shooter/guard.hpp). Not the extra creatures, which are set down near him, nor
+// the frost shades: those hunt him, as before.
+bool OnPaths(const Slot& s) {
+    return shooter::Active() && Cfg().blizzard_paths && !s.extra && std::find(g_shades.begin(), g_shades.end(), s.elem) == g_shades.end();
+}
 brain::Rules RulesOf(const Slot& s) {
     brain::Rules r = g_rules;
     if (r.platformCombat) {
@@ -183,6 +247,7 @@ brain::Rules RulesOf(const Slot& s) {
     if (shooter::Active()) {
         r.deferAttack = shooter::WarningBusy();
         const auto role = shooter::enemy::RoleOf(s.id, false);
+        if (s.b.st != brain::St::Throw && shooter::ThrowsBusy()) { if (OnPaths(s)) r.hush = true; else if (role == shooter::enemy::Role::Thrower) r.deferAttack = true; }   // v117, v118: they take turns
         shooter::enemy::RoleRules(role, r);
         const int asked = core::PluginMain::Instance().GetConfig().blizzard_level, level = std::clamp(asked, 0, 2);
         const bool stuck = s.b.stuck > kThrowAfter, nightmare = asked >= 3;
@@ -198,6 +263,19 @@ brain::Rules RulesOf(const Slot& s) {
         r.roam += 45.f;
         r.noticeUp = std::max(r.noticeUp, 30.f);
         if (r.toss) r.tossFrom += 25.f;
+    }
+    if (OnPaths(s)) {                     // v113, v114
+        shooter::guard::Apply(shooter::enemy::RoleOf(s.id, false), r, core::PluginMain::Instance().GetConfig().blizzard_level, s.temper, s.b.stuck > kThrowAfter, s.own);
+        if (Racer(s.own) && !s.extra && !s.b.engaged && s.temper.fire <= 0.f) r.wait = true;   // v119: it races on until he shoots at it
+        if (shooter::enemy::RoleOf(s.id, false) == shooter::enemy::Role::Brute && !s.b.token) {   // v116
+            int big = 0;
+            for (const Slot& o : g_slots) big += &o != &s && o.b.token && shooter::enemy::RoleOf(o.id, false) == shooter::enemy::Role::Brute;
+            r.waits = big >= shooter::guard::kBigAtOnce[std::clamp(core::PluginMain::Instance().GetConfig().blizzard_level, 0, 3)];
+        }
+        r.vel = g_santaVel;               // v115
+        r.air = g_santaAir; r.high = g_santaHigh; r.up = g_santaUp;   // v116
+        shooter::Coming().Tell(s.elem, r, core::PluginMain::Instance().GetConfig().blizzard_level);   // v118: two are never there together
+        if (g_angry > 0 && !s.temper.Angry() && r.attackers > 1) --r.attackers;   // the ones at his throat have the say
     }
     if (s.extra) { r.roam += 400.f; r.sight += 60.f; }   // v77: it hunts him where it was put, however far that is from its path
     return r;
@@ -221,17 +299,19 @@ void Write(Slot& s, const brain::Out& o) {
     switch (o.cue) {
     case brain::Cue::Notice:
         game::SpawnPresentSparkle(head, 1);
-        if (shooter::Active()) game::PlaySound(s.voice, &head, 0.7f);   // v62: a fight has a start
+        if (shooter::Active()) { audio::music::ArmPitch(s.deep); game::PlaySound(s.voice, &head, 0.7f); audio::music::DisarmPitch(); }   // v62: a fight has a start
         Log("%u noticed Santa", s.id);
         break;
     case brain::Cue::Warn:
         game::SpawnPresentSparkle(head, 2);
+        audio::music::ArmPitch(s.deep);
         game::PlaySound(s.voice, &head, 0.9f);
+        audio::music::DisarmPitch();
         Log("%u warns at %.1f m (touch %.1f)", s.id, double(brain::HDist(s.b.pos, g_santa)), double(s.reach));
         break;
     case brain::Cue::Charge:   // v24: a deeper call than a strike's
         game::SpawnPresentSparkle(head, 2);
-        audio::music::ArmPitch(0.75f);
+        audio::music::ArmPitch(0.75f * s.deep);
         game::PlaySound(s.voice, &head, 1.0f);
         audio::music::DisarmPitch();
         Log("%u %s from %.1f m", s.id, s.b.rushing ? "rushes" : "charges", double(brain::HDist(s.b.pos, g_santa)));
@@ -242,6 +322,7 @@ void Write(Slot& s, const brain::Out& o) {
         audio::music::ArmPitch(1.6f);
         game::PlaySound("Jumper_Action", &head, 0.9f);
         audio::music::DisarmPitch();
+        if (OnPaths(s) && s.b.charging) shooter::LastSound();   // v118: as a raven's, half a second before it is there
         break;
     }
     case brain::Cue::Crouch:   // v26
@@ -321,7 +402,7 @@ void Scan() {
     game::ForEachElement([&](const game::Element& e) {
         if (g_slots.size() >= kMax) return false;
         if ((e.flags & 3) || (e.behaviour != 9 && e.behaviour != 13)) return true;
-        const uint32_t own = IdOf(e.type), id = brain::KindOf(own);
+        const uint32_t own = IdOf(e.type), id = KindNow(e);
         const V p{ e.pos.x, e.pos.y, e.pos.z };
         const bool roused = g_rouseAsk && brain::HDist(p, g_rouseAt) <= g_rouseAround && std::fabs(p.y - g_rouseAt.y) < 8.f;
         if (!brain::Walker(id) || !Animated(e.type) || (!roused && brain::HDist(p, g_santa) > std::max(24.f, g_rules.sight + 6.f)) || Find(e.elem)) return true;
@@ -330,7 +411,12 @@ void Scan() {
         s.elem = e.elem;
         s.type = e.type;
         s.id = id;
+        s.own = own;
         s.voice = brain::VoiceOf(own);
+        if (shooter::Active() && (own == id || own == 12)) {   // v118: each its own voice; the bears and the big ones a deep one
+            if (id == 1) s.voice = "Hedgehog_Idle"; else if (id == 11) s.voice = "Penguin_Idle"; else if (id == 20) s.voice = "Minitroll_Idle";
+            if (shooter::enemy::RoleOf(id, false) == shooter::enemy::Role::Brute) s.deep = 0.62f;
+        }
         float rad = 1.f;
         game::ReadF(e.type + game::kTypeSphereRadius, rad);
         s.reach = std::clamp(rad + body, 0.6f, 4.5f);
@@ -367,6 +453,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
     g_speedWait -= dtReal;
     const core::CreatureSet set = core::ResolveCreatures(c, together);   // v38
     ApplySpeed(std::clamp(set.speed, 1.f, 1.75f), newLevel);
+    Sliders(shooter::Active() && c.blizzard_paths && set.fights, dtReal, newLevel);   // v119
 
     g_rules.on = set.fights;
     g_rules.fierce = set.fierce;
@@ -412,6 +499,10 @@ void Frame(bool newLevel, bool paused, double dtReal) {
         }
         was = { me.x, me.y, me.z };
         g_santa = { me.x, groundY, me.z };
+        game::Vec3 fly{};
+        g_santaAir = air > 0.f && game::GetVelocity(fly) ? shooter::guard::Landing(me.y - groundY, fly.y) : 0.f;
+        g_santaHigh = g_santaAir > 0.f ? std::max(0.f, me.y - groundY) : 0.f;
+        g_santaUp = g_santaAir > 0.f ? fly.y : 0.f;
     }
     const bool dead = game::ReadF(pl + game::kPlayerDeath, death) && death >= 0.f;
     if (dead && !g_wasDead) { AllHome(); g_perch = {}; }
@@ -432,7 +523,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
     g_scanWait -= dt;
     if (g_rules.on && g_scanWait <= 0.0) { g_scanWait = 0.4; Scan(); }
     StepSets(float(dt));
-    if (shooter::Active() && g_rules.on) {
+    if (shooter::Active() && g_rules.on && !c.blizzard_paths) {
         Slot* nearest = nullptr;
         float range = g_rules.sight + 5.f;
         bool busy = g_safe.On() || g_active > 0 || shooter::WarningBusy();
@@ -452,6 +543,8 @@ void Frame(bool newLevel, bool paused, double dtReal) {
         }
     }
     snow::Signals cues;
+    g_angry = 0;
+    for (const Slot& s : g_slots) g_angry += s.temper.Angry() && s.b.engaged && !s.held;
     bool outOfReach = false, struckAt = false;   // v49
     for (size_t i = 0; i < g_slots.size();) {
         Slot& s = g_slots[i];
@@ -484,31 +577,74 @@ void Frame(bool newLevel, bool paused, double dtReal) {
             const float d = brain::HDist(pos, g_santa);
             if (!s.b.engaged && d < 0.6f * g_rules.sight && std::fabs(g_santa.y - pos.y) < 12.f) s.close += dt;
             else s.close = std::max(0.f, s.close - 2.f * dt);
-            if (s.close > 1.2f && s.roused < 4.f) {
+            const bool stays = OnPaths(s);   // v113
+            const bool races = Racer(s.own) && !s.extra && !s.b.engaged && s.temper.fire <= 0.f;   // v119
+            if (races) { s.temper = {}; s.close = 0.f; }
+            else if (stays && !g_safe.On()) {     // v114
+                const auto role = shooter::enemy::RoleOf(s.id, false);
+                if (s.temper.Step(role, asked, d, s.b.engaged ? brain::SegDist(g_santa, s.b.prev, s.b.target) : brain::SegDist(g_santa, prev, target), g_santa.y - pos.y, s.b.los, dt) && shooter::guard::Comes(role) && s.b.floorKnown && !s.b.noFloor) {
+                    const game::Vec3 at{ pos.x, pos.y + 1.6f, pos.z };
+                    game::SpawnPresentSparkle(at, 2);
+                    audio::music::ArmPitch(0.8f);
+                    game::PlaySound(s.voice, &at, 1.0f);
+                    audio::music::DisarmPitch();
+                    if (++g_angryLogs <= 40) Log("%u comes for him from %.1f m%s", s.id, double(d), s.temper.fire > 0.f ? ", shot at" : "");
+                }
+            } else s.temper = {};
+            if (s.close > 1.2f && s.roused < 4.f && (!stays || (s.b.los && !s.b.engaged))) {
                 s.roused = 8.f;
                 if (++g_nearLogs <= 12) Log("%u knows he is near (%.0f m) without seeing him", s.id, double(d));
             }
-            if (asked >= 3 && s.b.engaged) s.roused = std::max(s.roused, 40.f);   // Nightmare: one that has seen him follows him through the level
+            if (asked >= 3 && s.b.engaged && !stays) s.roused = std::max(s.roused, 40.f);   // Nightmare: one that has seen him follows him through the level
             s.turret = std::max(0.f, s.turret - dt);
-            if (!s.b.engaged && s.close > 2.5f && s.b.los && d > 4.f && d < 30.f && s.turret <= 0.f && !g_safe.On() && !shooter::WarningBusy() && g_tossEvents.size() < 16) {
+            const bool under = stays && (s.temper.fire > 0.f || s.temper.Angry());   // v114: it can't come, so it throws all the faster
+            if (s.winds >= 0.f && (s.winds -= dt) <= 0.f) {   // v118: it has wound up where all can see it: now it throws
+                s.winds = -1.f;
+                if (!s.b.engaged && s.b.los && !g_safe.On() && g_tossEvents.size() < 16) g_tossEvents.push_back({ s.elem, { pos.x, pos.y + 1.1f, pos.z }, { g_santa.x, g_santa.y + 0.9f, g_santa.z } });
+            }
+            if (!s.b.engaged && s.winds < 0.f && !(stays && shooter::ThrowsBusy()) && (s.close > 2.5f || (under && s.b.noFloor)) && s.b.los && d > (under ? 2.f : 4.f) && d < (under ? 50.f : 30.f) && s.turret <= 0.f && !g_safe.On() && !shooter::WarningBusy() && g_tossEvents.size() < 16) {
                 shooter::StartWarning();
-                s.turret = kTossRest[level] * 1.4f;
-                g_tossEvents.push_back({ s.elem, { pos.x, pos.y + 1.1f, pos.z }, { g_santa.x, g_santa.y + 0.9f, g_santa.z } });
+                s.turret = under ? shooter::guard::kTossFire[std::clamp(asked, 0, 3)] : kTossRest[level] * 1.4f;
+                s.winds = stays ? shooter::guard::kHeave[std::clamp(asked, 0, 3)] : 0.01f;
+                s.turret += s.winds;
+                if (stays) shooter::ThrowTurn(s.elem, s.winds, shooter::enemy::RoleOf(s.id, false) == shooter::enemy::Role::Thrower);
                 if (++g_turretLogs <= 12) Log("%u cannot leave its path: it throws from there (%.0f m)", s.id, double(d));
             }
         }
         const bool follows = Follows(s, pos, dt);
         s.b.pos = s.last = pos;
         const auto before=s.b.st;
-        brain::Out o = brain::Tick(s.b, RulesOf(s), g_santa, s.reach, Walk(s), prev, target, speed, g_active, dt);
+        const bool struck = before == brain::St::Lunge || before == brain::St::Charge;
+        const brain::Rules rules = RulesOf(s);
+        const float walk = Walk(s);
+        brain::Out o = brain::Tick(s.b, rules, g_santa, s.reach, walk, prev, target, speed, g_active, dt);
+        if (shooter::Active()) {             // v118: what its movement needs, and when it will be there
+            s.pace = std::max(0.5f, rules.pace);
+            s.since = before != s.b.st && s.b.st == brain::St::Windup ? 0.f : s.since + dt;
+            if (brain::HDist(pos, g_santa) <= s.reach + 0.1f && s.sinceThere < 0.f && (s.b.st == brain::St::Charge || s.b.st == brain::St::Lunge)) s.sinceThere = s.since;
+            if (s.b.st == brain::St::Windup) s.sinceThere = -1.f;
+            s.len = s.b.st == brain::St::Windup ? (s.b.warn > 0.f ? s.b.warn : rules.StrikeTime(s.b.charging, s.b.strikes)) : s.b.st == brain::St::Throw ? brain::kTossWarn + rules.extraToss
+                  : s.b.st == brain::St::Leap ? brain::kCrouch : (rules.fierce ? brain::kOpen : brain::kRecover) + rules.extraRecovery;
+            const float d = brain::HDist(pos, g_santa);
+            if (s.b.st == brain::St::Windup) shooter::Coming().Add(s.elem, shooter::guard::ThereIn(s.b, rules, d, s.reach, walk));
+            else if (s.b.st == brain::St::Charge) shooter::Coming().Add(s.elem, std::max(0.f, d - s.reach) / std::max(1.f, s.b.rushing ? rules.Rush(walk) : rules.Charge(walk)));
+            else if (before == brain::St::Windup || before == brain::St::Charge) { if (s.b.st != brain::St::Lunge) shooter::Coming().Drop(s.elem); }
+        }
         if (before != s.b.st && (s.b.st == brain::St::Windup || s.b.st == brain::St::Throw || s.b.st == brain::St::Leap)) {
             if (g_rules.platformCombat) g_platformGap = set.nightmare ? .18f : .30f;
             if (shooter::Active()) shooter::StartWarning();
+            if (shooter::Active() && s.b.st == brain::St::Throw && (OnPaths(s) || shooter::enemy::RoleOf(s.id, false) == shooter::enemy::Role::Thrower)) shooter::ThrowTurn(s.elem, s.len / s.pace, shooter::enemy::RoleOf(s.id, false) == shooter::enemy::Role::Thrower);   // v117
+        }
+        if (shooter::Active()) {             // v115: what became of every strike: the next numbers come from here
+            const bool strikes = s.b.st == brain::St::Lunge || s.b.st == brain::St::Charge;
+            if (strikes) s.strikeNear = struck ? std::min(s.strikeNear, brain::HDist(pos, g_santa)) : brain::HDist(pos, g_santa);
+            else if (struck && ++g_strikeLogs <= 80) Log("%u %s: nearest %.1f m (touch %.1f), he %.1f m up at %.1f m/s, then %s; there %.2f s after its first sign", s.id, before == brain::St::Charge ? "ran at him" : "struck", double(s.strikeNear), double(s.reach),
+                double(me.y - g_santa.y), double(std::hypot(g_santaVel.x, g_santaVel.z)), s.b.st == brain::St::Stagger ? "stunned" : "over", double(s.sinceThere));
         }
         if (s.elem == g_traceElem && g_traceFor > 0.f && (o.restore || !follows || s.b.st == brain::St::Return))
             Log("trace %u: restore %d, place %d, follows %d, state %d, cue %d, crumbs %d, t %.1f, hunt %.1f, unseen %.1f, blocked %.1f", s.id, int(o.restore), int(o.place), int(follows), int(s.b.st), int(o.cue),
                 int(s.b.nCrumbs), double(s.b.t), double(s.b.hunt), double(s.b.unseen), double(s.b.blocked));
-        if (!follows) { o = brain::Home(s.b, g_active); s.b.noFloor = true; }
+        if (!follows) { o = brain::Home(s.b, g_active); s.b.noFloor = s.b.rooted = true; }
         // v77: one that was set down far from its path has no way back worth taking (it would warp home at once):
         // when it would give up it goes on hunting; stuck, it throws and warps nearer like any other.
         if (s.extra && s.b.engaged && s.b.st == brain::St::Return && g_rules.on && !g_wasDead) {
@@ -562,7 +698,7 @@ void Leave() {
 // v67 (Blizzard): one that has got nowhere for long enough looks for a place near him: floor at about his height,
 // 4.5 to 8 m from him, with a free line to him. One place a call. Found: it warps there. True = rays were used.
 template <class Ray> bool TryWarp(Slot& s, Ray&& ray) {
-    if (!shooter::Active() || s.held || !s.b.engaged || s.b.flying || s.warpRest > 0.f || !s.b.floorKnown || s.b.noFloor) return false;
+    if (!shooter::Active() || OnPaths(s) || s.held || !s.b.engaged || s.b.flying || s.warpRest > 0.f || !s.b.floorKnown || s.b.noFloor) return false;
     const int level = std::clamp(core::PluginMain::Instance().GetConfig().blizzard_level, 0, 2);
     const float soon = core::PluginMain::Instance().GetConfig().blizzard_level >= 3 ? 0.7f : 1.f;
     if (s.b.stuck < kWarpAfter[level] * soon || brain::Danger(s.b) || s.b.st == brain::St::Stagger) return false;
@@ -598,7 +734,7 @@ bool SetDown(uint8_t* elem, const float* to, float seconds, float floorOff) {
     game::Element e{};
     void* next = nullptr;
     if (!elem || !to || !g_rules.on || g_sets.size() >= 4 || !game::ReadElement(elem, e, next)) return false;
-    if ((e.behaviour != 9 && e.behaviour != 13) || !brain::Walker(brain::KindOf(IdOf(e.type))) || !Animated(e.type)) return false;
+    if ((e.behaviour != 9 && e.behaviour != 13) || !brain::Walker(KindNow(e)) || !Animated(e.type)) return false;
     g_sets.push_back({ elem, V{ to[0], to[1], to[2] }, seconds, 0.f, std::clamp(floorOff, -0.6f, 0.6f) });
     return true;
 }
@@ -662,11 +798,58 @@ void RouseAround(const float* at, float around, float seconds) {
     for (Slot& s : g_slots)
         if (!s.held && brain::HDist(s.b.pos, a) <= around && std::fabs(s.b.pos.y - a.y) < 14.f) s.roused = std::max(s.roused, seconds);
 }
+void ShotAt(const float* from, const float* dir, float length, float wide) {
+    if (!from || !dir || !g_rules.on || g_safe.On()) return;
+    namespace guard = shooter::guard;
+    const int level = core::PluginMain::Instance().GetConfig().blizzard_level;
+    const shooter::math::V3 eye{ from[0], from[1], from[2] }, way{ dir[0], dir[1], dir[2] };
+    std::vector<Slot*> met;
+    // (Further off than they see, nobody has asked yet whether the way is free: it is asked before it throws.)
+    const auto knows = [](const Slot& s) { return s.b.los || (s.b.st == brain::St::Patrol && brain::HDist(s.b.pos, g_santa) > g_rules.sight); };
+    for (Slot& s : g_slots)
+        if (!s.held && knows(s) && OnPaths(s) && guard::Miss(eye, way, length, { s.b.pos.x, s.b.pos.y + 0.9f, s.b.pos.z }) < wide) met.push_back(&s);
+    if (met.empty()) return;
+    int late = 0;
+    for (Slot& s : g_slots) {
+        if (s.held || !knows(s) || !OnPaths(s)) continue;
+        const bool itself = std::find(met.begin(), met.end(), &s) != met.end();
+        bool beside = itself;
+        for (const Slot* m : met) beside = beside || (brain::HDist(m->b.pos, s.b.pos) < guard::kBeside && std::fabs(m->b.pos.y - s.b.pos.y) < 5.f);
+        if (!beside || (!itself && Racer(s.own))) continue;
+        const auto role = shooter::enemy::RoleOf(s.id, false);
+        // Those beside it only throw: one that he does not shoot at comes when he is near, not before.
+        if (!s.temper.ShotAt(role, level, itself ? brain::HDist(s.b.pos, g_santa) : 1e9f)) continue;
+        const float first = guard::kReact[std::clamp(level, 0, 3)] * (1.f + 0.6f * float(late++));   // one after the other
+        s.b.tossWait = s.b.engaged ? std::min(s.b.tossWait, first * g_rules.pace) : first * g_rules.pace;
+        s.turret = std::min(s.turret, first + 0.6f);
+        s.roused = std::max(s.roused, guard::kFireFor[std::clamp(level, 0, 3)]);
+    }
+}
+bool Planted(const uint8_t* elem) { const Slot* s = Find(elem); return s && s->b.noFloor && !s->held; }
+float AngryFor(const uint8_t* elem) { const Slot* s = Find(elem); return s && s->b.engaged && s->temper.Angry() ? s->temper.angryFor : 0.f; }
 void SetShade(uint8_t* elem) { if (elem && g_shades.size() < 64 && std::find(g_shades.begin(), g_shades.end(), elem) == g_shades.end()) g_shades.push_back(elem); }
 void ClearShades() { g_shades.clear(); }
 bool Has(const uint8_t* elem) { return Find(elem) != nullptr; }
 bool Airborne(const uint8_t* elem) { const Slot* s = Find(elem); return s && s->b.flying; }
 bool Quiet() { return g_safe.On(); }
+bool Acting(const uint8_t* elem, int& act, float& t, float& len, bool& goes) {
+    using shooter::pose::Act;
+    const Slot* s = Find(elem);
+    if (!s || s->held) return false;
+    const auto say = [&](Act a, float since, float whole, bool now) { act = int(a); t = std::max(0.f, since); len = std::max(0.05f, whole); goes = now; return true; };
+    if (s->winds >= 0.f) return say(Act::Toss, shooter::guard::kHeave[std::clamp(core::PluginMain::Instance().GetConfig().blizzard_level, 0, 3)] - s->winds, shooter::guard::kHeave[std::clamp(core::PluginMain::Instance().GetConfig().blizzard_level, 0, 3)], false);
+    if (!s->b.engaged) return false;
+    const float t0 = s->b.t / s->pace, len0 = s->len / s->pace;     // (the clocks of a sign run at the pace of the level)
+    switch (s->b.st) {
+    case brain::St::Windup: return say(s->b.charging ? Act::Run : Act::Hit, t0, len0, false);
+    case brain::St::Charge: return say(Act::Run, s->b.t, 1.f, true);
+    case brain::St::Lunge: return say(Act::Hit, s->b.t, 1.f, true);
+    case brain::St::Throw: return s->b.tossed ? say(Act::Toss, t0 - len0, 1.f, true) : say(Act::Toss, t0, len0, false);
+    case brain::St::Leap: return s->b.tossed ? false : say(Act::Leap, t0, len0, s->b.flying);
+    case brain::St::Recover: return say(Act::Spent, t0, len0, false);
+    default: return s->b.flying ? say(Act::Leap, 0.f, 1.f, true) : false;
+    }
+}
 bool TakeToss(TossEvent& e) {
     if (g_tossEvents.empty()) return false;
     e = g_tossEvents.front();
@@ -691,6 +874,7 @@ void Probe(void* controller) {
         if (TryWarp(s, ray)) { ++done; continue; }
         if (brain::Probe(s.b, g_santa, RulesOf(s), ray)) ++done;
         if (s.b.noFloor && !knew) Log("%u has no fixed floor under it: left on its path", s.id);
+        if (!s.b.noFloor && knew) Log("%u has a floor under it after all", s.id);   // v119
     }
     g_next = (g_next + k) % n;
 }

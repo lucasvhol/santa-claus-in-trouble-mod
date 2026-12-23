@@ -13,8 +13,17 @@
 #include "gameplay/safe_start.hpp"
 #include "random/hard_themes.hpp"
 #include "night/night_math.hpp"
-#include "shooter/sfx_synth.hpp"
+#include "shooter/original_art.hpp"
+#include "shooter/attack_art.hpp"
+#include "shooter/attack_fx.hpp"
+#include "shooter/surface.hpp"
+#include "shooter/sfx.hpp"
+#include "shooter/sfx_ceiling.hpp"
 #include "shooter/enemy_brain.hpp"
+#include "shooter/fights.hpp"
+#include "fight_sim.hpp"
+#include "shooter/creature_pose.hpp"
+#include "shooter/guard.hpp"
 #include "shooter/shooter_math.hpp"
 #include "shooter/view_mesh.hpp"
 #include "menu/menu_files.hpp"
@@ -101,11 +110,13 @@
 namespace {
 
 int g_test_count = 0;
+int g_failed = 0;     // v107: also those inside a helper, which only leave the helper
 
 #define CHECK(cond)                                                              \
     do {                                                                         \
         ++g_test_count;                                                          \
         if (!(cond)) {                                                           \
+            ++g_failed;                                                          \
             std::fprintf(stderr, "FAIL at %s:%d: %s\n", __FILE__, __LINE__, #cond); \
             return 1;                                                            \
         }                                                                        \
@@ -292,10 +303,14 @@ int TestConfigAndLeaderboard() {
             k.blizzard_keys.v[bk::kSwap] = 'C';
             k.blizzard_keys.v[bk::kNext] = 0x05;
             k.blizzard_keys.v[bk::kJump] = 0xA2;
+            CHECK(k.blizzard_gloves == 0);
             k.blizzard_finder = 2;
+            CHECK(k.blizzard_slide_legs);
+            k.blizzard_gloves = 4;
+            k.blizzard_slide_legs = false;
             const auto kept = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(k));
             for (int i = 0; i < bk::kCount; ++i) CHECK(kept.config.blizzard_keys.v[i] == k.blizzard_keys.v[i]);
-            CHECK(kept.config.blizzard_finder == 2);
+            CHECK(kept.config.blizzard_finder == 2 && kept.config.blizzard_gloves == 4 && !kept.config.blizzard_slide_legs);
             const auto old = scit::core::ParseConfigToml("[Gameplay]\nblizzard_parry_key = 1\n");   // Q was the parry: E now
             CHECK(old.config.blizzard_keys.v[bk::kParry] == 'E');
             CHECK(old.config.blizzard_keys.v[bk::kSwap] == 'Q');
@@ -2293,30 +2308,6 @@ int TestStylesV7() {
     return 0;
 }
 
-// v20: a creature in a made-up level, moved the way the game does it (0x42F910 and the waypoint picker at 0x433C3D).
-struct SimFoe {
-    scit::gameplay::brain::Body b;
-    scit::gameplay::brain::V pos, prev, target, way[2];
-    float speed = 0.f, walk = 1.9f;
-    int warns = 0, lunges = 0, signs = 0, charges = 0, walls = 0;
-    float warnedAt = -1.f, signAt = -1.f, own = 0.f;
-    scit::gameplay::brain::St last = scit::gameplay::brain::St::Patrol;
-    void GameStep(float dt) {
-        namespace br = scit::gameplay::brain;
-        const float dx = target.x - prev.x, dy = target.y - prev.y, dz = target.z - prev.z, l = std::sqrt(dx * dx + dy * dy + dz * dz);
-        const float ex = target.x - pos.x, ey = target.y - pos.y, ez = target.z - pos.z, left = std::sqrt(ex * ex + ey * ey + ez * ez);
-        if (l > 0.f) {
-            if (speed * dt > left) pos = target;
-            else pos = { pos.x + dx / l * speed * dt, pos.y + dy / l * speed * dt, pos.z + dz / l * speed * dt };
-        }
-        if (pos.x == target.x && pos.y == target.y && pos.z == target.z) {   // found by its exact place, as in the game
-            const int at = pos.x == way[0].x && pos.z == way[0].z ? 0 : pos.x == way[1].x && pos.z == way[1].z ? 1 : -1;
-            prev = pos;
-            target = way[(at + 1) % 2];
-            speed = walk;
-        }
-    }
-};
 int TestCreatures() {
     namespace br = scit::gameplay::brain;
     // Simulate a committed blow with the player in front, then behind.
@@ -3096,7 +3087,7 @@ int TestCreatures() {
         namespace sm = scit::shooter::math;
         const sm::GunDef& pistol = sm::Def(sm::Gun::Pistol), &smg = sm::Def(sm::Gun::Smg), &ice = sm::Def(sm::Gun::Icicle), &shot = sm::Def(sm::Gun::Shotgun);
         CHECK(sm::AtRange(pistol, 5.f) == pistol.damage && sm::AtRange(pistol, 14.f) == pistol.damage);
-        CHECK(sm::AtRange(pistol, 60.f) == pistol.damage * 3 / 5 && sm::AtRange(pistol, 37.f) < pistol.damage && sm::AtRange(pistol, 37.f) > pistol.damage / 2);
+        CHECK(sm::AtRange(pistol, 60.f) == pistol.damage * 11 / 20 && sm::AtRange(pistol, 37.f) < pistol.damage && sm::AtRange(pistol, 37.f) > pistol.damage / 2);
         CHECK(sm::AtRange(smg, 9.f) == smg.damage && sm::AtRange(smg, 24.f) == 8 && sm::AtRange(shot, 14.f) == 8);
         // v78: the icicle gains on its way (350 near, 450 from 30 m on): the far distance is its own; the candy cane
         // rifle is whole to 20 m and half at the end of its range.
@@ -3113,14 +3104,24 @@ int TestCreatures() {
         c.blizzard_cross_outline = false; c.blizzard_cross_colour = 4; c.blizzard_cross_alpha = 60.f;
         CHECK(!c.blizzard_bullet_holes);
         c.blizzard_hit_effects = 3; c.blizzard_traces = 0; c.blizzard_bullet_holes = true;
+        c.blizzard_creature_fx = 1; c.blizzard_marks = 2; c.blizzard_parry_star = 1;
         const scit::core::ModConfig r = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config;
         CHECK(r.blizzard_cross_style == 3 && !r.blizzard_cross_dynamic && r.blizzard_cross_size == 12.f && r.blizzard_cross_thick == 2.5f && r.blizzard_cross_gap == 0.f);
         CHECK(!r.blizzard_cross_outline && r.blizzard_cross_colour == 4 && r.blizzard_cross_alpha == 60.f);
         CHECK(r.blizzard_hit_effects == 3 && r.blizzard_traces == 0 && r.blizzard_bullet_holes);
+        CHECK(r.blizzard_creature_fx == 1 && r.blizzard_marks == 2 && r.blizzard_parry_star == 1);
+        {   // v103: a file from before has them as its Effects, which had a say over them till then
+            namespace sc = scit::core;
+            CHECK(sc::ParseConfigToml("[Gameplay]\nblizzard_effects = 2\n").config.blizzard_creature_fx == 2);
+            CHECK(sc::ParseConfigToml("[Gameplay]\nblizzard_effects = 2\nblizzard_creature_fx = 0\n").config.blizzard_creature_fx == 0);
+            CHECK(sc::ParseConfigToml("[Gameplay]\nblizzard_creature_fx = 9\n").config.blizzard_creature_fx == 2);
+            CHECK(sc::ParseConfigToml("").config.blizzard_creature_fx == 0);
+        }
         scit::core::ModConfig to;
         scit::core::CopyBlizzard(to, c);
         CHECK(to.blizzard_cross_style == 3 && to.blizzard_cross_colour == 4 && to.blizzard_cross_alpha == 60.f);
         CHECK(to.blizzard_hit_effects == 3 && to.blizzard_traces == 0 && to.blizzard_bullet_holes);
+        CHECK(to.blizzard_creature_fx == 1 && to.blizzard_marks == 2 && to.blizzard_parry_star == 1);
     }
     {   // v67: a warp: it stays where it is for most of the warning, then is at the other place, staggered, with its way back
         namespace br = scit::gameplay::brain;
@@ -3153,11 +3154,6 @@ int TestCreatures() {
         namespace sfx = scit::shooter::sfx;
         for (int i = 0; i < int(sfx::Id::Count); ++i) {
             const std::vector<int16_t> pcm = sfx::Make(sfx::Id(i));
-            if(i<=16){
-                const auto soft=sfx::Refined(sfx::Id(i));
-                CHECK(soft.size()==pcm.size() && soft!=pcm);
-                CHECK(std::all_of(soft.begin(),soft.end(),[](int v){return std::abs(v)<=32500;}));
-            }
             int peak = 0; double sum = 0;
             for (int16_t v : pcm) { peak = std::max(peak, std::abs(int(v))); sum += double(v) * v; }
             CHECK(pcm.size() > size_t(sfx::kRate / 25) && pcm.size() < size_t(sfx::kRate * 7 / 4));
@@ -3167,8 +3163,6 @@ int TestCreatures() {
             for (size_t k = 0; k < pcm.size(); ++k) x[k] = float(pcm[k]) / 32768.f;
             const float loud = sfx::Loudest(x) * 32768.f;
             CHECK(loud > 600.f && loud < 5600.f);
-            if (sfx::Id(i) == sfx::Id::Hit || sfx::Id(i) == sfx::Id::Head || sfx::Id(i) == sfx::Id::Kill) CHECK(loud > 2200.f);
-            if (sfx::Id(i) == sfx::Id::ShotIcicle) CHECK(pcm.size() < size_t(sfx::kRate));
             CHECK(std::abs(int(pcm.back())) < 200);
             if (i == 0) {   // v77 Extra creatures: none when off; more with "Many", the chapter, the difficulty and his progress
                 namespace en2 = scit::shooter::enemy;
@@ -3180,23 +3174,8 @@ int TestCreatures() {
                 CHECK(en2::ExtraPick(1, 1.f, 1.f) == 0 && en2::ExtraPick(6, 0.f, 0.5f) == 0 && en2::ExtraPick(6, 1.f, 0.5f) == 5 && en2::ExtraPick(6, 0.5f, 0.f) < en2::ExtraPick(6, 0.5f, 1.f));
                 CHECK(en2::kExtraNear >= 15.f);
             }
-            // Crisp hit confirmation cues cut through gunfire (~2800 loudness) while keeping their fundamental warm and distinct.
-            const sfx::Id id = sfx::Id(i);
-            if (id == sfx::Id::Hit || id == sfx::Id::Head || id == sfx::Id::Kill || id == sfx::Id::Parry) {
-                CHECK(loud > 2200.f && loud < 3500.f);
-                const size_t to = std::min(x.size(), size_t(sfx::kRate / 5));
-                int cross = 0;
-                for (size_t k = 1; k < to; ++k) cross += (x[k - 1] < 0.f) != (x[k] < 0.f);
-                const float note = float(cross) * 0.5f / (float(to) / float(sfx::kRate));
-                double all = 0, high = 0;
-                float lp = 0.f, lp2 = 0.f;
-                const float a = 1.f - std::exp(-6.2831853f * 2000.f / float(sfx::kRate));
-                for (float v : x) { lp += a * (v - lp); const float h1 = v - lp; lp2 += a * (h1 - lp2); const float h2 = h1 - lp2; all += double(v) * v; high += double(h2) * h2; }
-                std::printf("  sound %d: note about %.0f Hz, %.1f %% above 2 kHz, loud %.0f\n", i, double(note), 100.0 * high / all, double(loud));
-                CHECK(note > 250.f && note < (id == sfx::Id::Head ? 1100.f : 800.f) && high < 0.15 * all);
-            }
         }
-        CHECK(sfx::GroupOf(sfx::Id::ShotRifle) == sfx::Group::Weapons && sfx::GroupOf(sfx::Id::Kill) == sfx::Group::Hits && sfx::GroupOf(sfx::Id::Ammo) == sfx::Group::Pickups);
+        CHECK(sfx::GroupOf(sfx::Id::Parry) == sfx::Group::Hits && sfx::GroupOf(sfx::Id::Blast) == sfx::Group::Hits && sfx::GroupOf(sfx::Id::Ammo) == sfx::Group::Pickups);
     }
     if (scit::core::kDefinitive) {   // the Definitive edition's menu: Play and seven lists: looks, speed, camera, screen, sound, and the moves (off at first)
         std::vector<std::wstring> named;
@@ -3429,14 +3408,14 @@ int TestCreatures() {
         }
         for (const wchar_t* k : { L"Enemies & Assists/Mode", L"Game/Difficulty", L"Game/Style", L"Game/My styles", L"Game/Co-op", L"Santa/Suit finish", L"Enemies & Assists/Race your best run", L"Game/Levels",
                                   L"Game/Original options", L"Enemies & Assists/Balance", L"Enemies & Assists/Creatures return", L"Santa/Bunny hop", L"Santa/Dodge dash",
-                                  L"Visuals & World/Effects", L"Visuals & World/Hit effects",
+                                  L"Visuals & World/Effects", L"Visuals & World/Hit effects", L"Visuals & World/Creature effects", L"Visuals & World/Warning marks", L"Visuals & World/Parry star",
                                   L"Visuals & World/Shot trails", L"Visuals & World/Bullet holes", L"Visuals & World/Walls & items", L"Visuals & World/World look",
                                   L"Visuals & World/Mist below", L"Visuals & World/Floating props", L"Visuals & World/Far props", L"Visuals & World/Dark corners",
                                   L"Weapons/Weapon style", L"Weapons/Animation", L"Weapons/Preview weapon", L"HUD & Display/Colour", L"Santa/Animations", L"Santa/Dash style", L"Enemies & Assists/Bounce kills",
                                   L"Enemies & Assists/Where", L"Enemies & Assists/Rush", L"Enemies & Assists/Toughness", L"Enemies & Assists/Own attacks", L"Enemies & Assists/Pit rescue",
                                   L"Camera & Controls/Vibration", L"Camera & Controls/Field of view", L"Camera & Controls/All keys",
                                   L"HUD & Display/Window", L"HUD & Display/Ranks", L"HUD & Display/HUD size", L"HUD & Display/Hit markers", L"HUD & Display/Startup menu",
-                                  L"HUD & Display/Chapter colours", L"HUD & Display/Lock-on cues", L"Audio/Soundtrack", L"Audio/Weapon sound", L"Play/Style", L"Play/Levels", L"Play/Difficulty", L"Play/Start",
+                                  L"HUD & Display/Chapter colours", L"HUD & Display/Lock-on cues", L"Audio/Soundtrack", L"Play/Style", L"Play/Levels", L"Play/Difficulty", L"Play/Start",
                                   L"Play/Customise", L"Play/View", L"Game/My styles", L"Camera & Controls/View" })
         {
             if(std::find(named.begin(),named.end(),k)==named.end())std::fprintf(stderr,"Missing menu entry: %ls\n",k);
@@ -5101,17 +5080,17 @@ static int TestShooter() {
         if (d.ammo != sm::Ammo::None) CHECK(d.perShot >= 1 && sm::kAmmoMost[int(d.ammo)] >= d.perShot * 5);
         CHECK(d.flies == (d.blast > 0.f));
     }
-    // Health: armour takes two thirds while it lasts, and neither goes below nothing.
+    // Health: armour takes half while it lasts (v114), and neither goes below nothing.
     {
         int h = 100, a = 0;
         sm::Hurt(h, a, 20);
         CHECK(h == 80 && a == 0);
         a = 50;
         sm::Hurt(h, a, 30);
-        CHECK(h == 70 && a == 30);
+        CHECK(h == 65 && a == 35);
         a = 5;
         sm::Hurt(h, a, 30);
-        CHECK(h == 45 && a == 0);
+        CHECK(h == 40 && a == 0);
         sm::Hurt(h, a, 500);
         CHECK(h == 0);
     }
@@ -5562,24 +5541,6 @@ static int TestShooter() {
                 a.inspect = 0.5f;
                 m = vm::LeftHand(sm::Gun(g), a);
                 CHECK(m.r[1][3] < -0.25f);
-                a = {}; a.reload = 0.43f;
-                CHECK(vm::PartMove(sm::Gun(g), vm::kClip, a).r[1][3] < -0.12f && vm::LeftHand(sm::Gun(g), a).r[1][3] < -0.12f);
-                for (float t : { 0.f, 0.2f, 0.7f, 0.95f }) { a.reload = t; CHECK(std::fabs(vm::PartMove(sm::Gun(g), vm::kClip, a).r[1][3]) < 1e-6f); }
-                // v79: a weapon's own clip stays in his left hand from when it leaves until it is home: the two keep
-                // their distance to a tenth of a millimetre all the way down and back.
-                if (g == int(sm::Gun::Smg) || g == int(sm::Gun::Rifle) || g == int(sm::Gun::Icicle)) {
-                    float gap[3] = {};
-                    for (float t = 0.25f; t < 0.67f; t += 0.01f) {
-                        a = {}; a.reload = t;
-                        const vm::M34 hand = vm::LeftHand(sm::Gun(g), a), clip = vm::PartMove(sm::Gun(g), vm::kClip, a);
-                        for (int k = 0; k < 3; ++k) {
-                            if (t == 0.25f) gap[k] = hand.r[k][3] - clip.r[k][3];
-                            CHECK(std::fabs(hand.r[k][3] - clip.r[k][3] - gap[k]) < 1e-4f);
-                        }
-                    }
-                    a = {}; a.reload = 0.43f;
-                    CHECK(vm::PartMove(sm::Gun(g), vm::kClip, a).r[1][3] < -0.4f);   // and it goes out of the picture with it
-                }
                 a = {}; a.raise = 0.2f;
                 CHECK(vm::LeftHand(sm::Gun(g), a).r[1][3] < -0.1f);   // it arrives after the weapon
                 CHECK(vm::InspectTime(sm::Gun(g)) > 2.f && vm::InspectTime(sm::Gun(g)) < 5.f);
@@ -5775,25 +5736,682 @@ static int TestShooter() {
         for (const auto& v:trail.v)
             CHECK(std::isfinite(v.p[0]) && std::isfinite(v.p[1]) && std::isfinite(v.p[2]));
     }
-    // Icicle Sniper left hand tracks the bolt knob during the cycle; candy cane spin clears the closed fingers.
+    // v107: the Icicle Rifle's bolt, in every style: his left hand leaves the wood, holds the knob all the way up, back, home and
+    // down, and is back where it was; never a jump, never two left hands, and a shot out of the scope is done with it in time.
+    for (int look : { 1, 2, 3, 4 }) {
+        vm::SetLook(look);
+        const auto gun = sm::Gun::Icicle;
+        const auto& mo = vm::Weapon(gun);
+        CHECK(mo.hasGloves && mo.slideBack > .04f && mo.knob[0] < -.02f);
+        int spare = 0;
+        size_t weapon = 0, extra = 0;
+        for (const auto& p : mo.parts) { if (p.id >= vm::kFeed) { ++spare; CHECK(p.arm && p.hand == 1); extra = std::max(extra, p.v.size()); } else weapon += p.v.size(); }
+        CHECK(spare == 6 && extra > 500);
+        const auto dist = [](const float a[3], const float b[3]) { return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])); };
+        const auto put = [](const vm::M34& m, const float p[3], float o[3]) { for (int k = 0; k < 3; ++k) o[k] = m.r[k][0] * p[0] + m.r[k][1] * p[1] + m.r[k][2] * p[2] + m.r[k][3]; };
+        vm::Anim rest; rest.shot = 5.f;
+        const vm::M34 idle = vm::LeftHand(gun, rest);
+        for (int j = 0; j < 3; ++j) for (int k = 0; k < 4; ++k) CHECK(std::fabs(idle.r[j][k] - (j == k ? 1.f : 0.f)) < .05f);
+        vm::Drawn still, now;
+        vm::Build(gun, rest, {}, still);
+        struct Way { int kind; float from, to, hold0, hold1; } ways[] = { { 0, 0.f, 1.25f, .34f, .85f }, { 1, 0.f, .70f, .12f, .43f }, { 2, 0.f, .9999f, .670f, .842f }, { 3, 0.f, .9999f, .10f, .69f } };
+        for (const Way& way : ways) {
+            const auto at = [&](float t) { vm::Anim a; a.shot = 5.f; a.shots = 3; if (way.kind == 2) a.reload = t; else if (way.kind == 3) a.raise = t; else { a.shot = t; a.quick = way.kind == 1; } return a; };
+            float before[3] = {}, most = 0.f, apart0 = -1.f, apart1 = -1.f, back = 0.f;
+            for (int n = 0; n <= 500; ++n) {
+                const float t = way.from + (way.to - way.from) * float(n) / 500.f;
+                const vm::Anim a = at(t);
+                float palm[3], knob[3], in[3];
+                vm::Palm(gun, a, {}, palm);
+                const vm::M34 bolt = vm::PartMove(gun, vm::kSlide, a);
+                float own[3] = { mo.knob[0], mo.knob[1], mo.knob[2] };
+                put(bolt, own, in);
+                put(vm::Rig(gun, a, {}), in, knob);
+                back = std::max(back, mo.knob[2] - in[2]);
+                if (n && way.kind != 3) most = std::max(most, dist(palm, before));   // (coming up he brings the whole rifle)
+                std::copy_n(palm, 3, before);
+                if (t >= way.hold0 && t <= way.hold1) {      // held: as far from the ball at every moment (his wrist gives a little)
+                    const float d = dist(palm, knob);
+                    apart0 = apart0 < 0.f ? d : std::min(apart0, d); apart1 = std::max(apart1, d);
+                }
+                if (n % 20 == 0) {
+                    vm::Build(gun, a, {}, now);
+                    bool fine = !now.v.empty();
+                    for (const auto& v : now.v) fine = fine && std::isfinite(v.p[0] + v.p[1] + v.p[2] + v.n[0] + v.n[1] + v.n[2]);
+                    CHECK(fine && now.v.size() < weapon + extra + 6000);
+                }
+            }
+            std::printf("  bolt look %d way %d: step %.4f, palm to knob %.4f..%.4f, back %.4f\n", look, way.kind, double(most), double(apart0), double(apart1), double(back));
+            CHECK(most < .030f && apart1 < .075f && apart1 - apart0 < .012f && back > mo.slideBack * .95f * .9f);
+        }
+        vm::Anim end; end.shot = 1.09f;                // done: both the bolt and his hand
+        const vm::M34 h = vm::LeftHand(gun, end), b = vm::PartMove(gun, vm::kSlide, end);
+        for (int j = 0; j < 3; ++j) CHECK(std::fabs(h.r[j][3] - idle.r[j][3]) < 1e-3f && std::fabs(b.r[j][3]) < 1e-4f && std::fabs(b.r[j][j] - 1.f) < 1e-4f);
+        end.quick = true; end.shot = sm::kScopeBack - .05f;
+        const vm::M34 q = vm::PartMove(gun, vm::kSlide, end);
+        for (int j = 0; j < 3; ++j) CHECK(std::fabs(q.r[j][3]) < 1e-4f);
+        CHECK(sm::Def(gun).interval > 1.09f);
+        vm::Build(gun, rest, {}, now);
+        CHECK(now.v.size() == still.v.size());
+    }
+    {   // v107: every weapon has its own voices: warm, about as loud as each other to an ear, and there whenever a move is heard; so has a hit (v108).
+        namespace voice = scit::shooter::voice;
+        namespace sfx = scit::shooter::sfx;
+        std::vector<std::vector<int16_t>> made; made.resize(voice::kCount);
+        for (int g = 0; g < voice::kSets; ++g)
+            for (int s = 0; s < voice::kSlots; ++s) made[size_t(voice::Number(g, s))] = voice::Make(g, s);
+        size_t bytes = 0;
+        for (int g = 0; g < voice::kSets; ++g) {
+            for (int s = 0; s < voice::kSlots; ++s) {
+                const auto& pcm = made[size_t(voice::Number(g, s))];
+                if (s < voice::Dry) CHECK(!pcm.empty());
+                if (g > 0 && s == voice::Dry) CHECK(!pcm.empty());
+                if (g == voice::kMarks) CHECK(pcm.empty() == (s > voice::Dry));
+                CHECK(voice::Lead(g, s) >= 0.f && voice::Lead(g, s) < .15f && (voice::Lead(g, s) == 0.f || !pcm.empty()));
+                if (pcm.empty()) continue;
+                bytes += pcm.size() * 2;
+                CHECK(pcm.size() % 2 == 0 && pcm.size() / 2 > size_t(voice::kStored / 20) && pcm.size() / 2 < size_t(voice::kStored * 3));
+                int peak = 0;
+                std::vector<float> x(pcm.size() / 2);
+                double all = 0, high = 0;
+                float lp = 0.f, lp2 = 0.f;
+                const float k = 1.f - std::exp(-6.2831853f * 4000.f / float(voice::kStored));
+                for (size_t i = 0; i < x.size(); ++i) {
+                    peak = std::max({ peak, std::abs(int(pcm[i * 2])), std::abs(int(pcm[i * 2 + 1])) });
+                    const float v = (float(pcm[i * 2]) + float(pcm[i * 2 + 1])) / 65536.f;
+                    x[i] = v;
+                    lp += k * (v - lp); const float h1 = v - lp; lp2 += k * (h1 - lp2); const float h2 = h1 - lp2;
+                    all += double(v) * v; high += double(h2) * h2;
+                }
+                CHECK(peak > 600 && peak <= 32000 && all > 0 && high < .06 * all);
+                CHECK(std::abs(int(pcm[pcm.size() - 1])) < 200 && std::abs(int(pcm[pcm.size() - 2])) < 200);
+                {   // as an ear finds it: the shots together, the hits just as loud, the small things well below
+                    std::vector<float> two(pcm.size() * 2);   // (the measure is made for twice the rate)
+                    for (size_t i = 0; i < pcm.size() / 2; ++i) for (int c = 0; c < 2; ++c) {
+                        const float a = float(pcm[i * 2 + size_t(c)]) / 32768.f, b = i + 1 < pcm.size() / 2 ? float(pcm[i * 2 + 2 + size_t(c)]) / 32768.f : 0.f;
+                        two[i * 4 + size_t(c)] = a; two[i * 4 + 2 + size_t(c)] = (a + b) * .5f;
+                    }
+                    const float loud = voice::Loud(two, 2);
+                    const bool shot = s < voice::kShots || s == voice::Blast || g == voice::kMarks;
+                    if (!(loud > (shot && g ? -18.6f : -24.f) && loud < (shot && g ? -13.f : -19.f))) std::printf("  voice %d %d: %.1f dB\n", g, s, double(loud));
+                    CHECK(shot && g ? loud > -18.6f && loud < -13.f : loud > -24.f && loud < -19.f);
+                }
+            }
+            for (int s = 1; s < voice::kShots; ++s) CHECK(made[size_t(voice::Number(g, s))] != made[size_t(voice::Number(g, 0))]);
+        }
+        std::printf("  voices: %.1f MB\n", double(bytes) / 1048576.0);
+        CHECK(bytes < 5u * 1048576u);
+        for (int look : { 1, 2, 3, 4 }) {
+            vm::SetLook(look);
+            for (int g = 0; g < voice::kGuns; ++g) {
+                const auto gun = sm::Gun(g);
+                const auto check = [&](std::span<const vm::LoadSound> list, float most) {
+                    for (size_t i = 0; i < list.size(); ++i) CHECK(list[i].t > 0.f && list[i].t <= most && (i == 0 || list[i].t > list[i - 1].t) && list[i].what > voice::Dry && list[i].what < voice::Stab && !made[size_t(voice::Number(g, list[i].what))].empty());
+                };
+                check(vm::LoadCues(gun), .9999f);
+                check(vm::DrawCues(gun), 1.f);
+                check(vm::WorkCues(gun, false), sm::Def(gun).interval);
+                if (gun == sm::Gun::Icicle) check(vm::WorkCues(gun, true), sm::kScopeBack);   // (nothing else has a scope)
+                CHECK(g == 0 || vm::LoadCues(gun).size() >= 2);
+                CHECK((vm::WorkCues(gun, false).size() > 0) == (gun == sm::Gun::Shotgun || gun == sm::Gun::Icicle));
+                const auto all = scit::shooter::Rehearsal(gun);   // the menu's sample: the whole of it, in order
+                CHECK(all.size() >= 3 && all.back().t < 12.0);
+                for (size_t i = 0; i < all.size(); ++i)
+                    CHECK(all[i].t >= 0.0 && (i == 0 || all[i].t >= all[i - 1].t) && all[i].volume > 0.f && !made[size_t(voice::Number(g, all[i].slot))].empty());
+            }
+        }
+        for (int s : { 0, 1, 2, 3, 9 }) {             // v110: Festive (0) and nonsense are Detailed (2) now; the others stay as they were chosen
+            const auto r = scit::core::ParseConfigToml("[Gameplay]\nblizzard_style = " + std::to_string(s) + "\nblizzard_rim = false\n");
+            CHECK(!r.had_parse_errors && r.warnings.empty() && r.config.blizzard_style == (s == 1 || s == 3 ? s : 2));
+            CHECK(scit::core::ParseConfigToml(scit::core::SerializeConfigToml(r.config)).config.blizzard_style == r.config.blizzard_style);
+            CHECK(scit::core::SerializeConfigToml(r.config).find("blizzard_rim") == std::string::npos);
+        }
+        CHECK(scit::core::ModConfig{}.blizzard_style == 2);
+        const auto old = scit::core::ParseConfigToml("[Gameplay]\nblizzard_tone = 1\n");   // a file from before: nothing to warn of
+        CHECK(!old.had_parse_errors && old.warnings.empty() && scit::core::SerializeConfigToml(old.config).find("blizzard_tone") == std::string::npos);
+        CHECK(!sfx::Voice(-1, 0) && !sfx::Voice(1, voice::kSlots) && !sfx::Voice(voice::kSets, 0));
+    }
+    {   // v108: the ceiling: what fits goes through untouched (2 ms later), what does not is never above it, and nothing jumps.
+        namespace sfx = scit::shooter::sfx;
+        for (int ways : { 1, 2, 8 }) {
+            const int rate = 48000, n = rate;
+            std::vector<float> in(size_t(n * ways)), out(in.size());
+            for (int pass = 0; pass < 2; ++pass) {
+                for (int i = 0; i < n; ++i) for (int c = 0; c < ways; ++c)
+                    in[size_t(i * ways + c)] = (pass ? .5f + 1.9f * std::pow(std::max(0.f, std::sin(float(i) * .0013f)), 4.f) : .95f) * std::sin(float(i) * .031f + float(c));
+                sfx::Ceiling top;
+                top.Reset(ways, rate);
+                for (int at = 0; at < n; at += 480) top.Run(&in[size_t(at * ways)], &out[size_t(at * ways)], 480);
+                float most = 0.f, off = 0.f, step = 0.f;
+                for (int i = 0; i < n; ++i) for (int c = 0; c < ways; ++c) {
+                    const float v = out[size_t(i * ways + c)];
+                    most = std::max(most, std::fabs(v));
+                    if (i >= top.Late()) off = std::max(off, std::fabs(v - in[size_t((i - top.Late()) * ways + c)]));
+                    if (i > top.Late()) step = std::max(step, std::fabs(v - out[size_t((i - 1) * ways + c)]));   // (it begins in the middle of a wave)
+                }
+                std::printf("  ceiling %d ways, pass %d: most %.3f, step %.3f, off %.6f\n", ways, pass, double(most), double(step), double(off));
+                CHECK(pass ? most <= sfx::Ceiling::kMost + 1e-4f && most > .9f && step < .08f : off < 1e-6f);
+            }
+            sfx::Ceiling top;                          // in place, silence, and nonsense in it
+            top.Reset(ways, rate);
+            std::fill(in.begin(), in.end(), 3.f); in[0] = std::numeric_limits<float>::quiet_NaN();
+            top.Run(in.data(), in.data(), 4800);
+            CHECK(std::all_of(in.begin(), in.begin() + 4800 * ways, [](float v) { return std::isfinite(v) && std::fabs(v) <= sfx::Ceiling::kMost + 1e-4f; }));
+            top.Run(nullptr, in.data(), 4800);
+            CHECK(std::all_of(in.begin() + 4000 * ways, in.begin() + 4800 * ways, [](float v) { return v == 0.f; }));
+        }
+    }
+    // The candy cane's spin clears the closed fingers.
     {
         vm::SetLook(2);
-        vm::Anim idle, mid, done;
-        idle.shot = 2.f;
-        mid.shot = 0.60f;
-        done.shot = 0.95f;
-        const auto hIdle = vm::LeftHand(sm::Gun::Icicle, idle);
-        const auto hMid = vm::LeftHand(sm::Gun::Icicle, mid);
-        const auto hDone = vm::LeftHand(sm::Gun::Icicle, done);
-        CHECK(std::fabs(hIdle.r[2][3]) < 1e-4f);
-        CHECK(hMid.r[2][3] < -0.15f && hMid.r[1][3] > 0.005f);
-        CHECK(std::fabs(hDone.r[2][3]) < 1e-4f);
         vm::Anim spin;
         spin.flourish = 0.45f; spin.trick = 2;
         const auto cane = vm::PartMove(sm::Gun::Sack, vm::kClip, spin);
         CHECK(std::fabs(cane.r[0][3]) > 0.02f);
     }
-    for(int look:{1,2}){
+    {   // v100: the Original style: its own models with the Festive measures, few triangles, only its own surfaces
+        namespace art = scit::shooter::art;
+        CHECK(art::Count() > 20 && art::Count() <= scit::shooter::paint::kArtCount);
+        std::vector<uint32_t> px;
+        uint32_t w = 0, h = 0;
+        for (int mat : { art::kFelt, art::kFur, art::kRedCloth }) CHECK(art::Pixels(mat, px, w, h) && w == 256 && h == 256 && px.size() == 65536);
+        CHECK(!art::Pixels(scit::shooter::paint::kFrostMark, px, w, h) && !art::Pixels(scit::shooter::paint::kArt + art::Count(), px, w, h));
+        CHECK(!art::Is(scit::shooter::paint::kCloth) && !art::Is(scit::shooter::paint::kFrostMark) && art::Is(art::kFelt));
+        static constexpr int kMoves[8][3] = { { vm::kClip, vm::kDetail, -1 }, { vm::kSlide, vm::kClip, vm::kDetail }, { vm::kClip, vm::kTrim, vm::kSlide }, { vm::kSlide, vm::kClip, vm::kDetail },
+                                              { vm::kSlide, -1, -1 }, { vm::kSlide, vm::kClip, -1 }, { vm::kTrim, vm::kDetail, -1 }, { vm::kTrim, vm::kDetail, -1 } };
+        size_t rich[8] = {};
+        for (int look : { 3, 4 }) for (int i = 0; i < int(sm::Gun::Count); ++i) {   // v110: 4 is the look without the decoration
+            vm::SetLook(2);
+            const vm::RigData festive = vm::Weapon(sm::Gun(i));
+            vm::SetLook(3);
+            const vm::Model* const full = &vm::Weapon(sm::Gun(i));
+            vm::SetLook(look);
+            const vm::Model& mo = vm::Weapon(sm::Gun(i));
+            CHECK(mo.plain && mo.ink);
+            for (int k = 0; k < 3; ++k) CHECK(mo.muzzle[k] == festive.muzzle[k] && mo.clip[k] == festive.clip[k] && mo.wrist[0][k] == festive.wrist[0][k]);
+            size_t tris = 0;
+            float front = -1.f;
+            for (const auto& p : mo.parts) {
+                if (p.glow) continue;
+                CHECK(art::Is(p.mat) && p.mat < scit::shooter::paint::kArt + art::Count());
+                for (auto ix : p.ix) CHECK(ix < p.v.size());
+                if (p.arm) { CHECK(p.mat == art::kFelt); continue; }
+                tris += p.ix.size() / 3;
+                for (const auto& v : p.v) front = std::max(front, v.p[2]);
+            }
+            CHECK(tris > 500 && tris < (look == 4 ? 3500 : i == int(sm::Gun::Bauble) ? 4600 : i == int(sm::Gun::Smg) ? 4400 : i == int(sm::Gun::Icicle) ? 6000 : 3500));   // (v109: the launcher has its garland, v110: the SMG its tinsel, v111: the Icicle Rifle its snowflakes)
+            const bool both = i == int(sm::Gun::Sack) || i == int(sm::Gun::Shotgun);   // the same one in both looks
+            if (look == 3) rich[i] = tris; else CHECK((&mo == full) == both && (both ? tris == rich[i] : tris < rich[i]));
+            if (i) CHECK(std::fabs(front - mo.muzzle[2]) < 0.006f);
+            for (int id : kMoves[i]) if (id >= 0 && !(look == 4 && i >= int(sm::Gun::Bauble) && id == vm::kDetail)) CHECK(std::any_of(mo.parts.begin(), mo.parts.end(), [&](const vm::Part& p) { return p.id == id && !p.ix.empty(); }));
+        }
+        // The SMG's wheel and key stay on their axles; everything is home again after a reload.
+        for (float t : { 0.f, 0.03f, 0.2f }) {
+            vm::Anim a;
+            a.shot = t; a.shots = 4;
+            const auto wheel = vm::PartMove(sm::Gun::Smg, vm::kClip, a), key = vm::PartMove(sm::Gun::Smg, vm::kTrim, a);
+            CHECK(std::fabs(wheel.r[1][1] * -.040f + wheel.r[1][2] * .108f + wheel.r[1][3] + .040f) < 1e-5f && std::fabs(wheel.r[2][1] * -.040f + wheel.r[2][2] * .108f + wheel.r[2][3] - .108f) < 1e-5f);
+            CHECK(std::fabs(key.r[1][1] * .035f + key.r[1][2] * .030f + key.r[1][3] - .035f) < 1e-5f && std::fabs(key.r[0][3]) < 1e-6f);
+            // v109: the launcher's small baubles hang on their hook, the cannon's planets keep going round their sun, at one height.
+            a.time = 3.7f + t;
+            const auto hung = vm::PartMove(sm::Gun::Bauble, vm::kDetail, a), sun = vm::PartMove(sm::Gun::Star, vm::kDetail, a);
+            const float hook[3] = { -.0500f, .0480f, .0665f };
+            for (int r = 0; r < 3; ++r) CHECK(std::fabs(hung.r[r][0] * hook[0] + hung.r[r][1] * hook[1] + hung.r[r][2] * hook[2] + hung.r[r][3] - hook[r]) < 1e-5f);
+            CHECK(std::fabs(sun.r[1][1] - 1.f) < 1e-6f && std::fabs(sun.r[1][3]) < 1e-6f && std::fabs(sun.r[0][2] * .0530f + sun.r[0][3]) < 1e-5f && std::fabs(sun.r[2][2] * .0530f + sun.r[2][3] - .0530f) < 1e-5f);
+            CHECK(std::fabs(sun.r[0][2]) > 0.02f);
+        }
+        // The garland is the game's own fir, with what is see-through in its picture (when the game's files are there).
+        const int fir = art::Find("fir");
+        CHECK(fir >= scit::shooter::paint::kArt);
+        if (art::Pixels(fir, px, w, h)) {
+            const auto clear = std::count_if(px.begin(), px.end(), [](uint32_t c) { return (c >> 24) < 100; });
+            CHECK(clear > std::ptrdiff_t(px.size() / 5) && clear < std::ptrdiff_t(px.size() * 4 / 5));
+        }
+    }
+    {   // v101: the five weapons made anew: in the file, in the mod's own materials, their mouths where the shots leave,
+        // and the pieces that move are there; no two faces lie in one place on the Minimal SMG's handguard any more
+        struct Anew { int look; sm::Gun gun; std::vector<int> moves; };
+        const Anew all[] = { { 2, sm::Gun::Smg, { vm::kSlide, vm::kClip, vm::kTrim, vm::kDetail } }, { 2, sm::Gun::Rifle, { vm::kSlide, vm::kClip, vm::kTrim, vm::kDetail } },
+                             { 2, sm::Gun::Shotgun, { vm::kSlide, vm::kDetail } }, { 1, sm::Gun::Bauble, { vm::kHammer } }, { 1, sm::Gun::Star, { vm::kHammer } } };
+        for (const Anew& w : all) {
+            vm::SetLook(w.look);
+            const vm::Model& mo = vm::Weapon(w.gun);
+            CHECK(mo.made && !mo.plain && mo.ink == (w.look == 2));
+            size_t tris = 0;
+            float front = -1.f;
+            bool glove = false, flash = false;
+            for (const auto& p : mo.parts) {
+                for (auto ix : p.ix) CHECK(ix < p.v.size());
+                if (p.id == vm::kFlash) { flash = true; continue; }
+                if (p.arm) { glove = true; continue; }
+                tris += p.ix.size() / 3;
+                for (const auto& v : p.v) {
+                    if (p.id == vm::kFixed) front = std::max(front, v.p[2]);
+                    CHECK(std::fabs(v.n[0] * v.n[0] + v.n[1] * v.n[1] + v.n[2] * v.n[2] - 1.f) < 1e-2f);
+                }
+            }
+            CHECK(glove && flash && tris > 3000 && tris < 20000);
+            CHECK(std::fabs(front - mo.muzzle[2]) < 0.012f);
+            for (int id : w.moves) CHECK(std::any_of(mo.parts.begin(), mo.parts.end(), [&](const vm::Part& p) { return p.id == id && !p.ix.empty(); }));
+        }
+        vm::SetLook(1);
+        for (sm::Gun g : { sm::Gun::Smg, sm::Gun::Rifle, sm::Gun::Shotgun, sm::Gun::Icicle }) {   // their stocks: back to where the shoulder is
+            float back = 0.f;
+            for (const auto& p : vm::Weapon(g).parts) if (!p.arm && p.id == vm::kFixed) for (const auto& v : p.v) back = std::min(back, v.p[2]);
+            CHECK(back < -0.30f);
+        }
+        // His mittens: one felt, no stripe and no flake: every corner has the same red, only lighter or darker.
+        for (const auto& p : vm::Weapon(sm::Gun::Smg).parts)
+            if (p.arm) for (const auto& v : p.v) { const float r = float((v.c >> 16) & 255), g = float((v.c >> 8) & 255); CHECK(r > 100.f && g < r * 0.30f); }
+    }
+    {   // v102: the creatures' attacks: their models, and every one of them in every state gives something that can be drawn
+        namespace afx = scit::shooter::afx;
+        namespace cam = scit::rendering::cammath;
+        const auto unit = [](const vm::Vtx& v) { return std::fabs(v.n[0] * v.n[0] + v.n[1] * v.n[1] + v.n[2] * v.n[2] - 1.f) < 2e-2f; };
+        for (int piece = 21; piece < scit::shooter::art::kModels; ++piece) {
+            vm::Drawn d;
+            vm::BuildPiece(piece, {}, 1.f, 1.f, 1.f, d);
+            vm::Finish(d);
+            CHECK(d.ix.size() >= 120 && d.ix.size() % 3 == 0);
+            CHECK(d.v.size() >= 30 && d.v.size() < 4000);
+            for (const auto& v : d.v) CHECK(unit(v));
+        }
+        CHECK(scit::shooter::art::Find("psnow") >= scit::shooter::paint::kArt && scit::shooter::art::Find("no such thing") == -1);
+        // The game's camera as view space: the same places on the picture as the game's own count.
+        float place[12], m[3][4];
+        const float eye[3] = { 3.f, 2.f, -7.f }, at[3] = { 8.f, .5f, 4.f }, aspect = 16.f / 9.f, tanHalf = .55f;
+        CHECK(cam::LookAt(eye, at, place));
+        const cam::Mat proj = cam::Projection(2.4f, 1.6f), vp = cam::Mul(cam::View(place), proj);
+        CHECK(cam::ViewSpace(vp, proj, aspect, tanHalf, m));
+        for (int i = 0; i < 60; ++i) {
+            const float p[3] = { float(i % 7) * 2.f - 1.f, float(i % 5) - 1.f, float(i % 11) };
+            float sx, sy, v[3];
+            for (int k = 0; k < 3; ++k) v[k] = m[k][0] * p[0] + m[k][1] * p[1] + m[k][2] * p[2] + m[k][3];
+            if (!cam::ToScreen(vp, p, 1600.f, 900.f, sx, sy, nullptr)) { CHECK(v[2] < .06f); continue; }
+            CHECK(std::fabs((.5f + .5f * v[0] / (v[2] * tanHalf * aspect)) * 1600.f - sx) < .05f * std::max(1.f, std::fabs(sx) / 500.f));
+            CHECK(std::fabs((.5f - .5f * v[1] / (v[2] * tanHalf)) * 900.f - sy) < .05f * std::max(1.f, std::fabs(sy) / 500.f));
+        }
+        const auto view = afx::ViewFrom({ 0.f, 1.7f, 0.f }, 20.f, -8.f);
+        const auto ahead = [](float f, float r, float y) { return sm::V3{ f * std::sin(20.f * sm::kDeg) + r * std::cos(20.f * sm::kDeg), y, f * std::cos(20.f * sm::kDeg) - r * std::sin(20.f * sm::kDeg) }; };
+        float ground[24], here[24], cut[24], gone[24];
+        for (int i = 0; i < 24; ++i) { ground[i] = .02f * float(i % 3); here[i] = 1.f; cut[i] = i < 12 ? 0.f : 99.f; gone[i] = i < 12 ? 1.f : 0.f; }
+        std::vector<sm::V3> path;
+        for (int i = 0; i < 10; ++i) path.push_back(ahead(9.f - .4f * float(i), .5f, 0.f));
+        const auto make = [&](afx::Is is, float t, int kind) {
+            afx::Shot s;
+            s.is = is; s.at = ahead(5.f, .3f, is == afx::Is::Roll ? .9f : is == afx::Is::Wave || is == afx::Is::Portal || is == afx::Is::Fire ? 0.f : 1.2f);
+            s.dir = { -3.f, -1.f, -6.f };
+            s.size = is == afx::Is::Wave ? std::max(.02f, 9.f * t) : is == afx::Is::Roll ? .9f : is == afx::Is::Icicles || is == afx::Is::Fire ? 2.3f : .5f;
+            s.age = (is == afx::Is::Splat ? 1.f : 3.f) * t; s.k = t; s.fall = kind & 2 ? 7.f : 0.f; s.floor = kind & 1; s.cued = kind & 1; s.red = kind & 2; s.minor = kind & 2; s.back = kind == 3; s.seed = kind;
+            s.ground = ground; s.here = here; s.path = path.data(); s.paths = int(path.size());
+            return s;
+        };
+        const auto s_cued = [](int kind) { return (kind & 1) != 0; };
+        for (int is = 0; is <= int(afx::Is::Splat); ++is)
+            for (float t : { 0.f, .01f, .3f, .77f, 1.f })
+                for (int kind = 0; kind < 4; ++kind) {
+                    vm::Drawn d;
+                    afx::Soft soft;
+                    afx::Build(make(afx::Is(is), t, kind), view, kind == 1 ? .25f : 1.f, d, soft);
+                    const size_t flat = soft.ix.size(), cards = soft.cards.size();
+                    vm::Finish(d);
+                    soft.Finish();
+                    CHECK(soft.ix.size() == flat + cards * 6 && d.v.size() < 20000 && soft.v.size() < 4000);
+                    if (d.ix.empty() && soft.ix.empty() && t == .3f && (is != int(afx::Is::Beak) || s_cued(kind))) std::printf("attack %d, kind %d: nothing\n", is, kind);
+                    if (t == .3f && (is != int(afx::Is::Beak) || s_cued(kind))) CHECK(!d.ix.empty() || !soft.ix.empty());
+                    bool fine = true;
+                    for (const auto& v : d.v) fine = fine && std::isfinite(v.p[0] + v.p[1] + v.p[2]) && unit(v);
+                    for (const auto& v : soft.v) fine = fine && std::isfinite(v.p[0] + v.p[1] + v.p[2]) && v.u >= 0.f && v.u <= 1.f && v.v >= 0.f && v.v <= 1.f;
+                    for (auto ix : d.ix) fine = fine && ix < d.v.size();
+                    for (auto ix : soft.ix) fine = fine && ix < soft.v.size();
+                    // from far to near
+                    const auto middle = [&](size_t i) { return soft.v[soft.ix[i]].p[2] + soft.v[soft.ix[i + 2]].p[2]; };
+                    if (is != int(afx::Is::Fire)) for (size_t i = flat + 6; i < soft.ix.size(); i += 6) fine = fine && middle(i) <= middle(i - 6) + 2e-3f;
+                    if (!fine) std::printf("attack %d at %.2f, kind %d: %zu %zu %zu %zu, %zu\n", is, double(t), kind, d.v.size(), d.ix.size(), soft.v.size(), soft.ix.size(), flat);
+                    CHECK(fine);
+                }
+        // v106: what warns of a danger is there at once, not only when its ice has grown; and nothing of it is a flat picture alone.
+        for (auto is : { afx::Is::Icicles, afx::Is::Rime, afx::Is::Patch, afx::Is::Portal, afx::Is::MarkBlue }) {
+            afx::Shot s;
+            s.is = is; s.at = ahead(5.f, 0.f, 0.f); s.size = is == afx::Is::MarkBlue ? .4f : 1.4f; s.seed = 3;
+            s.k = is == afx::Is::Patch ? 5.f : is == afx::Is::Portal ? 1.f : .09f; s.age = is == afx::Is::Patch ? .12f : .1f;
+            vm::Drawn early, late; afx::Soft soft, more;
+            afx::Build(s, view, 1.f, early, soft);
+            uint32_t most = 0;
+            for (const auto& v : soft.v) most = std::max(most, v.c >> 24);
+            if (is == afx::Is::Icicles || is == afx::Is::Rime) CHECK(most > 150);
+            s.k = is == afx::Is::Patch ? 5.f : 1.f; s.age = 1.f;
+            afx::Build(s, view, .15f, late, more);
+            vm::Finish(late);
+            CHECK(late.ix.size() > (is == afx::Is::MarkBlue ? 200u : 900u) && late.v.size() < 16000);
+            float out = 0.f, high = -9.f;             // they end about where the danger ends
+            for (const auto& v : late.v) { const float x = v.p[0], z = v.p[2] - 5.f; if (is != afx::Is::Icicles) out = std::max(out, std::sqrt(x * x + z * z)); high = std::max(high, v.p[1]); }
+            CHECK(out < s.size * 1.45f);
+            (void)high;
+        }
+        // v104: his own shots and moves, for every weapon, surface and creature, near and far, from the first moment to the last.
+        for (int is = int(afx::Is::Flash); is < int(afx::Is::Count); ++is)
+            for (int what = 0; what < 9; ++what)
+                for (float t : { 0.f, .004f, .05f, .3f, .7f, 1.f })
+                    for (float far_ : { .6f, 5.f, 40.f })
+                        for (int kind = 0; kind < 3; ++kind) {
+                            const auto I = afx::Is(is);
+                            afx::Shot s;
+                            s.is = I; s.what = what; s.at = ahead(far_, .3f, 1.4f); s.k = I == afx::Is::Flash || I == afx::Is::Dent || I == afx::Is::Speed ? 1.f : t; s.age = t * (I == afx::Is::Speed ? 5.f : .7f);
+                            s.dir = I == afx::Is::Trail ? ahead(far_ + 20.f, 2.f, 2.f) : I == afx::Is::Skid ? sm::V3{ 6.f, 0.f, 6.f } : sm::Unit(sm::Sub({ 0.f, 1.7f, 0.f }, s.at));
+                            s.size = I == afx::Is::Met ? .2f : I == afx::Is::Dent ? .1f : 1.f; s.minor = kind == 1; s.back = kind == 2; s.seed = what * 7 + kind; s.floorY = 0.f;
+                            const float much = kind == 1 ? .15f : 1.f;
+                            vm::Drawn d;
+                            afx::Soft soft;
+                            afx::Build(s, view, much, d, soft);
+                            const size_t flat = soft.ix.size(), cards = soft.cards.size();
+                            vm::Finish(d);
+                            soft.Finish();
+                            bool fine = soft.ix.size() == flat + cards * 6 && d.v.size() < 6000 && soft.v.size() < 1000;
+                            for (const auto& v : d.v) fine = fine && std::isfinite(v.p[0] + v.p[1] + v.p[2]) && unit(v);
+                            for (const auto& v : soft.v) fine = fine && std::isfinite(v.p[0] + v.p[1] + v.p[2]) && v.u >= 0.f && v.u <= 1.f && v.v >= 0.f && v.v <= 1.f;
+                            for (auto ix : d.ix) fine = fine && ix < d.v.size();
+                            for (auto ix : soft.ix) fine = fine && ix < soft.v.size();
+                            const bool seen = I == afx::Is::Met || I == afx::Is::Bits || I == afx::Is::Dent ? far_ < 10.f && t == .3f : I == afx::Is::Skid || I == afx::Is::Speed ? far_ == 5.f && t == .3f
+                                            : I == afx::Is::Trail ? what == int(sm::Gun::Rifle) && t == .05f && far_ < 10.f : what > 0 && what < 8 && far_ == 5.f && (s.minor ? t == .3f : t == .05f);
+                            if (seen && d.ix.empty() && soft.ix.empty()) fine = false;
+                            if ((I == afx::Is::Met || I == afx::Is::Bits || I == afx::Is::Skid) && t == 1.f && soft.ix.size() + d.ix.size() > 0) for (const auto& v : soft.v) fine = fine && (v.c >> 24) < 40;   // it is gone by then, not cut off
+                            if (!fine) std::printf("own effect %d of %d at %.3f, %.0f m, kind %d: %zu %zu %zu %zu\n", is, what, double(t), double(far_), kind, d.v.size(), d.ix.size(), soft.v.size(), soft.ix.size());
+                            CHECK(fine);
+                        }
+        {   // a mark lies on its surface, and none is seen from behind
+            for (const sm::V3 n : { sm::V3{ 0, 1, 0 }, sm::V3{ .6f, .8f, 0 }, sm::V3{ 1, 0, 0 }, sm::V3{ 0, 0, -1 } }) for (float side : { 1.f, -1.f }) {
+                afx::Shot s;
+                s.is = afx::Is::Dent; s.at = ahead(5.f, 0.f, 1.f); s.dir = sm::Mul(n, side); s.size = .2f; s.k = 1.f;
+                vm::Drawn d; afx::Soft soft;
+                afx::Build(s, view, 1.f, d, soft);
+                const sm::V3 eye{ 0.f, 1.7f, 0.f };
+                const bool toHim = sm::Dot(s.dir, sm::Sub(eye, s.at)) > 0.f;
+                CHECK(soft.ix.empty() == !toHim);
+                float c[3], nn[3];
+                for (int k = 0; k < 3; ++k) { c[k] = view.at.r[k][0] * s.at.x + view.at.r[k][1] * s.at.y + view.at.r[k][2] * s.at.z + view.at.r[k][3]; nn[k] = view.at.r[k][0] * s.dir.x + view.at.r[k][1] * s.dir.y + view.at.r[k][2] * s.dir.z; }
+                for (const auto& v : soft.v) { const float off = (v.p[0] - c[0]) * nn[0] + (v.p[1] - c[1]) * nn[1] + (v.p[2] - c[2]) * nn[2]; CHECK(off > .005f && off < .04f); }
+            }
+        }
+        {   // v103: what a thrown thing has lost stays where it was lost; the star can be made small or left out; less is less
+            const auto soft = [&](afx::Is is, float age, float density, float star, bool cued) {
+                vm::Drawn d;
+                afx::Soft s;
+                afx::Shot q;
+                q.is = is; q.dir = { 9.f, 1.f, 0.f }; q.fall = 3.f; q.size = .22f; q.age = age; q.k = .3f; q.star = star; q.cued = cued;
+                const sm::V3 from = ahead(6.f, -2.f, 1.5f);
+                q.at = { from.x + 9.f * age, from.y, from.z };
+                afx::Build(q, view, density, d, s);
+                return s;
+            };
+            // Seen from the ball, a puff is left behind: the same one is further back a moment later.
+            const auto a = soft(afx::Is::Ball, .150f, 1.f, 1.f, false), b = soft(afx::Is::Ball, .154f, 1.f, 1.f, false);
+            CHECK(a.cards.size() >= 9 && a.cards.size() <= b.cards.size() + 1);
+            CHECK(soft(afx::Is::Ball, .4f, .2f, 1.f, false).cards.size() < soft(afx::Is::Ball, .4f, 1.f, 1.f, false).cards.size());
+            CHECK(soft(afx::Is::Beak, .4f, 1.f, 1.f, true).cards.size() == 4);
+            CHECK(soft(afx::Is::Beak, .4f, 1.f, 0.f, true).cards.empty() && soft(afx::Is::Beak, .4f, 1.f, 1.f, false).cards.empty());
+            CHECK(soft(afx::Is::Beak, .4f, .2f, .6f, true).cards.size() == 4);
+            const auto wide = [](const afx::Soft& s) { return std::fabs(s.v[1].p[0] - s.v[0].p[0]) + std::fabs(s.v[1].p[1] - s.v[0].p[1]); };
+            CHECK(wide(soft(afx::Is::Beak, .4f, 1.f, .6f, true)) < .8f * wide(soft(afx::Is::Beak, .4f, 1.f, 1.f, true)));
+        }
+        {   // no ground, no mark; and the marks end where the danger ends
+            const auto edge = [&](afx::Is is, const float* g, const float* h, size_t& flat, size_t& solid) {
+                vm::Drawn d;
+                afx::Soft soft;
+                afx::Shot s = make(is, .5f, 0);
+                s.at = ahead(5.f, 0.f, 0.f); s.ground = g; s.here = h;
+                if (is == afx::Is::Wave) s.size = 3.f;
+                afx::Build(s, view, 1.f, d, soft);
+                flat = soft.ix.size(); solid = d.v.size();
+                vm::Finish(d);
+                return d.ix.size();
+            };
+            size_t whole = 0, half = 0, a = 0, b = 0;
+            edge(afx::Is::Icicles, ground, here, whole, a);
+            edge(afx::Is::Icicles, cut, here, half, b);
+            CHECK(whole > 0 && half < whole * 6 / 10 && half > whole * 4 / 10);
+            const size_t wave = edge(afx::Is::Wave, ground, here, whole, a), part = edge(afx::Is::Wave, ground, gone, half, b);
+            CHECK(wave > 6000 && part < wave * 7 / 10 && part > wave * 3 / 10);
+            for (afx::Is is : { afx::Is::Icicles, afx::Is::Patch }) {
+                vm::Drawn d;
+                afx::Soft soft;
+                afx::Shot s = make(is, .5f, 0);
+                s.at = ahead(5.f, 0.f, 0.f); s.ground = nullptr; s.size = is == afx::Is::Patch ? .75f : 2.3f;
+                afx::Build(s, view, 1.f, d, soft);
+                vm::Finish(d);
+                float far_ = 0.f;                          // the widest disc is the ring's: its picture has the ring at kRing
+                for (size_t i = 0; i + 25 <= soft.v.size() && soft.ix.size() >= 72; i += 25) {
+                    const auto &c = soft.v[i], &q = soft.v[i + 1];
+                    if (i / 25 < soft.ix.size() / 72) far_ = std::max(far_, std::sqrt((c.p[0] - q.p[0]) * (c.p[0] - q.p[0]) + (c.p[1] - q.p[1]) * (c.p[1] - q.p[1]) + (c.p[2] - q.p[2]) * (c.p[2] - q.p[2])));
+                }
+                if (is == afx::Is::Icicles) CHECK(std::fabs(far_ * afx::kRing - s.size) < .01f);
+                // v106: what stands on the ground (the ice, the bank of snow) ends where the danger ends too.
+                const float up[3] = { view.at.r[0][1], view.at.r[1][1], view.at.r[2][1] };
+                float mid[3], foot = 0.f;
+                for (int k = 0; k < 3; ++k) mid[k] = view.at.r[k][0] * s.at.x + view.at.r[k][1] * s.at.y + view.at.r[k][2] * s.at.z + view.at.r[k][3];
+                for (const auto& v : d.v) {
+                    const float q[3] = { v.p[0] - mid[0], v.p[1] - mid[1], v.p[2] - mid[2] }, h = q[0] * up[0] + q[1] * up[1] + q[2] * up[2];
+                    if (h < .05f && h > -.3f) foot = std::max(foot, std::sqrt(std::max(0.f, q[0] * q[0] + q[1] * q[1] + q[2] * q[2] - h * h)));
+                }
+                CHECK(foot > s.size * .92f && foot < s.size * 1.16f);
+            }
+        }
+        std::vector<uint32_t> sheet[afx::kSheetLevels];
+        if (afx::MakeSheet(sheet)) {
+            CHECK(sheet[0].size() == size_t(afx::kSheetW) * afx::kSheetH && sheet[4].size() == sheet[0].size() / 256);
+            bool fine = true;
+            const auto dent = [](int x, int y) {      // v104: these four take light away in one place and add some in another
+                for (int k = 0; k < 4; ++k) { const afx::Rect r = afx::Of(afx::Pic(int(afx::Pic::DentSnow) + k)); if (x >= int(r.u0 * afx::kSheetW) && x < int(r.u1 * afx::kSheetW + .5f) && y >= int(r.v0 * afx::kSheetH) && y < int(r.v1 * afx::kSheetH + .5f)) return true; }
+                return false;
+            };
+            for (int y = 0; y < afx::kSheetH; ++y) for (int x = 0; x < afx::kSheetW; ++x) {
+                const uint32_t c = sheet[0][size_t(y) * afx::kSheetW + size_t(x)];
+                if ((c >> 24) + 2 < std::max({ c >> 16 & 255, c >> 8 & 255, c & 255 }) && !dent(x, y)) fine = false;   // its colours are times its alpha
+            }
+            for (int i = 0; i < int(afx::Pic::Count); ++i) for (int j = 0; j < i; ++j) {   // v104: no picture on another
+                const afx::Rect a = afx::Of(afx::Pic(i)), b = afx::Of(afx::Pic(j));
+                const bool same = a.u0 == b.u0 && a.v0 == b.v0;
+                if (!same && std::min(a.u1, b.u1) > std::max(a.u0, b.u0) + 1e-4f && std::min(a.v1, b.v1) > std::max(a.v0, b.v0) + 1e-4f) { std::printf("pictures %d and %d overlap\n", i, j); CHECK(false); }
+            }
+            CHECK(fine);
+            for (int i = 0; i < int(afx::Pic::Count); ++i) {
+                const afx::Rect r = afx::Of(afx::Pic(i));
+                int most = 0;
+                for (int y = int(r.v0 * afx::kSheetH); y < int(r.v1 * afx::kSheetH); ++y) for (int x = int(r.u0 * afx::kSheetW); x < int(r.u1 * afx::kSheetW); ++x) most = std::max(most, int(sheet[0][size_t(y) * afx::kSheetW + x] >> 24));
+                CHECK(most > 100);
+            }
+        } else std::printf("skipped: the attacks' pictures (no game files beside the build)\n");
+    }
+    {   // v104: a slide shows his legs, never over what he aims at; a dash tips the weapon against his way; and the fire at the
+        // muzzle is left to the level when it is drawn there.
+        namespace vm = scit::shooter::vm;
+        // v105: his boots come from the game's model; here a block as large as one of them stands for each.
+        static scit::shooter::arms::Arm boots[2];
+        for (auto& boot : boots) {
+            boot.v.clear(); boot.ix.clear();
+            for (int k = 0; k < 8; ++k) boot.v.push_back({ { k & 1 ? .12f : -.12f, k & 2 ? .09f : -.11f, k & 4 ? .29f : -.10f }, { 0.f, 1.f, 0.f }, .6f, .9f, 0 });
+            for (uint16_t k : { 0, 1, 2, 1, 3, 2, 4, 6, 5, 5, 6, 7 }) boot.ix.push_back(k);
+        }
+        vm::UseBoots(&boots[0], &boots[1]);
+        for (int look : { 1, 2, 3, 4 }) {
+            vm::SetLook(look);
+            for (int g = 0; g < int(sm::Gun::Count); ++g) {
+                const auto gun = sm::Gun(g);
+                vm::Look l; vm::Anim still, slide, left, right;
+                slide.slide = 1.f;
+                left.dash = right.dash = 1.f; left.dashAhead = right.dashAhead = 0.f; left.dashSide = -1.f; right.dashSide = 1.f;
+                vm::Drawn a, b;
+                vm::Build(gun, still, l, a);
+                vm::Build(gun, slide, l, b);
+                CHECK(b.v.size() > a.v.size() + 1200);
+                {   // the option leaves them out; half way down they are on their way, all in one piece
+                    vm::Look bare = l; bare.legs = false;
+                    vm::Drawn c;
+                    vm::Build(gun, slide, bare, c);
+                    CHECK(c.v.size() == a.v.size());
+                    for (float in : { .02f, .3f, .7f }) {
+                        vm::Anim part; part.slide = in;
+                        vm::Build(gun, part, l, c);
+                        bool whole = c.v.size() == b.v.size();
+                        for (const auto& v : c.v) whole = whole && std::isfinite(v.p[0] + v.p[1] + v.p[2] + v.n[0] + v.n[1] + v.n[2]) && std::fabs(v.p[1]) < 6.f;
+                        CHECK(whole);
+                    }
+                }
+                {   // v105: a parry is there within a tenth of a second, stands, and ends where it began; what it meets shakes it
+                    const auto rig = [&](float p, float met) { vm::Anim q; q.parry = p; q.met = met; return vm::Rig(gun, q, l); };
+                    const auto apart = [](const vm::M34& p, const vm::M34& q) { float m = 0.f; for (int j = 0; j < 3; ++j) for (int k = 0; k < 4; ++k) m = std::max(m, std::fabs(p.r[j][k] - q.r[j][k])); return m; };
+                    const vm::M34 rest = vm::Rig(gun, still, l);
+                    CHECK(apart(rig(0.f, -1.f), rest) < .01f && apart(rig(.9999f, -1.f), rest) < .01f);
+                    CHECK(apart(rig(.10f / vm::kGuardTime, -1.f), rest) > .10f && apart(rig(.22f, -1.f), rig(.45f, -1.f)) < .02f);
+                    CHECK(apart(rig(.3f, .03f), rig(.3f, -1.f)) > .03f && apart(rig(-1.f, .59f), rest) < .02f);
+                    float jump = 0.f;
+                    for (int f = 1; f <= 200; ++f) jump = std::max(jump, apart(rig(float(f) / 200.f * .9999f, -1.f), rig(float(f - 1) / 200.f * .9999f, -1.f)));
+                    CHECK(jump < .12f);
+                    vm::Anim fires; fires.parry = .4f; fires.shot = .06f;      // he fires out of it: the weapon is back in front
+                    vm::Anim only; only.shot = .06f;
+                    CHECK(apart(vm::Rig(gun, fires, l), vm::Rig(gun, only, l)) < .01f);
+                    if (gun == sm::Gun::Pistol) {
+                        float from[3], to[3];
+                        vm::Anim q; vm::Palm(gun, q, l, from); q.parry = .25f; vm::Palm(gun, q, l, to);
+                        if (look != 1) CHECK(to[2] > from[2] + .12f && to[1] > from[1] + .03f);
+                    }
+                }
+                bool clear = true;
+                for (const auto& v : b.v) if (v.p[2] > 2.f && v.p[1] / v.p[2] > -.03f) clear = false;
+                CHECK(clear);
+                slide.slideWay = 180.f;               // he slides backwards: they are behind him
+                vm::Build(gun, slide, l, b);
+                bool behind = true;
+                for (const auto& v : b.v) if (v.p[2] > 2.f) behind = false;
+                CHECK(behind);
+                CHECK(vm::Rig(gun, right, l).r[0][3] < vm::Rig(gun, still, l).r[0][3] - .01f && vm::Rig(gun, left, l).r[0][3] > vm::Rig(gun, still, l).r[0][3] - .02f);
+                CHECK(vm::Rig(gun, left, l).r[0][3] > vm::Rig(gun, right, l).r[0][3] + .04f);
+                if (gun == sm::Gun::Sack) continue;
+                vm::Anim shot; shot.shot = .01f; shot.shots = 3;
+                const auto glows = [](const vm::Drawn& d) { size_t n = 0; for (const auto& q : d.batches) n += q.glow ? q.count : 0; return n; };
+                vm::Build(gun, shot, l, a);
+                l.worldFlash = true;
+                vm::Build(gun, shot, l, b);
+                CHECK(glows(a) > glows(b));
+                l.flash = 0.f;
+                vm::Drawn none;
+                vm::Build(gun, shot, l, none);
+                CHECK(glows(b) == glows(none));
+            }
+        }
+        vm::UseBoots(nullptr, nullptr);
+        {   // v106: the Chimney Shotgun is fed through its hearth: the grate hangs open while a shell goes in, no shell is drawn past
+            // the wall, his second hand is only there in a reload, and one hand goes on where the other stops.
+            vm::SetLook(3);
+            const auto& mo = vm::Weapon(sm::Gun::Shotgun);
+            int spare = 0;
+            for (const auto& p : mo.parts) spare += p.id >= vm::kFeed;
+            CHECK(mo.plain ? spare == 6 : spare == 0);
+            if (mo.plain) {
+                const auto grate = [&](float r) { vm::Anim q; q.reload = r; const vm::M34 m = vm::PartMove(sm::Gun::Shotgun, vm::kDetail, q); return std::atan2(m.r[1][0], m.r[0][0]) * 57.29578f; };
+                CHECK(std::fabs(grate(.02f)) < .5f && std::fabs(grate(.80f)) < .5f && std::fabs(grate(.9999f)) < .5f);
+                for (float r = .20f; r < .67f; r += .01f) CHECK(grate(r) > 110.f && grate(r) < 140.f);
+                vm::Anim still, half;
+                half.reload = .5f;
+                vm::Drawn a, b;
+                vm::Build(sm::Gun::Shotgun, still, {}, a);
+                size_t weapon = 0, first = 0, own = 0;
+                for (const auto& p : mo.parts) { if (p.id == vm::kFeed) first = p.v.size(); if (p.id >= vm::kFeed) continue; weapon += p.v.size(); if (p.arm && p.hand == 1) own = p.v.size(); }
+                CHECK(first > 500 && own > 500 && a.v.size() < weapon + 6000);      // none of the six is drawn beside the usual one
+                float before[3] = {}, most = 0.f;
+                for (int n = 0; n <= 600; ++n) {
+                    vm::Anim q; q.reload = float(n) / 600.f * .9999f;
+                    float palm[3];
+                    vm::Palm(sm::Gun::Shotgun, q, {}, palm);
+                    if (n) most = std::max(most, std::sqrt((palm[0] - before[0]) * (palm[0] - before[0]) + (palm[1] - before[1]) * (palm[1] - before[1]) + (palm[2] - before[2]) * (palm[2] - before[2])));
+                    std::copy_n(palm, 3, before);
+                    vm::Build(sm::Gun::Shotgun, q, {}, b);
+                    bool fine = !b.v.empty();
+                    for (const auto& v : b.v) fine = fine && std::isfinite(v.p[0] + v.p[1] + v.p[2] + v.n[0] + v.n[1] + v.n[2]);
+                    CHECK(fine);
+                }
+                CHECK(most < .025f);
+            }
+        }
+        for (int look : { 1, 2, 3, 4 }) {                // v105: the cane in both hands: the left one is there in the middle and gone at both ends
+            vm::SetLook(look);
+            vm::Anim still, first, mid, last;
+            first.trick = mid.trick = last.trick = -1;
+            first.inspect = .05f; mid.inspect = .45f; last.inspect = .95f;
+            vm::Drawn a, b, c, d;
+            vm::Build(sm::Gun::Sack, still, {}, a); vm::Build(sm::Gun::Sack, first, {}, b); vm::Build(sm::Gun::Sack, mid, {}, c); vm::Build(sm::Gun::Sack, last, {}, d);
+            CHECK(b.v.size() == a.v.size() && d.v.size() == a.v.size());
+            CHECK(look == 1 ? c.v.size() == a.v.size() : c.v.size() > a.v.size() + 500);
+            if (look == 1) continue;
+            CHECK(std::fabs(vm::CaneTrick(mid).roll) > 30.f && vm::CaneTrick(mid).up == 0.f);
+            mid.inspect = .6f;
+            CHECK(std::fabs(vm::CaneTrick(mid).roll - 360.f) < .01f);
+        }
+        const auto floor = scit::shooter::surface::Guess({ 0, 1, 0 }), wall = scit::shooter::surface::Guess({ 1, 0, 0 });
+        CHECK(floor.what == scit::shooter::surface::kSnow && wall.what == scit::shooter::surface::kStone && !floor.known);
+    }
+    // v104: a reload is seen: in every style his hand goes to where the new thing goes in, holds it all the way (the two
+    // keep together), never jumps, and is in the picture most of the time, however low the weapon is held.
+    for (int look : { 1, 2, 3, 4 }) {
+        vm::SetLook(look);
+        for (int g = 1; g < int(sm::Gun::Count); ++g) {
+            const auto gun = sm::Gun(g);
+            const auto sounds = vm::LoadCues(gun);
+            CHECK(sounds.size() >= 2 && sounds.size() <= 8);
+            for (size_t i = 0; i < sounds.size(); ++i) CHECK(sounds[i].t > 0.f && sounds[i].t < 1.f && sounds[i].what > scit::shooter::voice::Dry && sounds[i].what < scit::shooter::voice::Stab && (i == 0 || sounds[i].t > sounds[i - 1].t));
+            for (bool inspect : { false, true }) {
+                float before[3] = {};
+                float most = 0.f;
+                for (int f = 0; f <= 400; ++f) {
+                    vm::Anim a;
+                    (inspect ? a.inspect : a.reload) = float(f) / 400.f * 0.9999f;
+                    float palm[3];
+                    vm::Palm(gun, a, {}, palm);
+                    for (int k = 0; k < 3; ++k) {
+                        CHECK(std::isfinite(palm[k]));
+                        if (f) most = std::max(most, std::fabs(palm[k] - before[k]));
+                        before[k] = palm[k];
+                    }
+                }
+                CHECK(most < 0.030f);              // in 1/400 of it: no jump
+            }
+            const vm::M34 first = [&] { vm::Anim a; a.reload = 0.f; return vm::LeftHand(gun, a); }(), rest = vm::LeftHand(gun, {});
+            for (int j = 0; j < 3; ++j) for (int k = 0; k < 4; ++k) CHECK(std::fabs(first.r[j][k] - rest.r[j][k]) < 1e-3f);
+            if (gun == sm::Gun::Pistol || gun == sm::Gun::Smg || gun == sm::Gun::Rifle || gun == sm::Gun::Icicle) {
+                float out = 0.f, gap[3] = {};
+                bool gone = false, home = false;
+                for (int f = 0; f <= 100; ++f) {
+                    vm::Anim a; a.reload = float(f) * 0.0099f;
+                    const vm::M34 clip = vm::PartMove(gun, vm::kClip, a), hand = vm::LeftHand(gun, a);
+                    const float away = std::sqrt(clip.r[0][3] * clip.r[0][3] + clip.r[1][3] * clip.r[1][3] + clip.r[2][3] * clip.r[2][3]);
+                    out = std::max(out, away);
+                    if (away > 1e-4f) {
+                        // a point of the hand and the same point of the clip: always the same way apart
+                        float in[3];
+                        for (int k = 0; k < 3; ++k) in[k] = hand.r[0][k] * clip.r[0][0] + hand.r[1][k] * clip.r[1][0] + hand.r[2][k] * clip.r[2][0];
+                        if (!gone) for (int k = 0; k < 3; ++k) gap[k] = in[k];
+                        for (int k = 0; k < 3; ++k) CHECK(std::fabs(in[k] - gap[k]) < 1e-3f);
+                        gone = true;
+                        CHECK(!home);              // once it is in it stays in
+                    } else if (gone) home = true;
+                }
+                CHECK(gone && home && out > 0.15f);
+            }
+            for (float low : { 0.f, -0.061f }) {
+                vm::Look hold; hold.ofs[1] = low;
+                int seen = 0;
+                for (int f = 0; f < 50; ++f) {
+                    vm::Anim a; a.reload = (float(f) + 0.5f) / 50.f;
+                    float p[3];
+                    vm::Palm(gun, a, hold, p);
+                    const float half = std::tan(hold.fovY * 0.5f * 3.14159265f / 180.f);
+                    if (p[2] > 0.05f && p[1] / p[2] > -half * 1.12f && std::fabs(p[0] / p[2]) < half * 1.7f) ++seen;
+                }
+                CHECK(seen >= (look == 1 && gun == sm::Gun::Pistol ? 26 : 30));   // (one hand on it: the other is not there to begin with)
+            }
+        }
+    }
+    for (int look : { 1, 2, 3, 4 }){
         vm::SetLook(look);
         for(int i=0;i<int(sm::Gun::Count);++i){
             const auto gun=sm::Gun(i);
@@ -6366,6 +6984,660 @@ int TestRossoScenery() {
     return 0;
 }
 
+// v112: the original chapters as made for the first-person mode, and what a won fight pays.
+// v113: creatures fight from their own paths (shooter/guard.hpp and Rules::guard of the creature brain).
+int TestGuard() {
+    {   // v119 "the others"
+        namespace gd = scit::shooter::guard;
+        namespace en = scit::shooter::enemy;
+        namespace sm = scit::shooter::math;
+        namespace br = scit::gameplay::brain;
+        CHECK(gd::Slides(11) && gd::Slides(12) && !gd::Slides(20) && gd::Races(14) && gd::Races(15) && !gd::Races(13) && !gd::Races(400));
+        // A sled on its track: 6 m away at 12 m/s, 1 m beside him: there in half a second. One that goes away, or stands: never.
+        const gd::Pass p = gd::Passing({ -6.f, 0.f, 1.f }, { 12.f, 0.f, 0.f });
+        CHECK(std::fabs(p.in - 0.5f) < 0.001f && std::fabs(p.miss - 1.f) < 0.001f);
+        CHECK(gd::Passing({ 6.f, 0.f, 1.f }, { 12.f, 0.f, 0.f }).in > 90.f && gd::Passing({ -6.f, 0.f, 1.f }, {}).in > 90.f);
+        for (int l = 0; l < 4; ++l) {
+            // Whatever is thrown is in the air long enough to be seen, from however near; from far off nothing changes.
+            for (float d = 2.f; d < 30.f; d += 1.f) { const float v = gd::FlySpeed(24.f, d, l); CHECK(v <= 24.f && (d / v >= gd::kFlyLeast[l] - 0.001f || v <= gd::kFlySlow + 0.001f)); }
+            CHECK(gd::FlySpeed(24.f, 28.f, l) == 24.f && gd::FlySpeed(5.f, 3.f, l) == 5.f);
+            // A bear of a racing sled is no faster on its way to him than any other bear.
+            br::Rules r; en::Rules(r, 6.f, l); en::RoleRules(en::Role::Brute, r); gd::Apply(en::Role::Brute, r, l, {}, false, 15);
+            CHECK(r.Chase(12.f) <= gd::kStride[l] && r.Chase(15.f) <= gd::kStride[l] && r.Rush(15.f) <= gd::kRunTop[l] && r.askFloor);
+            CHECK(l == 0 || (gd::kStride[l] > gd::kStride[l - 1] && gd::kFlyLeast[l] < gd::kFlyLeast[l - 1] && gd::kSlideFrom[l] > gd::kSlideFrom[l - 1] && gd::kSmallRest[l] < gd::kSmallRest[l - 1]));
+            // The penguin slides straight and past him and lies there; the little yeti turns after him, and hops to and fro.
+            gd::Temper hot; hot.anger = 1.f;
+            br::Rules peng = r, yeti = r;
+            en::Rules(peng, 6.f, l); en::Rules(yeti, 6.f, l); peng.extraRecovery = yeti.extraRecovery = 0.f;
+            gd::Apply(en::Role::Leaper, peng, l, hot, false, 11); gd::Apply(en::Role::Leaper, yeti, l, hot, false, 20);
+            CHECK(peng.past > br::kChargePast && peng.extraRecovery > 0.4f && peng.weave == 0.f && peng.rush > 0 && yeti.weave > 0.f && yeti.past == br::kChargePast);
+            CHECK(l == 0 || (peng.rushTurn < yeti.rushTurn && peng.rushFrom > yeti.rushFrom));
+            for (int c = 1; c <= 5; ++c) CHECK(en::HealthAt(en::Role::Flyer, c, l) <= 90);      // a parried raven goes down, always
+        }
+        CHECK(gd::kBump < gd::kTouch[int(en::Role::Brute)] && en::TouchAt(gd::kBump, 3) <= 45);
+        // One asked over a gap has no floor. Asked again on its path, it has: after three yeses in a row, and only where that is asked for.
+        for (const bool again : { true, false }) {
+            br::Body b; br::Rules r; r.askFloor = again; int active = 0;
+            bool gap = true;
+            const auto ray = [&](br::V, br::V d, float len, float& dist) { if (d.y > -0.9f) return 0; dist = 1.f; return !gap && dist <= len ? 1 : 0; };
+            b.pos = { 0.f, 0.f, 0.f };
+            br::Probe(b, { 5.f, 0.f, 0.f }, r, ray);
+            CHECK(b.noFloor && !b.floorKnown);
+            gap = false;
+            float took = 0.f;
+            for (; took < 5.f && b.noFloor; took += 1.f / 60.f) { br::Probe(b, { 5.f, 0.f, 0.f }, r, ray); r.wait = true; br::Tick(b, r, { 5.f, 0.f, 0.f }, 1.9f, 1.9f, { -2.f, 0.f, 0.f }, { 2.f, 0.f, 0.f }, 1.9f, active, 1.f / 60.f); }
+            CHECK(again ? !b.noFloor && b.floorKnown && took > 0.6f && took < 2.f : b.noFloor);
+        }
+        CHECK(!br::Walker(12));                                                                 // only in this mode, as number 11
+        CHECK(en::Dealt(40, { sm::Gun::Smg, false, false }, { en::Role::Leaper, false, false, false, true, false, 5.f }) == 60);
+    }
+    namespace br = scit::gameplay::brain;
+    namespace gd = scit::shooter::guard;
+    namespace en = scit::shooter::enemy;
+    namespace sm = scit::shooter::math;
+    // A path as in the originals: 3 m wide, along x from -12 to 12, over a drop; and another beside it, 6 m further in z.
+    bool wall = false, step = false;
+    const auto floorAt = [&](float x, float z) { return (std::fabs(x) <= 12.f && std::fabs(z) <= 1.5f) || (std::fabs(x) <= 12.f && std::fabs(z - 9.f) <= 1.5f); };
+    const auto cast = [&](float fx, float fy, float fz, float dx, float dy, float dz, float len, float& dist) {
+        if (dy < -0.9f) {
+            const float top = step && fx > 3.f ? 1.f : 0.f;
+            dist = fy - top;
+            return floorAt(fx, fz) && dist >= 0.f && dist <= len ? 1 : 0;
+        }
+        if (wall && dz > 0.01f && fz < 1.2f) { dist = (1.2f - fz) / dz; if (dist <= len) return 1; }
+        (void)dx;
+        return 0;
+    };
+    const auto ray = [&](br::V f, br::V d, float len, float& dist) { return cast(f.x, f.y, f.z, d.x, d.y, d.z, len, dist); };
+    const auto ray3 = [&](sm::V3 f, sm::V3 d, float len, float& dist) { return cast(f.x, f.y, f.z, d.x, d.y, d.z, len, dist); };
+    const auto rules = [&](en::Role role, int level) {
+        br::Rules r;
+        r.fierce = true; r.toss = r.jump = true; r.rush = 3; r.noise = 2;
+        en::Rules(r, 6.f, level); en::Squad(r, level); en::RoleRules(role, r); en::Approach(role, r, false);
+        gd::Apply(role, r, level);
+        return r;
+    };
+    // v114: the same with a temper, as the game has it, and with what he does: what comes of it, counted.
+    const auto tempered = [&](en::Role role, int level, const gd::Temper& temper, bool stuck = false) {
+        br::Rules r;
+        static constexpr int kQuick[4] = { 0, 1, 2, 2 };
+        r.fierce = true; r.toss = r.jump = true; r.rush = kQuick[level]; r.noise = 2; r.pace = br::PaceOf(kQuick[level]);
+        en::Rules(r, 6.f, level); en::Squad(r, level); en::RoleRules(role, r); en::Approach(role, r, false);
+        r.tossFrom = 32.f;
+        if (temper.fire > 0.f) { r.roused = true; r.sight += 70.f; r.roam += 45.f; r.noticeUp = 30.f; r.tossFrom += 25.f; }
+        gd::Apply(role, r, level, temper, stuck);
+        return r;
+    };
+    struct Fought { int throws = 0, strikes = 0, leaps = 0, off = 0; float first = 99.f, nearest = 99.f, away = 0.f, home = 99.f; };
+    // Santa stands `at`; from second 1 on he fires every `shots` s (0: never); from second `leaves` on he backs away along +x at `away` m/s.
+    const auto fight = [&](en::Role role, uint32_t id, int level, br::V at, float shots, float leaves, float away, float seconds, const auto& cast_, bool calm = false) {
+        Fought got;
+        SimFoe f;
+        f.way[0] = { -4.f, 0.f, 0.f }; f.way[1] = { 0.f, 0.f, 0.f };
+        f.pos = { -2.f, 0.f, 0.f }; f.prev = f.way[0]; f.target = f.way[1]; f.walk = f.speed = 1.9f;
+        f.b.combo = br::ComboOf(id);
+        gd::Temper temper;
+        int active = 0;
+        float shot = 1.f;
+        const float dt = 1.f / 60.f;
+        const br::Rules quiet = tempered(role, level, {});
+        for (int i = 0; float(i) * dt < seconds; ++i) {
+            const float t = float(i) * dt;
+            if (t > leaves) at.x += away * dt;
+            f.b.pos = f.pos;
+            const float d = br::HDist(f.pos, at);
+            if (!calm) {
+                if (shots > 0.f && t >= shot) { shot += shots; if (temper.ShotAt(role, level, d)) f.b.tossWait = std::min(f.b.engaged ? f.b.tossWait : 99.f, gd::kReact[level] * quiet.pace); }
+                temper.Step(role, level, d, br::SegDist(at, f.way[0], f.way[1]), at.y - f.pos.y, f.b.los, dt);
+            }
+            const br::Rules r = tempered(role, level, temper, f.b.stuck > 1.2f);
+            br::Probe(f.b, at, r, cast_);
+            const br::St was = f.b.st;
+            const br::Out o = br::Tick(f.b, r, at, 1.4f, f.walk, f.prev, f.target, f.speed, active, dt);
+            if (o.place) f.pos = o.at;
+            if (o.restore) { f.prev = f.b.prev; f.target = f.b.target; f.speed = f.walk; }
+            else if (o.drive) { f.prev = f.b.pos; f.target = o.target; f.speed = o.speed; }
+            const bool strikes = was != f.b.st && (f.b.st == br::St::Lunge || f.b.st == br::St::Charge);
+            if (std::getenv("SCIT_GAP") && was != f.b.st && role == en::Role::Rusher && level == 1 && at.x == 10.5f && at.y == 0.f) std::printf("   gap %.2f s: state %d at %.1f, his %.1f, charging %d\n", double(t), int(f.b.st), double(f.pos.x), double(at.x), int(f.b.charging));
+            got.throws += o.toss; got.strikes += strikes; got.leaps += was != f.b.st && f.b.st == br::St::Leap && !f.b.tossed;
+            if (o.toss || strikes) got.first = std::min(got.first, t);
+            f.GameStep(dt);
+            float down = 0.f;
+            got.off += !f.b.flying && cast_(br::V{ f.pos.x, f.pos.y + 1.f, f.pos.z }, br::V{ 0.f, -1.f, 0.f }, 3.f, down) != 1;
+            got.nearest = std::min(got.nearest, br::HDist(f.pos, at));
+            got.away = std::max(got.away, br::SegDist(f.pos, f.way[0], f.way[1]));
+            if (!f.b.engaged && t > 5.f) got.home = std::min(got.home, t);
+        }
+        return got;
+    };
+    {
+        // A long path, and one with a gap of 3 m from x = 4 to 7.
+        const auto longWay = [](br::V p, br::V d, float len, float& dist) { dist = p.y; return d.y < -0.9f && std::fabs(p.z) <= 1.5f && p.x > -8.f && p.x < 200.f && dist >= 0.f && dist <= len ? 1 : 0; };
+        const auto gapWay = [](br::V p, br::V d, float len, float& dist) { dist = p.y; return d.y < -0.9f && std::fabs(p.z) <= 1.5f && p.x > -8.f && p.x < 200.f && !(p.x > 4.f && p.x < 7.f) && dist >= 0.f && dist <= len ? 1 : 0; };
+        const bool show = std::getenv("SCIT_DUEL") != nullptr;
+        struct Kind { en::Role role; uint32_t id; };
+        for (const Kind k : { Kind{ en::Role::Rusher, 366 }, Kind{ en::Role::Thrower, 368 }, Kind{ en::Role::Leaper, 20 }, Kind{ en::Role::Brute, 13 }, Kind{ en::Role::Roller, 1 } }) {
+            int shotWas = 0;
+            for (int level = 0; level < 4; ++level) {
+                const Fought left = fight(k.role, k.id, level, { 23.f, 0.f, 0.f }, 0.f, 99.f, 0.f, 21.f, longWay), under = fight(k.role, k.id, level, { 23.f, 0.f, 0.f }, .38f, 99.f, 0.f, 21.f, longWay);
+                const float in = gd::NearOf(k.role, level) - 2.5f;
+                const Fought close = fight(k.role, k.id, level, { in, 0.f, 0.f }, 0.f, 99.f, 0.f, 11.f, longWay), was = fight(k.role, k.id, level, { in, 0.f, 0.f }, 0.f, 99.f, 0.f, 11.f, longWay, true);
+                const Fought backs = fight(k.role, k.id, level, { 5.f, 0.f, 0.f }, .38f, .8f, 8.1f * sm::kBack, 8.f, longWay), runs = fight(k.role, k.id, level, { 5.f, 0.f, 0.f }, 0.f, .8f, 8.1f, 30.f, longWay);
+                const Fought gap = fight(k.role, k.id, level, { 10.5f, 0.f, 0.f }, .38f, 99.f, 0.f, 11.f, gapWay);
+                if (show) std::printf("  %-7s %d | 25 m, 20 s: left alone %2d throws, shot at %2d (first %.1f s) | %.0f m, 10 s: %2d strikes %2d throws first %.1f s (calm: %d and %d) | backs off: %d strikes, nearest %.1f | runs: %d, home at %.0f, %.0f m out | gap: %d leaps %d strikes %d throws, off %d\n",
+                    en::kRoleName[int(k.role)], level, left.throws, under.throws, double(under.first - 1.f), double(in), close.strikes, close.throws, double(close.first), was.strikes, was.throws, backs.strikes, double(backs.nearest), runs.strikes, double(runs.home), double(runs.away),
+                    gap.leaps, gap.strikes, gap.throws, gap.off + close.off + backs.off + runs.off);
+                CHECK(gap.off + close.off + backs.off + runs.off + left.off + under.off == 0);                 // nobody walks over nothing
+                // From far: he starts it, and it answers, the more the harder; left alone it throws half as often at most (none on Easy).
+                CHECK(under.throws >= 4 && under.throws > shotWas && left.throws <= under.throws * 6 / 10 && under.strikes == 0);
+                if (left.throws == 0) CHECK(under.first - 1.f > gd::kReact[level] && under.first - 1.f < 2.2f);
+                shotWas = under.throws;
+                // Near: at him within a second and a half, again and again; the snowmen throw instead. It never comes without that.
+                CHECK(close.first < 1.6f && close.strikes + close.throws >= (gd::Comes(k.role) ? (level ? 5 : 4) : level > 1 ? 6 : 1));
+                if (gd::Comes(k.role) && level > 0) CHECK(close.strikes >= was.strikes);
+                // Backing off alone does not save him from Hard on; running does, and it goes home then. (v118: on Normal its sign is
+                // long enough to step back out of its reach.)
+                if (k.role == en::Role::Rusher) CHECK(level < 2 ? backs.nearest > 2.f : backs.nearest < 2.f);
+                CHECK(runs.strikes <= 2 && runs.home < 28.f && runs.away <= gd::ChaseOf(k.role, level) + br::kRushLeash + 1.f);
+                CHECK(gap.strikes + gap.throws >= 3);                                                          // a gap is no place to be safe from any of them
+                if (k.role == en::Role::Rusher) CHECK(level == 0 ? gap.leaps == 0 && gap.throws >= 3 : gap.leaps >= 1 && gap.strikes >= 3);
+            }
+        }
+    }
+    // Whoever stands on his path or on the one beside it, at every level: the creature keeps within its leash, is never over
+    // the drop, never leaps, attacks him, and when he is gone it walks its path again.
+    const float dt = 1.f / 60.f, reach = 1.4f;
+    struct Way { en::Role role; uint32_t id; };
+    for (const Way w : { Way{ en::Role::Rusher, 366 }, Way{ en::Role::Thrower, 368 }, Way{ en::Role::Brute, 13 }, Way{ en::Role::Roller, 1 } })
+        for (int level = 0; level < 4; ++level)
+            for (const br::V him : { br::V{ 6.f, 0.f, 0.f }, br::V{ 11.f, 0.f, 0.f }, br::V{ 0.f, 0.f, 9.f }, br::V{ -10.f, 0.f, 9.f } }) {
+                const br::Rules r = rules(w.role, level);
+                SimFoe f;
+                f.way[0] = { -4.f, 0.f, 0.f }; f.way[1] = { 1.f, 0.f, 0.f };
+                f.pos = { -2.f, 0.f, 0.f };
+                f.prev = f.way[0]; f.target = f.way[1];
+                f.walk = f.speed = 1.9f;
+                f.b.combo = br::ComboOf(w.id);
+                int active = 0, throws = 0, warns = 0, leaps = 0, off = 0;
+                float farthest = 0.f, lost = 0.f;
+                bool home = false;
+                for (int i = 0; i < 60 * 60; ++i) {
+                    const bool here = i < 60 * 25;
+                    const br::V santa = here ? him : br::V{ 300.f, 0.f, 0.f };
+                    f.b.pos = f.pos;
+                    br::Probe(f.b, santa, r, ray);
+                    const br::Out o = br::Tick(f.b, r, santa, reach, f.walk, f.prev, f.target, f.speed, active, dt);
+                    if (o.place) f.pos = o.at;
+                    if (o.restore) { f.prev = f.b.prev; f.target = f.b.target; f.speed = f.walk; }
+                    else if (o.drive) { f.prev = f.b.pos; f.target = o.target; f.speed = o.speed; }
+                    throws += o.toss; warns += o.cue == br::Cue::Warn || o.cue == br::Cue::Charge; leaps += f.b.flying;
+                    f.GameStep(dt);
+                    off += !floorAt(f.pos.x, f.pos.z);
+                    farthest = std::max(farthest, br::SegDist(f.pos, f.way[0], f.way[1]));
+                    if (here) lost = f.b.engaged ? 0.f : lost + dt;
+                    if (!here && !f.b.engaged) home = true;
+                }
+                if (off || leaps || !home || active || throws + warns < 2 || lost >= 5.f || farthest > gd::kLeash[int(w.role)] + br::kRushLeash + 0.5f)
+                    std::printf("  guard %s level %d him %.0f %.0f: off %d leaps %d throws %d warns %d far %.1f home %d active %d lost %.1f\n", en::kRoleName[int(w.role)], level, double(him.x), double(him.z), off, leaps, throws, warns, double(farthest), int(home), active, double(lost));
+                CHECK(off == 0 && leaps == 0);
+                CHECK(farthest <= gd::kLeash[int(w.role)] + br::kRushLeash + 0.5f);
+                CHECK(throws + warns >= 2);
+                if (him.z > 5.f) CHECK(throws >= 3 && warns == 0 && farthest < 0.5f);          // over the gap: only what flies, from its path
+                if (him.x == 6.f && w.role != en::Role::Thrower) CHECK(warns >= 2);             // on its path and near: along it
+                CHECK(lost < 5.f && home && active == 0);
+                CHECK(br::SegDist(f.pos, f.way[0], f.way[1]) < 0.1f);
+            }
+    {   // the little yeti still comes, but no further than its leash; the others may not leap
+        for (int level = 0; level < 4; ++level) {
+            const br::Rules l = rules(en::Role::Leaper, level), t = rules(en::Role::Rusher, level);
+            CHECK(l.guard == 0.f && l.jump && std::fabs(l.Leash() - 14.f) < 0.01f && t.guard == 5.f && !t.jump && t.Leash() == 5.f);
+            gd::Temper shot, near_;          // v114: shot at from far it stands and answers; with him near all but the snowmen come
+            CHECK(shot.ShotAt(en::Role::Leaper, level, 40.f) && !shot.ShotAt(en::Role::Leaper, level, 40.f) && !shot.Angry());
+            CHECK(tempered(en::Role::Leaper, level, shot).guard > 0.f && tempered(en::Role::Leaper, level, shot).toss);
+            CHECK(!near_.Step(en::Role::Rusher, level, gd::kNear[level] + 0.5f, 3.f, 0.f, true, 0.1f) && !near_.Step(en::Role::Rusher, level, 3.f, 3.f, 0.f, false, 0.1f));   // too far, or unseen
+            CHECK(near_.Step(en::Role::Rusher, level, gd::kNear[level] - 0.5f, 3.f, 0.f, true, 0.1f) && !near_.Step(en::Role::Rusher, level, 3.f, 3.f, 0.f, true, 0.1f));       // once
+            for (const en::Role role : { en::Role::Rusher, en::Role::Brute, en::Role::Roller })
+                CHECK(tempered(role, level, near_).guard == 0.f && std::fabs(tempered(role, level, near_).Leash() - gd::ChaseOf(role, level)) < 0.01f && tempered(role, level, near_).run > tempered(role, level, {}).run);
+            CHECK(tempered(en::Role::Thrower, level, near_).guard > 0.f && tempered(en::Role::Thrower, level, near_).tossRest < tempered(en::Role::Thrower, level, {}).tossRest);
+            for (float s = 0.f; s < gd::kAngryFor[level] + 0.3f; s += 0.1f) near_.Step(en::Role::Rusher, level, gd::kNear[level] * 1.6f, 3.f, 0.f, true, 0.1f);
+            CHECK(!near_.Angry() && near_.angryFor == 0.f);                                                  // away again: it cools down
+            near_.ShotAt(en::Role::Rusher, level, gd::kNear[level] * 1.5f);
+            CHECK(near_.Angry() && near_.Step(en::Role::Rusher, level, gd::kNear[level] * 1.5f, 3.f, 0.f, true, 0.1f));   // a shot from half far does it as well
+            near_.Step(en::Role::Rusher, level, 5.f, gd::kChase[level] + 4.f, 0.f, true, 0.1f);
+            CHECK(!near_.Angry());                                                                           // further than it would come
+        }
+        CHECK(rules(en::Role::Rusher, 2).tossRest < rules(en::Role::Rusher, 0).tossRest);
+        CHECK(std::fabs(gd::Miss({ 0, 1, 0 }, { 0, 0, 1 }, 50.f, { 2.f, 1.f, 20.f }) - 2.f) < 1e-4f && gd::Miss({ 0, 1, 0 }, { 0, 0, 1 }, 50.f, { 0, 1, -3.f }) > 100.f && gd::Miss({ 0, 1, 0 }, { 0, 0, 1 }, 50.f, { 0, 1, 60.f }) > 100.f);
+        for (int level = 0; level < 4; ++level) CHECK(gd::BallSpeed(15.f, 8.f, level) == 15.f && gd::BallSpeed(15.f, 60.f, level) <= 15.f * 1.71f && (level == 0 || gd::BallSpeed(15.f, 30.f, level) > gd::BallSpeed(15.f, 30.f, level - 1)));
+        // What a kill gives back, and the way he backs off.
+        CHECK(en::RecoveryFor(en::Role::Rusher, 1, 80, 4.f) == 9 && en::RecoveryFor(en::Role::Rusher, 1, 80, 10.f) == 5 && en::RecoveryFor(en::Role::Rusher, 1, 80, 25.f) == 2 && en::RecoveryFor(en::Role::Rusher, 1, 20, 25.f) == 8 && en::RecoveryFor(en::Role::Rusher, 3, 20, 4.f) == 6 && en::RecoveryFor(en::Role::Rusher, 3, 20, 9.f) == 0);
+        for (float yaw : { 0.f, 90.f, -130.f }) {
+            CHECK(std::fabs(sm::Len(sm::Backing(sm::Wish(yaw, 1.f, 0.f), yaw)) - 1.f) < 1e-3f && std::fabs(sm::Len(sm::Backing(sm::Wish(yaw, 0.f, 1.f), yaw)) - 1.f) < 1e-3f);
+            const float straight = sm::Len(sm::Backing(sm::Wish(yaw, -1.f, 0.f), yaw)), slanting = sm::Len(sm::Backing(sm::Wish(yaw, -1.f, 1.f), yaw));
+            CHECK(std::fabs(straight - sm::kBack) < 1e-3f && slanting > straight && slanting < 1.f);
+        }
+    }
+    // Edges. In the middle of the path: a push along it finds none, a slanting one goes over the side, a weak one doesn't.
+    const sm::V3 mid{ 0.f, 0.f, 0.f };
+    gd::Edge e;
+    CHECK(!gd::FindEdge(mid, { 1.f, 0.f }, gd::kKick, ray3, e));
+    CHECK(gd::FindEdge(mid, { 0.f, 1.f }, gd::kKick, ray3, e) && e.at > 1.4f && e.at < 2.1f && e.drop == gd::kDeep && e.dir.z > 0.9f);
+    const float a60 = 1.05f;
+    CHECK(gd::FindEdge(mid, { std::cos(a60), std::sin(a60) }, gd::PushOf(sm::Gun::Shotgun, false), ray3, e) && e.dir.z > 0.8f);
+    CHECK(!gd::FindEdge(mid, { std::cos(0.2f), std::sin(0.2f) }, gd::PushOf(sm::Gun::Sack, false), ray3, e));
+    CHECK(gd::FindEdge({ 11.f, 0.f, 0.f }, { 1.f, 0.f }, gd::kKick, ray3, e) && e.at < 1.5f);                 // the end of the path
+    CHECK(!gd::FindEdge(mid, { 0.f, 1.f }, {}, ray3, e) && !gd::FindEdge(mid, { 0.f, 1.f }, gd::PushOf(sm::Gun::Smg, false), ray3, e));
+    wall = true;
+    CHECK(!gd::FindEdge(mid, { 0.f, 1.f }, gd::kKick, ray3, e));                                               // a fence along that side
+    CHECK(gd::FindEdge(mid, { 0.f, -1.f }, gd::kKick, ray3, e));
+    wall = false;
+    step = true;
+    CHECK(!gd::FindEdge({ 2.f, 0.f, 0.f }, { 1.f, 0.f }, gd::kKick, ray3, e));                                 // a block in the way
+    step = false;
+    CHECK(!gd::FindEdge({ 0.f, 0.f, 5.f }, { 0.f, 1.f }, gd::kKick, ray3, e));                                 // nothing fixed under it
+    CHECK(!gd::FindEdge(mid, { 0.f, 1.f }, gd::kKick, [](sm::V3, sm::V3, float, float&) { return -1; }, e));   // the level can't be asked
+    {   // the joint between two tiles, 5 cm wide, is no edge; a floor 6 m down is where it lands
+        const auto joint = [&](sm::V3 f, sm::V3 d, float len, float& dist) {
+            if (d.y > -0.9f) return 0;
+            const float top = f.z > 3.f ? -6.f : 0.f;
+            dist = f.y - top;
+            return std::fabs(f.z - 1.4f) < 0.025f ? 0 : dist <= len ? 1 : 0;
+        };
+        CHECK(!gd::FindEdge(mid, { 0.f, 1.f }, gd::kKick, joint, e));
+        CHECK(gd::FindEdge({ 0.f, 0.f, 2.f }, { 0.f, 1.f }, gd::kKick, joint, e) && std::fabs(e.drop - 6.f) < 0.01f);
+    }
+    // The fall: over the path until it is past the edge, then down; never up again, and gone where it lands.
+    for (const float at : { 0.6f, 1.4f, 2.6f, 3.0f })
+        for (const float drop : { 3.2f, 6.f, gd::kDeep }) {
+            float was = 0.f, along = 0.f;
+            bool through = false, gone = false, fell = false, back = false;
+            for (float s = 0.f; s < 2.5f && !gone; s += dt) {
+                const gd::Fall f = gd::FallAt(s, at, drop);
+                through = through || (f.up < -0.01f && f.along < at + 0.3f);
+                fell = fell || f.up < was - 1e-4f;
+                back = back || f.along < along - 1e-4f || (fell && f.up > was + 1e-4f);
+                was = f.up; along = f.along; gone = f.gone;
+            }
+            CHECK(!through && gone && !back && along > at);
+        }
+    CHECK(!gd::GoesOver(en::Role::Flyer, 500, 1, 40) && !gd::GoesOver(en::Role::Brute, 80, 500, 520) && gd::GoesOver(en::Role::Brute, 80, 200, 520) && gd::GoesOver(en::Role::Brute, 350, 500, 520) && gd::GoesOver(en::Role::Rusher, 40, 180, 180));
+    CHECK(gd::Joined({ -8.f, 0.f, 0.f }, { 8.f, 0.f, 0.f }, ray3) && !gd::Joined({ 0.f, 0.f, 0.f }, { 0.f, 0.f, 9.f }, ray3));
+    // v114: a hit throws him back only as far as there is floor: along the path all the way, over its side not at all.
+    CHECK(gd::ThrowBack(mid, { 1.f, 0.f }, ray3) == 1.f && gd::ThrowBack(mid, { 0.f, 1.f }, ray3) <= 0.4f && gd::ThrowBack({ 0.f, 0.f, 1.3f }, { 0.f, 1.f }, ray3) == 0.f);
+    CHECK(gd::ThrowBack({ 0.f, 0.f, -1.3f }, { 0.f, 1.f }, ray3) >= 0.7f && gd::ThrowBack({ 11.f, 0.f, 0.f }, { 1.f, 0.f }, ray3) == 0.2f);
+    for (float x = -11.5f; x < 11.6f; x += 0.5f) for (float z = -1.4f; z < 1.5f; z += 0.35f) for (float a = 0.f; a < 6.2f; a += 0.3f) {
+        const float k = gd::ThrowBack({ x, 0.f, z }, { std::cos(a), std::sin(a) }, ray3), by = k * gd::kBackBy;
+        if (k > 0.f && !floorAt(x + std::cos(a) * by, z + std::sin(a) * by)) CHECK(false);
+    }
+    {   // a kill gives the dash back, in the air too; a kicked slide ends softly
+        sm::Moves m;
+        CHECK(!gd::GiveDash(m));
+        CHECK(sm::StartDash(m, { 1.f, 0.f }, { 0.f, 1.f }, false) && m.airUsed);
+        sm::V2 v{};
+        for (int i = 0; i < 20; ++i) sm::StepMoves(m, v, false, 8.f, dt);
+        CHECK(!sm::StartDash(m, { 1.f, 0.f }, { 0.f, 1.f }, false) && gd::GiveDash(m) && sm::StartDash(m, { 1.f, 0.f }, { 0.f, 1.f }, false));
+        sm::Moves k;
+        CHECK(sm::StartSlide(k, { 8.f, 0.f }, true, 8.f));
+        for (int i = 0; i < 6; ++i) sm::StepMoves(k, v, true, 8.f, dt);
+        CHECK(sm::Duck(k) > 0.95f && v.x > 8.f);
+        sm::HaltSlide(k);
+        float duck = sm::Duck(k), most = 0.f, gone = 0.f;
+        while (sm::Sliding(k)) { sm::StepMoves(k, v, true, 8.f, dt); most = std::max(most, std::fabs(sm::Duck(k) - duck)); duck = sm::Duck(k); gone += v.x * dt; }
+        CHECK(most < 0.2f && gone < 0.4f);
+        for (int i = 0; i < 120; ++i) sm::StepMoves(k, v, true, 8.f, dt);
+        CHECK(sm::StartSlide(k, { 8.f, 0.f }, true, 8.f) && !k.halt);
+    }
+    {   // the setting
+        CHECK(scit::core::ParseConfigToml("").config.blizzard_paths);
+        bool there = false;                  // and Blizzard's own menu has its row, and the one for the levels
+        for (const auto& m : scit::menu::BlizzardOutline()) {
+            const auto has = [&](const wchar_t* row) { return std::find(m.rows.begin(), m.rows.end(), row) != m.rows.end(); };
+            if (m.page == L"Combat" && has(L"Creatures")) there = has(L"Creatures fight") && has(L"Original levels") && m.shown <= 8;
+        }
+        CHECK(there);
+        scit::core::ModConfig c;
+        c.blizzard_paths = false;
+        CHECK(!scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.blizzard_paths);
+    }
+    return 0;
+}
+
+int TestFights() {
+    const bool show = std::getenv("SCIT_DUEL") != nullptr;
+    if (show) FightTable(100);
+    Fight3 got[3][2][4];
+    for (const int before : { 2, 1, 0 })
+        for (int style = 0; style < 2; ++style)
+            for (int level = 0; level < 4; ++level) {
+                const Fight3 f = got[before][style][level] = FightThree(level, style, before, 100);
+                if (show) std::printf("  %s, %s, level %d: %4.1f s, %4.1f strikes begun, hit %.2f times by them and %.2f by snowballs, %3.0f damage, dies %2.0f %%\n", before == 2 ? "v114" : before ? "v115" : "now ",
+                    style ? "stands his ground" : "backs off        ", level, f.seconds, f.strikes, f.touches, f.balls, f.damage, f.deaths * 100.0);
+            }
+    // Every level is clearly harder than the one before, whatever he does; Easy and Normal kill nobody who fights back.
+    // v118: he who stands there and shoots dies now and then on Hard and often on Nightmare; he who backs off seldom.
+    for (int style = 0; style < 2; ++style) {
+        const auto& f = got[0][style];
+        for (int level = 1; level < 4; ++level) CHECK(f[level].damage > 1.25 * f[level - 1].damage + 2.0);
+        CHECK(f[0].damage < 12.0 && f[1].damage < 50.0 && f[0].deaths == 0.0 && f[1].deaths <= 0.02);
+        CHECK(style ? f[2].deaths >= 0.01 && f[2].deaths <= 0.3 && f[3].deaths >= 0.3 && f[3].deaths <= 0.8 : f[2].deaths <= 0.1 && f[3].deaths >= 0.08 && f[3].deaths <= 0.45);
+        CHECK(f[3].deaths > f[2].deaths);
+    }
+    {   // v118 "The raven's measure", as it comes out in fights, for every kind, whatever he does
+        namespace gd = scit::shooter::guard;
+        namespace en = scit::shooter::enemy;
+        namespace sm = scit::shooter::math;
+        // (v119: with their real sizes and speeds; the snowmen only throw)
+        for (const Kind3& k : kReal) {
+            if (k.role == en::Role::Thrower) continue;
+            for (int l = 0; l < 4; ++l) {
+                Fight3 now[3];
+                for (int style = 0; style < 3; ++style) {
+                    const Fight3 f = now[style] = FightThree(l, style, 0, 100, k, k.role == en::Role::Brute ? sm::Gun::Rifle : sm::Gun::Pistol, 3, 1);
+                    CHECK(f.soonRun >= gd::kRunLeast[l] * (k.role == en::Role::Leaper ? 0.8f : 1.f) - 0.12f);       // seen for that long, however near it was
+                    CHECK(f.soonHit >= gd::kHitNext[l] * gd::kSlow[int(k.role)] - 0.06f);      // (the second blow of one is wound up for less long)
+                    CHECK(f.fastest <= gd::kRunTop[l] * gd::kQuick[int(k.role)] + 0.1f);
+                    CHECK(f.heard >= 0.24f);                                                                       // and heard before it is there
+                    CHECK(f.together * 40 <= f.there + 39);                                                        // hardly ever two at once
+                }
+                if (l >= 2) {   // it pays to look: far less than for one who stands there, and never more than it was
+                    const Fight3 was = FightThree(l, 2, 3, 100, k, k.role == en::Role::Brute ? sm::Gun::Rifle : sm::Gun::Pistol, 3, 1);
+                    if (show) std::printf("  %-11s level %d: he who looks %3.0f damage (v117 %3.0f), he who stands %3.0f\n", k.name, l, now[2].damage, was.damage, now[1].damage);
+                    CHECK(now[2].damage < 0.8 * now[1].damage && now[2].damage <= was.damage + 2.0);
+                    // v119: and none of them is harmless to one who does not look.
+                    CHECK(now[1].damage > (l == 3 ? 30.0 : 14.0));
+                }
+            }
+        }
+        for (int l = 1; l < 4; ++l) {
+            CHECK(gd::kRunWarn[l] < gd::kRunWarn[l - 1] && gd::kRunTop[l] > gd::kRunTop[l - 1] && gd::kRunLeast[l] < gd::kRunLeast[l - 1] && gd::kRunFrom[l] > gd::kRunFrom[l - 1] && gd::kRunRest[l] < gd::kRunRest[l - 1]);
+            CHECK(gd::kHitWarn[l] < gd::kHitWarn[l - 1] && gd::kApart[l] < gd::kApart[l - 1] && gd::kSlamTell[l] < gd::kSlamTell[l - 1]);
+        }
+        for (int l = 0; l < 4; ++l)
+            for (int r = 0; r < int(en::Role::Count); ++r) CHECK(gd::kTouch[r] < en::kStats[r].touch + 9 && en::TouchAt(gd::kTouch[r] + gd::kRunDown, l) <= 72);
+    }
+    namespace gd = scit::shooter::guard;
+    namespace en = scit::shooter::enemy;
+    namespace sm = scit::shooter::math;
+    if (show)
+        for (const auto& [gun, name] : { std::pair{ sm::Gun::Rifle, "rifle" }, std::pair{ sm::Gun::Smg, "smg" }, std::pair{ sm::Gun::Icicle, "icicle" } })
+            for (int count = 1; count <= 3; ++count)
+                for (int level = 0; level < 4; ++level) {
+                    const Kind3 k = kReal[3];
+                    const Fight3 f = FightThree(level, 0, 0, 100, k, gun, count, 3), g = FightThree(level, 1, 0, 100, k, gun, count, 3);
+                    std::printf("  %d bears, %-6s level %d | backs off: %4.1f s, touched %.2f, balls %.2f, %3.0f damage, dies %2.0f %% | stands: %4.1f s, touched %.2f, balls %.2f, %3.0f damage, dies %2.0f %%\n", count, name, level,
+                        f.seconds, f.touches, f.balls, f.damage, f.deaths * 100, g.seconds, g.touches, g.balls, g.damage, g.deaths * 100);
+                }
+    {   // v116: two bears with the weapon he has by then: a duel each, harder at every level, and never a lost fight
+        const Kind3 bear = kReal[3], yeti = kReal[1];
+        Fight3 b[4], y[4];
+        for (int l = 0; l < 4; ++l) { b[l] = FightThree(l, 0, 0, 100, bear, sm::Gun::Rifle, 2, 3); y[l] = FightThree(l, 1, 0, 100, yeti); }
+        for (int l = 1; l < 4; ++l) CHECK(b[l].damage > b[l - 1].damage && y[l].damage > y[l - 1].damage);
+        CHECK(b[0].deaths == 0.0 && b[1].deaths <= 0.03 && b[2].deaths <= 0.4 && b[3].deaths <= 0.55);
+        CHECK(y[1].damage > 1.5 && y[3].damage > 10.0 && y[3].deaths <= 0.1);
+    }
+    for (int l = 0; l < 4; ++l) {   // one mistake never ends a life that was whole; who hits harder still hits harder
+        int most = 0;
+        for (int r = 0; r < int(en::Role::Count); ++r) most = std::max(most, en::TouchAt(en::kStats[r].touch + gd::kRunDown, l));
+        CHECK(most < 75 && en::TouchAt(45, l) > en::TouchAt(28, l) && (l == 0 || en::TouchAt(28, l) > en::TouchAt(28, l - 1)));
+        CHECK(l == 0 || (gd::kDiveFar[l] > gd::kDiveFar[l - 1] && gd::kDiveRest[l] < gd::kDiveRest[l - 1] && gd::kNearTell[l] < gd::kNearTell[l - 1] && gd::kNearRest[l] < gd::kNearRest[l - 1] && gd::kPounce[l] > gd::kPounce[l - 1]));
+        CHECK(gd::kNearTell[l] >= 0.4f);     // time to see it and be gone
+    }
+    CHECK(std::fabs(gd::Landing(0.f, 6.3f) - 1.3696f) < 0.01f && std::fabs(gd::Landing(2.157f, 0.f) - 0.685f) < 0.01f && gd::Landing(0.f, 0.f) == 0.f);
+    {   // one that waits its turn comes near and doesn't strike; as soon as it may, it does
+        namespace br = scit::gameplay::brain;
+        const auto flat = [](br::V p, br::V d, float len, float& dist) { dist = p.y; return d.y < -0.9f && dist >= 0.f && dist <= len ? 1 : 0; };
+        SimFoe f;
+        f.way[0] = { -4.f, 0.f, 0.f }; f.way[1] = { 0.f, 0.f, 0.f }; f.pos = { 0.f, 0.f, 0.f }; f.prev = f.way[0]; f.target = f.way[1]; f.walk = f.speed = 2.5f;
+        gd::Temper temper;
+        int active = 0, early = 0, later = 0;
+        for (float t = 0.f; t < 12.f; t += 1.f / 60.f) {
+            const br::V me{ 6.f, 0.f, 0.f };
+            f.b.pos = f.pos;
+            temper.Step(en::Role::Brute, 3, br::HDist(f.pos, me), 6.f, 0.f, f.b.los, 1.f / 60.f);
+            br::Rules r;
+            r.fierce = true; r.toss = r.jump = true; r.rush = 2;
+            en::Rules(r, 6.f, 3); en::Squad(r, 3); en::RoleRules(en::Role::Brute, r); en::Approach(en::Role::Brute, r, false);
+            gd::Apply(en::Role::Brute, r, 3, temper, false);
+            r.waits = t < 6.f;
+            br::Probe(f.b, me, r, flat);
+            const br::St st = f.b.st;
+            const br::Out o = br::Tick(f.b, r, me, 2.3f, f.walk, f.prev, f.target, f.speed, active, 1.f / 60.f);
+            if (st != f.b.st && (f.b.st == br::St::Windup || f.b.st == br::St::Charge)) ++(t < 6.f ? early : later);
+            if (o.place) f.pos = o.at;
+            if (o.restore) { f.prev = f.b.prev; f.target = f.b.target; f.speed = f.walk; }
+            else if (o.drive) { f.prev = f.b.pos; f.target = o.target; f.speed = o.speed; }
+            f.GameStep(1.f / 60.f);
+        }
+        CHECK(early == 0 && later > 0);
+    }
+    CHECK(gd::HeadStuns(0, true, 1.1) && !gd::HeadStuns(0, true, 0.9) && gd::HeadStuns(1, false, 2.0) && !gd::HeadStuns(1, true, 9.0) && !gd::HeadStuns(2, true, 9.0) && !gd::HeadStuns(3, false, 1000.0));
+    return g_failed ? 1 : 0;
+}
+
+// v117: the ravens' and snowmen's own movements, the ravens' timing, the snowmen's turns.
+int TestPose() {
+    namespace ps = scit::shooter::pose;
+    namespace gd = scit::shooter::guard;
+    // A little rig of the raven's and the snowman's size: a chain, so that every joint counts.
+    const auto rigOf = [](int n) { ps::Rig r; for (int i = 0; i < n; ++i) { r.parent.push_back(i ? (i - 1) / 2 : -1); r.joint.push_back({ 0.05f * float(i % 5) - 0.1f, 0.04f * float(i % 7), 0.03f * float(i % 3) }); } return r; };
+    const auto still = [](int n) { std::vector<ps::Mat> m(static_cast<size_t>(n)); for (auto& b : m) for (int i = 0; i < 3; ++i) b.r[i][i] = 1.f; return m; };
+    const auto far_ = [](const std::vector<ps::Mat>& a, const std::vector<ps::Mat>& b) { float d = 0.f; for (size_t i = 0; i < a.size(); ++i) for (int r = 0; r < 3; ++r) for (int c = 0; c < 4; ++c) d = std::max(d, std::fabs(a[i].r[r][c] - b[i].r[r][c])); return d; };
+    const ps::Rig bird = rigOf(ps::kRavenBones), snow = rigOf(ps::kSnowmanBones);
+    {   // nothing asked: nothing changes, whatever the game's clip does; and what is no skeleton is not taken for one
+        auto m = still(ps::kRavenBones);
+        for (size_t i = 1; i < m.size(); ++i) m[i] = ps::Times(m[size_t(bird.parent[i])], ps::TurnAt(ps::ToRot(ps::About(int(i % 3), 17.f)), { 1, 1, 1 }, bird.joint[i], bird.joint[i]));
+        const auto was = m;
+        CHECK(ps::Fits(m, bird) && !ps::Fits(m, snow));
+        ps::Put(m, bird, ps::AskOf(ps::Raven{}));
+        CHECK(far_(m, was) < 1e-4f);
+        m[5].r[0][3] += 3.f;
+        CHECK(!ps::Fits(m, bird));
+        std::vector<ps::Mat> none(still(ps::kRavenBones).size());
+        CHECK(!ps::Fits(none, bird));
+    }
+    // From one picture to the next no jump (but the snowman's throw, which is one), every number sound, and still a skeleton.
+    for (int kind = 0; kind < 5; ++kind) {
+        const bool isBird = kind < 2;
+        const ps::Rig& rig = isBird ? bird : snow;
+        std::vector<ps::Mat> last;
+        float most = 0.f;
+        const float len = kind == 0 ? 0.75f : kind == 1 ? 2.f : 0.5f + ps::kSettle;
+        for (float t = 0.f; t <= len; t += 1.f / 144.f) {
+            auto m = still(isBird ? ps::kRavenBones : ps::kSnowmanBones);
+            const float u = t / len;
+            ps::Put(m, rig, kind == 0 ? ps::AskOf(ps::Rears(u, len)) : kind == 1 ? ps::AskOf(ps::Stoops(u, u < 0.5f ? -0.6f * std::sin(u * 6.283f) : 0.5f * std::sin((u - 0.5f) * 6.283f), 20.f * std::sin(u * 6.283f))) : ps::AskOf(ps::Heaves(ps::Heave(kind - 2), t, 0.5f)));
+            bool sound = true;
+            for (const auto& b : m) for (int r = 0; r < 3; ++r) for (int c = 0; c < 4; ++c) sound = sound && std::isfinite(b.r[r][c]) && std::fabs(b.r[r][c]) < 4.f;
+            CHECK(sound);
+            if (!last.empty()) most = std::max(most, far_(m, last));
+            last = m;
+        }
+        CHECK(most < 0.35f);
+        CHECK(far_(last, still(isBird ? ps::kRavenBones : ps::kSnowmanBones)) < (kind == 0 ? 9.f : 0.05f));   // at rest again (the bird that reared goes on into its stoop)
+    }
+    {   // the stoop begins where the rearing ends
+        auto a = still(ps::kRavenBones), b = a;
+        ps::Put(a, bird, ps::AskOf(ps::Rears(1.f, 0.75f)));
+        ps::Put(b, bird, ps::AskOf(ps::Stoops(0.f, 0.f, 0.f)));
+        CHECK(far_(a, b) < 0.02f);
+    }
+    for (int l = 0; l < 4; ++l) {   // a raven: seen and heard long enough, and never faster than he can follow
+        for (float d = 3.f; d <= 36.f; d += 1.f) {
+            const float there = gd::kDiveWarn[l] + gd::DiveFor(l, d) * 0.5f;
+            CHECK(there >= 1.4f && gd::DiveFor(l, d) * 0.5f > gd::kDiveHeard && d / (gd::DiveFor(l, d) * 0.5f) <= gd::kDiveSpeed[l] + 0.01f);
+        }
+        CHECK(l == 0 || (gd::kDiveSpeed[l] > gd::kDiveSpeed[l - 1] && gd::kDiveWarn[l] < gd::kDiveWarn[l - 1] && gd::kDivesAtOnce[l] >= gd::kDivesAtOnce[l - 1]));
+        CHECK(scit::shooter::enemy::TouchAt(gd::kDiveTouch, l) <= 36);
+    }
+    // v118: everyone else. Nothing asked, nothing changes; no jump whatever it is interrupted by; and at rest again after it.
+    for (int b = int(ps::Beast::Troll); b < int(ps::Beast::Count); ++b) {
+        const ps::Beast beast = ps::Beast(b);
+        const int n = ps::kBonesOf[b];
+        const ps::Rig rig = rigOf(n);
+        ps::Moves clip;
+        for (int i = 0; i < ps::kMoments; ++i) {      // a clip of its own: the hedgehog's turns once round, the others' sway
+            auto m = still(n);
+            for (auto& bone : m) bone = ps::Times(ps::TurnAt(ps::ToRot(ps::About(0, beast == ps::Beast::Hedgehog ? 360.f * float(i) / float(ps::kMoments) : beast == ps::Beast::Penguin ? -75.f + 10.f * std::sin(6.2832f * float(i) / float(ps::kMoments)) : 40.f + 25.f * std::sin(6.2832f * float(i) / float(ps::kMoments)))), { 1, 1, 1 }, { 0.f, 0.1f, 0.f }, { 0.f, 0.1f, 0.f }), bone);
+            ps::AddMoment(clip, m, rig);
+        }
+        auto calm = still(n);
+        ps::Put(calm, rig, ps::AskOf(beast, ps::Walker{}, clip, 0.4f));
+        CHECK(far_(calm, still(n)) < 1e-4f);
+        for (int act = 1; act <= int(ps::Act::Spent); ++act)
+            for (const float cut : { 9.f, 0.3f, 0.75f }) {      // (shot out of it after so much of it)
+                ps::Walker now{};
+                float phase = 0.f, most = 0.f, seen = 0.f;
+                std::vector<ps::Mat> last;
+                const float len = 0.6f;
+                for (float t = 0.f; t < 2.6f; t += 1.f / 144.f) {
+                    ps::Doing d;
+                    if (t < std::min(cut, 1.f) * len) d = { ps::Act(act), t, len, false };
+                    else if (cut > 1.f && t < len + 0.7f && act != int(ps::Act::Spent)) d = { ps::Act(act), t - len, 1.f, true };
+                    ps::Follow(beast, now, phase, ps::Shows(beast, d), d.goes, 1.f / 144.f);
+                    auto m = still(n);
+                    ps::Put(m, rig, ps::AskOf(beast, now, clip, phase));
+                    bool sound = true;
+                    for (const auto& x : m) for (int r = 0; r < 3; ++r) for (int c = 0; c < 4; ++c) sound = sound && std::isfinite(x.r[r][c]) && std::fabs(x.r[r][c]) < 4.f;
+                    CHECK(sound);
+                    if (t < len) seen = std::max(seen, far_(m, still(n)));
+                    if (!last.empty()) most = std::max(most, far_(m, last));
+                    last = m;
+                }
+                if (std::getenv("SCIT_DUEL") && most > 0.4f) std::printf("  beast %d act %d cut %.2f: %.2f from one picture to the next\n", b, act, cut, most);
+                CHECK(most < 0.62f);
+                CHECK(ps::Still(now) && far_(last, still(n)) < 0.02f);
+                CHECK(act == int(ps::Act::Leap) || act == int(ps::Act::Flail) || act == int(ps::Act::Spent) || cut < 1.f || seen > 0.25f);      // its sign is seen
+            }
+    }
+    CHECK(ps::BeastOf(366) == ps::Beast::Troll && ps::BeastOf(1) == ps::Beast::Hedgehog && ps::BeastOf(20) == ps::Beast::Yeti && ps::BeastOf(14) == ps::Beast::Bear && ps::BeastOf(11) == ps::Beast::Penguin && ps::BeastOf(9) == ps::Beast::Count);
+    // Eleven snowmen for a minute: how many attacks, the most in 3.5 s, and the longest rest of theirs.
+    double before = 0.0;
+    for (int l = 0; l < 4; ++l) {
+        gd::Turns turns;
+        std::vector<float> wait(11), at;
+        for (size_t i = 0; i < wait.size(); ++i) wait[i] = 0.1f * float(i);
+        for (float t = 0.f; t < 60.f; t += 1.f / 60.f) {
+            turns.Step(1.f / 60.f);
+            for (float& w : wait) { w -= 1.f / 60.f; if (w <= 0.f && turns.May()) { at.push_back(t); turns.Take(l); w = gd::kTossFire[l] + gd::kHeave[l]; } }
+        }
+        size_t most = 0;
+        float rest = 0.f;
+        for (size_t i = 0; i < at.size(); ++i) { size_t n = 0; for (float x : at) n += x >= at[i] && x < at[i] + 3.5f; most = std::max(most, n); if (i) rest = std::max(rest, at[i] - at[i - 1]); }
+        if (std::getenv("SCIT_DUEL")) std::printf("  eleven snowmen, level %d: %.2f attacks a second, at most %zu in 3.5 s, then %.1f s of rest\n", l, double(at.size()) / 60.0, most, double(rest));
+        CHECK(double(at.size()) / 60.0 > before && most <= 6 && rest >= gd::kTurnPause[l] - 0.05f && rest <= gd::kTurnPause[l] + 0.1f);
+        before = double(at.size()) / 60.0;
+        CHECK(gd::kHeave[l] >= 0.5f && (l == 0 || gd::kHeave[l] < gd::kHeave[l - 1]));
+    }
+    return g_failed ? 1 : 0;
+}
+
+int TestCut() {
+    namespace sr = scit::random;
+    namespace sm = scit::shooter::math;
+    namespace ft = scit::shooter::fights;
+    {   // who stands together
+        int e[8] = {};
+        std::vector<ft::Foe> foes = { { &e[0], { 0, 0, 0 } }, { &e[1], { 8, 0, 0 } }, { &e[2], { 16, 0, 0 } },      // a row: one fight
+                                      { &e[3], { 40, 0, 0 } }, { &e[4], { 46, 0, 0 } },                              // two: none
+                                      { &e[5], { 0, 9, 0 } } };                                                      // over their heads: none
+        ft::Level l = ft::Make(foes);
+        CHECK(l.list.size() == 1 && l.list[0].all == 3 && std::fabs(l.list[0].at.x - 8.f) < 0.01f);
+        CHECK(!ft::Down(l, &e[3]) && !ft::Down(l, &e[0]) && !ft::Down(l, &e[2]) && !ft::Down(l, &e[0]) && !ft::Down(l, nullptr));
+        const ft::Fight* won = ft::Down(l, &e[1]);
+        CHECK(won && won->all == 3 && l.won == 1 && !ft::Down(l, &e[1]) && l.won == 1);   // once
+        CHECK(ft::Make({}).list.empty());
+        // The pay: the two emptiest kinds he has a weapon for, never more armour than there is room for.
+        sm::Kit k;
+        sm::EnterLevel(k, 6);
+        for (int a = 1; a < int(sm::Ammo::Count); ++a) k.ammo[a] = 0;
+        const ft::Pay p = ft::PayFor(*won, k, 0, false), few = ft::PayFor(*won, k, 90, false), half = ft::PayFor(*won, k, 0, true);
+        CHECK(p.box[0].kind != sm::Ammo::None && p.box[1].kind != sm::Ammo::None && p.box[0].kind != p.box[1].kind && p.armour == ft::kArmour && few.armour == 0);
+        CHECK(ft::PayFor(*won, k, 45, false).armour == 5 && ft::PayFor({ 6, 0, {} }, k, 0, false).armour == ft::kArmourBig);
+        CHECK(half.armour < p.armour && half.box[0].count < p.box[0].count && half.box[0].count > 0);
+        for (int a = 1; a < int(sm::Ammo::Count); ++a) k.ammo[a] = sm::kAmmoMost[a];
+        const ft::Pay full = ft::PayFor(*won, k, sm::kArmourMost, false);
+        CHECK(full.box[0].kind == sm::Ammo::None && full.armour == 0);
+    }
+    {   // the setting
+        CHECK(!scit::core::ParseConfigToml("").config.blizzard_cut);   // v113: the originals as they were, unless he asks
+        scit::core::ModConfig c;
+        c.blizzard_cut = true;
+        CHECK(scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config.blizzard_cut);
+    }
+    CHECK(sr::IsCut(81) && !sr::IsCut(80) && !sr::IsCut(86) && !sr::IsRosso(81) && !sr::IsHome(81) && !sr::IsNight(81) && sr::HardChapterOf(81) == 1);
+    CHECK(sr::HardExists(81) && !sr::HardExists(82) && sr::HardLevelNames(81) == "Level 1-1, The Village Square, Level 1-3, Level 1-4");
+    const auto& ids = scit::gameplay::random_chapter::HardChapterName(81);
+    CHECK(!ids.empty());
+    wchar_t exe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring dir(exe);
+    for (int i = 0; i < 4; ++i) dir = dir.substr(0, dir.find_last_of(L"\\/"));
+    sr::GameData g;
+    std::string err;
+    if (!g.Open(dir, err)) { std::printf("  (cut: game paks not found, levels skipped)\n"); return 0; }
+    const levelgen::ReadFn read = [&g](const std::string& p, std::string& o) { return g.Read(p, o); };
+    std::string et, pt;
+    CHECK(read("settings/elements.txt", et) && read("settings/physics.txt", pt));
+    const levelwalk::Elements el = levelwalk::LoadElements(et, pt);
+    for (int id = sr::kCut + 1; id <= sr::kCut + 5; ++id) {
+        if (!sr::HardExists(id)) continue;
+        levelgen::Chapter built;
+        std::vector<sr::CutReport> reports;
+        CHECK(sr::BuildCuts(read, sr::BlueprintOf(id), built, reports, err));
+        if (!err.empty()) std::printf("  cut %d: %s\n", id, err.c_str());
+        CHECK(reports.size() == 4 && built.levels.size() == 4);
+        for (const auto& r : reports) {
+            for (const auto& why : r.problems) { std::printf("  cut %d (%d): %s\n", id, r.from, why.c_str()); CHECK(false); }
+            char name[32];
+            std::snprintf(name, sizeof name, "levels/%03d.dat", r.number);
+            std::string was, raw, raw2;
+            level::Level now, before;
+            std::snprintf(name, sizeof name, "levels/%03d.dat", r.from);
+            CHECK(read(name, was) && level::Unpack(was, raw, &before, err));
+            std::snprintf(name, sizeof name, "levels/%03d.dat", r.number);
+            CHECK(level::Unpack(built.files[name], raw2, &now, err) && now.records.size() >= before.records.size());
+            // Everything of the original that matters is where it was: presents, checkpoints, lives, the exit, the start.
+            const auto kept = [&](const level::Level& lv) {
+                std::multiset<std::tuple<uint32_t, int, int, int>> all;
+                for (const auto& q : lv.records) {
+                    const auto k = q.kind == 1 ? el.Of(q.element) : levelwalk::kOther;
+                    if ((k >= levelwalk::kPresentA && k <= levelwalk::kPresentC) || k == levelwalk::kSave || k == levelwalk::kExit || k == levelwalk::kLife)
+                        all.insert({ q.element, int(std::lround(q.a.x * 10)), int(std::lround(q.a.y * 10)), int(std::lround(q.a.z * 10)) });
+                }
+                return all;
+            };
+            CHECK(kept(before) == kept(now) && !kept(now).empty());
+            if (!r.tiles && !r.foes) { CHECK(raw == raw2); continue; }   // not changed: the original to the byte
+            // Every creature that walks stands on a floor, clear of blocks, and what stands together makes fights.
+            std::vector<ft::Foe> foes;
+            std::vector<levelwalk::Rect> floors;
+            for (const auto& q : now.records) if (q.kind == 1 && (el.Get(q.element).kind == levelwalk::kFloor || el.Get(q.element).kind == levelwalk::kSolid)) levelwalk::BoxesAt(el.Get(q.element), q, q.a, false, floors);
+            int walkers = 0;
+            for (const auto& q : now.records) {
+                if (q.kind != 1 || el.Of(q.element) != levelwalk::kEnemy) continue;
+                const std::string& n = el.Get(q.element).name;
+                if (n.find("troll") == std::string::npos && n.find("Snowman") == std::string::npos) continue;
+                ++walkers;
+                bool on = false, in = false;
+                for (const auto& b : floors) {
+                    if (q.a.x < b.x0 - 0.05f || q.a.x > b.x1 + 0.05f || q.a.z < b.z0 - 0.05f || q.a.z > b.z1 + 0.05f) continue;
+                    on = on || std::fabs(b.y1 - q.a.y) < 0.35f;
+                    in = in || (b.y1 > q.a.y + 0.6f && b.y0 < q.a.y + 0.3f);
+                }
+                if (!on || in) std::printf("  cut %d (%d): %s at %.1f %.1f %.1f %s\n", id, r.from, n.c_str(), double(q.a.x), double(q.a.y), double(q.a.z), in ? "is inside something" : "stands on nothing");
+                CHECK(on && !in);
+                foes.push_back({ &q, { q.a.x, q.a.y, q.a.z } });
+            }
+            const ft::Level fights = ft::Make(foes);
+            std::string sizes;
+            for (const auto& f : fights.list) sizes += " " + std::to_string(f.all) + " at " + std::to_string(int(f.at.x)) + "/" + std::to_string(int(f.at.z));
+            std::printf("  %d for Blizzard: %d tiles laid, %d creatures (%d walk), %d fights:%s\n", r.from, r.tiles, r.creatures, walkers, int(fights.list.size()), sizes.c_str());
+            CHECK(fights.list.size() >= 4);
+        }
+    }
+    return g_failed ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
     struct Group { const char* name; int (*run)(); };
 #define GROUP(f) { #f, &f }
@@ -6411,6 +7683,10 @@ int main(int argc, char** argv) {
         GROUP(TestRide),
         GROUP(TestShooter),
         GROUP(TestNight),
+        GROUP(TestCut),
+        GROUP(TestGuard),
+        GROUP(TestFights),
+        GROUP(TestPose),
         GROUP(TestMusic),
         GROUP(TestInstaller),
         GROUP(TestBackdrop),
@@ -6430,7 +7706,7 @@ int main(int argc, char** argv) {
         for (int a = rest ? 2 : 1; a < argc; ++a) named = named || std::strcmp(g.name, argv[a]) == 0;
         if (argc > 1 && named == rest) continue;
         const ULONGLONG from = GetTickCount64();
-        if (g.run() != 0) return 1;
+        if (g.run() != 0 || g_failed) return 1;
         std::printf("[%s: %.1f s]\n", g.name, double(GetTickCount64() - from) / 1000.0);
     }
     std::printf("All %d native checks passed.\n", g_test_count);

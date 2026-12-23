@@ -356,6 +356,7 @@ void AfterDraw(IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, INT base, UINT minI
     g_drewNext |= drew;
 }
 
+const float* Constants() { return g_vs; }
 bool IsSantaDraw(UINT numVertices, UINT primCount) { return IsSanta(numVertices, primCount); }
 bool World(sk::Bone34& out) {
     if (g_big.frame != g_frame) return false;

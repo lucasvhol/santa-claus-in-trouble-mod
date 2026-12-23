@@ -211,11 +211,17 @@ bool LaterKey(const std::string& key, const std::string& val, ModConfig& cfg, bo
     else if (key == "blizzard_dash") cfg.blizzard_dash = ParseBool(val, ok);
     else if (key == "blizzard_slide") cfg.blizzard_slide = ParseBool(val, ok);
     else if (key == "blizzard_ledge") cfg.blizzard_ledge = ParseBool(val, ok);
-    else if (key == "blizzard_style") cfg.blizzard_style = std::clamp(ParseInt(val, ok), 0, 1);
-    else if (key == "blizzard_rim") cfg.blizzard_rim = ParseBool(val, ok);
+    else if (key == "blizzard_style") { const int s = ParseInt(val, ok); cfg.blizzard_style = s == 1 || s == 3 ? s : 2; }   // v110: 0 was Festive
+    else if (key == "blizzard_slide_legs") cfg.blizzard_slide_legs = ParseBool(val, ok);
+    else if (key == "blizzard_gloves") cfg.blizzard_gloves = std::clamp(ParseInt(val, ok), 0, 5);
     else if (key == "blizzard_hit_effects") cfg.blizzard_hit_effects = std::clamp(ParseInt(val, ok), 0, 3);
+    else if (key == "blizzard_creature_fx") cfg.blizzard_creature_fx = std::clamp(ParseInt(val, ok), 0, 2);
+    else if (key == "blizzard_marks") cfg.blizzard_marks = std::clamp(ParseInt(val, ok), 0, 2);
+    else if (key == "blizzard_parry_star") cfg.blizzard_parry_star = std::clamp(ParseInt(val, ok), 0, 2);
     else if (key == "blizzard_traces") cfg.blizzard_traces = std::clamp(ParseInt(val, ok), 0, 2);
     else if (key == "blizzard_bullet_holes") cfg.blizzard_bullet_holes = ParseBool(val, ok);
+    else if (key == "blizzard_cut") cfg.blizzard_cut = ParseBool(val, ok);
+    else if (key == "blizzard_paths") cfg.blizzard_paths = ParseBool(val, ok);
     else return false;
     return true;
 }
@@ -245,6 +251,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
     int lineNo = 0;
     bool sawFeet = false, sawAnims = false, sawPreset = false, sawMoves = false, sawRanks = false;
     OldMoves old;
+    res.config.blizzard_creature_fx = -1;             // not in the file: as Effects, which had a say over them before v103
 
     while (std::getline(iss, line)) {
         ++lineNo;
@@ -398,7 +405,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
                 res.config.blizzard_parry_key = std::clamp(ParseInt(val, &ok), 0, 5);
                 res.config.blizzard_keys.v[bkeys::kParry] = bkeys::FromOldParry(res.config.blizzard_parry_key);
             }
-            else if (key == "blizzard_tone") res.config.blizzard_tone = std::clamp(ParseInt(val, &ok), 0, 1);
+            else if (key == "blizzard_tone" || key == "blizzard_rim") {}   // gone: v108, the weapons have one set of sounds; v110, the Festive ones are not offered
             else if (key == "blizzard_flourish") res.config.blizzard_flourish = std::clamp(ParseInt(val, &ok), 0, 2);
             else if (key == "blizzard_finder") res.config.blizzard_finder = std::clamp(ParseInt(val, &ok), 0, 2);
             else if (key.rfind("blizzard_key_", 0) == 0) {
@@ -538,6 +545,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
         const int base = presets::Find(res.config.preset);
         res.config.world_enabled = base > presets::kClassicPlus ? 2 : 1;
     }
+    if (res.config.blizzard_creature_fx < 0) res.config.blizzard_creature_fx = res.config.blizzard_effects;
     res.config.schema_version = std::max(res.config.schema_version, 4);
     return res;
 }
@@ -652,6 +660,8 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "blizzard_weapon = " << cfg.blizzard_weapon << "\n";
     out << "blizzard_bob = " << (cfg.blizzard_bob ? "true" : "false") << "\n";
     out << "blizzard_returns = " << (cfg.blizzard_returns ? "true" : "false") << "\n";
+    out << "blizzard_cut = " << (cfg.blizzard_cut ? "true" : "false") << "\n";
+    out << "blizzard_paths = " << (cfg.blizzard_paths ? "true" : "false") << "\n";
     out << "blizzard_extra = " << cfg.blizzard_extra << "\n";
     out << "blizzard_hop = " << (cfg.blizzard_hop ? "true" : "false") << "\n";
     out << "blizzard_reload = " << (cfg.blizzard_reload ? "true" : "false") << "\n";
@@ -669,13 +679,16 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "blizzard_left = " << (cfg.blizzard_left ? "true" : "false") << "\n";
     out << "blizzard_effects = " << cfg.blizzard_effects << "\n";
     out << "blizzard_hit_effects = " << cfg.blizzard_hit_effects << "\n";
+    out << "blizzard_creature_fx = " << cfg.blizzard_creature_fx << "\n";
+    out << "blizzard_marks = " << cfg.blizzard_marks << "\n";
+    out << "blizzard_parry_star = " << cfg.blizzard_parry_star << "\n";
     out << "blizzard_traces = " << cfg.blizzard_traces << "\n";
     out << "blizzard_bullet_holes = " << (cfg.blizzard_bullet_holes ? "true" : "false") << "\n";
     out << "blizzard_parry_key = " << cfg.blizzard_parry_key << "\n";
     out << "blizzard_finder = " << cfg.blizzard_finder << "\n";
     out << "blizzard_style = " << cfg.blizzard_style << "\n";
-    out << "blizzard_rim = " << (cfg.blizzard_rim ? "true" : "false") << "\n";
-    out << "blizzard_tone = " << cfg.blizzard_tone << "\n";
+    out << "blizzard_gloves = " << cfg.blizzard_gloves << "\n";
+    out << "blizzard_slide_legs = " << (cfg.blizzard_slide_legs ? "true" : "false") << "\n";
     out << "blizzard_flourish = " << cfg.blizzard_flourish << "\n";
     for (int i = 0; i < bkeys::kCount; ++i) out << "blizzard_key_" << bkeys::kFile[i] << " = " << cfg.blizzard_keys.v[i] << "\n";   // Windows key codes, 0 = none
     out << "blizzard_snd_all = " << cfg.blizzard_snd_all << "\n";

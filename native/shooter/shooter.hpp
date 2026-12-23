@@ -14,6 +14,7 @@
 // Everything on the game thread, which is also the render thread.
 #include <cstdint>
 
+#include "shooter/attack_fx.hpp"
 #include "shooter/shooter_math.hpp"
 #include "shooter/view_mesh.hpp"
 
@@ -22,6 +23,17 @@ namespace scit::shooter {
 bool On();                    // the mode was started and not left yet (also while a level loads)
 bool Experimental();
 bool WarningBusy();
+// v117, v118: the movement of a creature of this kind (pose::Beast) drawn at `at` (its model's place), `clip` the game's own clip
+// that goes with it; false: as the game has it.
+namespace pose { struct Ask; struct Moves; }
+bool PoseOf(int beast, const float at[3], const pose::Moves& clip, pose::Ask& out);
+// Those that throw take turns: is it too early for the next one? And: one has begun, and throws in `in` s (`heaves`: a snowman).
+bool ThrowsBusy();
+void ThrowTurn(uint8_t* elem, float in, bool heaves);
+// v118: who is on his way to him and when he is there (guard.hpp); the last sound before one is.
+namespace guard { struct Arrivals; }
+guard::Arrivals& Coming();
+void LastSound();
 void StartWarning();
 bool Active();                // ... and a level is being played right now
 bool Playing();               // ... and nothing is over it: not paused, alive
@@ -51,7 +63,7 @@ void Camera(uint8_t* camera); // after the game's camera update
 int Touch(uint8_t* type, const float* pos);
 
 // For the pictures.
-struct Tracer { math::V3 from, to; float age = 0.f; };
+struct Tracer { math::V3 from, to; float age = 0.f; math::Gun gun = math::Gun::Count; int seed = 0; };
 struct Flying { math::V3 at; math::Gun gun = math::Gun::Bauble; float age = 0.f; };
 struct Blast {
     math::V3 at;
@@ -103,12 +115,17 @@ struct Hud {
     math::Gun pickGun = math::Gun::Count;
     float pickDist = 0.f;
     // v62
-    struct Mark { math::V3 at; float age; };   // where a shot met snow or a wall
+    struct Mark {             // where a shot met snow or a wall
+        math::V3 at; float age = 100.f;
+        math::V3 n{ 0, 1, 0 }; int what = 0, seed = 0; float size = .1f, tint[3] = { 1, 1, 1 };   // v104: which way it faces, what it is in (surface.hpp)
+    };
     int marks = 0;
-    Mark mark[24];
+    Mark mark[24];            // v104: only when the marks in the level (afx::Is::Dent) cannot be drawn
     int clip = -1;            // shots in the clip; -1: this weapon has none (then `ammo` is all there is)
     float reload = -1.f;      // 0 .. 1 through a change of the clip; -1: none
     float spread = 0.f;       // degrees, half the cone the next shot falls in: the crosshair opens with it
+    float dash = -1.f;        // v113: 0 just used .. 1 ready; -1: nothing to show
+    float dashBack = 0.f;     // 1 a kill has just given it back .. 0
     float fov = 70.f;         // degrees from top to bottom right now
     float scope = 0.f;        // 0 .. 1: the scope's picture
     bool head = false;        // the last hit was in the head
@@ -149,7 +166,15 @@ struct Item {
 };
 void WorldFailed();   // the world's things can't be drawn on this device: the flat signs are drawn instead
 int Items(Item* out, int most);
+void Attacks(std::vector<afx::Shot>& out);           // v102: what the creatures do, to be drawn by attack_fx.cpp (while afx::Ready())
+afx::View OwnView();
+float FxAmount();                                     // the player's choice of Effects: 1 all of it
 vm::Anim WeaponAnim();
+// v107: a weapon heard as it is played, for the menu: drawn, fired (with its pump or bolt), reloaded, each at its own time.
+struct Sounded { double t = 0.0; int slot = 0; float volume = 1.f; };   // s from the start; voice::Slot
+std::vector<Sounded> Rehearsal(math::Gun g);
+void Rehearse(int gun);                                // -1: be quiet
+void StepRehearsal();
 vm::Look WeaponLook();
 bool WeaponShown();
 math::Gun CurrentGun();

@@ -107,6 +107,11 @@ bool Angles(float& yaw, float& pitch, float& fov) {
     return true;
 }
 
+bool ViewSpace(float aspect, float tanHalf, float (&m)[3][4]) {
+    float a, b;
+    return DepthTerms(a, b) && cammath::ViewSpace(g_vp, g_proj, aspect, tanHalf, m);
+}
+
 bool Ahead(const game::Vec3& p, float& ahead) {
     float a, b;
     if (!DepthTerms(a, b)) return false;

@@ -2152,6 +2152,18 @@ void OverlayRenderer::DrawShooter(float W, float H) {
                 if (h.head) Tri(cx + sx * a * 0.45f - sy * w, cy + sy * a * 0.45f + sx * w, cx + sx * a * 0.45f + sy * w, cy + sy * a * 0.45f - sx * w, cx + sx * a * 0.8f, cy + sy * a * 0.8f, Argb(int(255.f * h.hit), 235, 50, 40));
             }
         }
+        // v113: the dash: two short strokes left and right under the crosshair, filling while it rests; gold and wider for
+        // a moment when a kill gives it back. Nothing while it is ready.
+        if (h.dash >= 0.f) {
+            const float grow = 1.f + 0.5f * h.dashBack, sw = 17.f * hk * grow, sh = std::max(2.f, 2.6f * hk * grow), sy = cy + 32.f * hk, gap = 3.f * hk;
+            const D3DCOLOR full = h.dashBack > 0.f ? Argb(int(235.f * std::min(1.f, h.dashBack * 1.6f)), 255, 214, 96) : Argb(190, 236, 240, 246);
+            for (const float side : { -1.f, 1.f }) {
+                const float x = side < 0.f ? cx - gap - sw : cx + gap;
+                if (h.dashBack <= 0.f) Rect(x - 1.f, sy - 1.f, sw + 2.f, sh + 2.f, Argb(110, 20, 14, 12));
+                const float w = sw * std::clamp(h.dash, 0.f, 1.f);
+                Rect(side < 0.f ? x + sw - w : x, sy, w, sh, full);
+            }
+        }
         // The clip being changed: a thin bar that fills under the crosshair.
         if (h.reload >= 0.f) {
             const float bw = 90.f * hk, bh = std::max(3.f, 4.f * hk), by = cy + 46.f * hk;

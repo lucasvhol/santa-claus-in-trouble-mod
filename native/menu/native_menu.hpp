@@ -102,6 +102,7 @@ struct MenuText { enum Kind { Title, List, Label, Value, Help, Note, Small } kin
 std::vector<MenuText> AllTexts();
 struct MenuPlace { std::wstring group, page; std::vector<std::wstring> rows; int shown = 0, buttons = 0; bool scrolls = false; std::vector<bool> headers; };   // v40: for the tests (v91: a page that scrolls holds any number; which rows are section headers)
 std::vector<MenuPlace> Outline();
+std::vector<MenuPlace> BlizzardOutline();
 
 // v41: "Choose your levels": a row -> the chapter_levels setting, and choosing one.
 int LevelSet(int row);

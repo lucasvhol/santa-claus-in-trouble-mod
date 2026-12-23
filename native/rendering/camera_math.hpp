@@ -53,6 +53,19 @@ inline Mat Projection(float fov, float aspect, float zNear = 0.1f, float zFar = 
     return q;
 }
 
+// v102: the world as a picture `tanHalf` high (its half, as a tangent) and `aspect` as wide sees it: x to the right, y up,
+// z ahead, in metres; three rows of four. Drawn with that same lens, everything lies exactly where the game draws it.
+inline bool ViewSpace(const Mat& vp, const Mat& proj, float aspect, float tanHalf, float (&m)[3][4]) {
+    if (!(std::fabs(proj.m[11]) > 1e-4f)) return false;
+    const float s = 1.f / std::fabs(proj.m[11]);
+    for (int j = 0; j < 4; ++j) {
+        m[0][j] = vp.m[j * 4] * aspect * tanHalf * s;
+        m[1][j] = vp.m[j * 4 + 1] * tanHalf * s;
+        m[2][j] = vp.m[j * 4 + 3] * s;
+    }
+    return true;
+}
+
 // World point -> pixel of a W x H picture. False behind the camera.
 inline bool ToScreen(const Mat& vp, const float p[3], float W, float H, float& x, float& y, bool* onScreen) {
     float c[4];

@@ -1449,6 +1449,7 @@ void Check(const Stock& S, const Draft& D, const Level& lv, const std::vector<ch
                 say(n + " at " + Cells(r.a) + " is by the checkpoint at " + Cells(s.a));
     }
 }
+#include "random/blueprint_cut.inc"
 } // namespace
 
 bool BuildBlueprints(const levelgen::ReadFn& read, const std::string& plans, levelgen::Chapter& out, std::vector<BlueprintReport>& reports,
@@ -1583,7 +1584,104 @@ bool BuildBlueprints(const levelgen::ReadFn& read, const std::string& plans, lev
     return true;
 }
 
+bool BuildCuts(const levelgen::ReadFn& read, const std::string& plans, levelgen::Chapter& out, std::vector<CutReport>& reports, std::string& err) {
+    reports.clear();
+    std::vector<CutLevel> cuts;
+    if (!ReadCuts(plans, cuts, err)) return false;
+    Stock S;
+    if (!S.Load(read, cuts[0].from / 100, err)) return false;
+    out = {};
+    out.seed = 0x42000000u + uint32_t(cuts[0].from / 100);
+    for (const CutLevel& cut : cuts) {
+        if (!S.src.count(cut.from) || cut.number < 601 || cut.number > 604) { err = "cut " + std::to_string(cut.number) + ": no such level"; return false; }
+        const Source& base = S.src.at(cut.from);
+        Cutter C{ S, base.lv };
+        for (size_t i = 0; i < C.lv.records.size(); ++i) {
+            C.origin.push_back(C.lv.records[i].kind == 1 ? std::make_pair(cut.from, int(i)) : std::make_pair(0, -1));
+            C.fresh.push_back(0);
+        }
+        try {
+            for (const auto& w : cut.lines) C.Command(Reader(w));
+            C.Retile();
+        } catch (const std::string& s) { err = "cut " + std::to_string(cut.number) + ": " + s; return false; }
+        // The light: a piece of the original keeps its own, a new one has that of its best example, and what changed around
+        // either is worked out by the relighter.
+        Lightmap lm;
+        std::map<std::string, uint32_t> pageIndex;
+        for (size_t i = 0; i < C.lv.records.size(); ++i) {
+            Record& r = C.lv.records[i];
+            if (r.kind != 1) continue;
+            if (C.fresh[i]) { auto d = S.donor.find(r.element); C.origin[i] = d != S.donor.end() ? d->second : std::make_pair(0, -1); }
+            const auto [n, k] = C.origin[i];
+            const bool lit = k >= 0 && !S.src.at(n).light[size_t(k)].empty();
+            if (C.fresh[i]) r.index = lit ? int32_t(i) : -1;   // the game finds a piece's light by this
+            if (!lit) continue;
+            const Source& s = S.src.at(n);
+            for (int e : s.light[size_t(k)]) {
+                LightEntry le = s.lm.entries[size_t(e)];
+                const std::string& page = s.lm.pages[le.page];
+                auto [p, first] = pageIndex.insert({ page, uint32_t(lm.pages.size()) });
+                if (first) lm.pages.push_back(page);
+                le.record = uint32_t(i);
+                le.page = p->second;
+                lm.entries.push_back(le);
+            }
+        }
+        if (cut.time) { const uint32_t t = uint32_t(cut.time); std::memcpy(C.lv.trailer + 4, &t, 4); }
+        CutReport rep;
+        rep.number = cut.number; rep.from = cut.from; rep.name = cut.name;
+        rep.tiles = C.tiles; rep.retiled = C.retiled; rep.dropped = C.dropped; rep.moved = C.moved; rep.put = C.put; rep.foes = C.foes;
+        rep.problems = C.problems;
+        levelgen::LevelReport lr;
+        for (const Record& r : C.lv.records) {
+            const auto& e = S.el.Get(r.element);
+            if (r.kind != 1) continue;
+            ++lr.records;
+            if (e.kind >= levelwalk::kPresentA && e.kind <= levelwalk::kPresentC) ++lr.presents;
+            if (e.kind == levelwalk::kSave) ++lr.checkpoints;
+            if (e.kind == levelwalk::kEnemy && e.name.find("Fire") == std::string::npos && e.name.find("Prick") == std::string::npos) ++lr.enemies;
+        }
+        rep.creatures = lr.enemies;
+        if (lr.presents != 100) rep.problems.push_back(std::to_string(lr.presents) + " presents");
+        uint32_t time = 0;
+        std::memcpy(&time, C.lv.trailer + 4, 4);
+        lr.number = cut.number;
+        lr.sections = { std::to_string(cut.from) + (cut.lines.empty() ? "" : " cut") };
+        lr.origin = C.origin;
+        lr.slotOf.assign(C.lv.records.size(), 0);
+        lr.routeOk = rep.problems.empty();
+        lr.time = int(time);
+        lr.chapters = { cut.from / 100 };
+        lr.sourceLevels = { cut.from };
+        char buf[96];
+        for (size_t i = 0; i < lm.pages.size(); ++i) {
+            snprintf(buf, sizeof buf, "lmaps_%03d_%02zu", cut.number, i);
+            out.textures.push_back({ "textures/" + std::string(buf) + ".dds", "textures/" + lm.pages[i] + ".dds" });
+            lm.pages[i] = buf;
+        }
+        lr.lightPages = int(lm.pages.size());
+        snprintf(buf, sizeof buf, "levels/%03d", cut.number);
+        const std::string file = buf;
+        out.files[file + ".dat"] = level::Pack(C.lv);
+        out.files[file + ".lmd"] = level::WriteLightmap(lm);
+        out.files[file + ".txt"] = base.txt;
+        out.levels.push_back(std::move(lr));
+        reports.push_back(std::move(rep));
+    }
+    return true;
+}
+
 std::string BlueprintOf(int id) {
+    if (IsCut(id)) {
+        static const std::vector<const char*> cuts[1] = {
+            {
+#include "random/blueprints/cut1.inc"
+            },
+        };
+        std::string s;
+        if (id - kCut <= 1) for (const char* p : cuts[id - kCut - 1]) s += p;
+        return s;
+    }
     if (IsAdvent(id)) {
         static const std::vector<const char*> doors[7] = {
         {
@@ -1647,7 +1745,7 @@ int HardVersionOf(int id) {
         for (int i = kNewHard + 1; i < kHardIds; ++i) {
             const std::string plan = BlueprintOf(i);
             if (plan.empty()) continue;
-            uint32_t h = 2166136261u ^ uint32_t(IsAdvent(i) ? 1000 * kPlanBuilder + 200 + kPlanBuilderAdvent : IsHome(i) ? 1000 * kPlanBuilder + 100 + kPlanBuilder2 + kPlanBuilderHome : IsHard2(i) ? 1000 * kPlanBuilder + kPlanBuilder2 : kPlanBuilder);
+            uint32_t h = 2166136261u ^ uint32_t(IsCut(i) ? 77000 + kCutBuilder : IsAdvent(i) ? 1000 * kPlanBuilder + 200 + kPlanBuilderAdvent : IsHome(i) ? 1000 * kPlanBuilder + 100 + kPlanBuilder2 + kPlanBuilderHome : IsHard2(i) ? 1000 * kPlanBuilder + kPlanBuilder2 : kPlanBuilder);
             for (unsigned char ch : plan) if (ch != '\r') h = (h ^ ch) * 16777619u;
             v[size_t(i)] = int(h & 0x7FFFFFFFu) | 1;
         }
@@ -1669,6 +1767,7 @@ std::string HardChapterTitle(int id) {
     static const char* const rosso[6] = { "Carrot Meadows", "Misty Pines", "Giant Woods", "Old Walls", "Beanstalk Heights", "Easter Garden" };   // ours: his game had none
     if (IsRosso(id)) return rosso[std::clamp(id - kRosso - 1, 0, 5)];
     if (IsNight(id)) return HardExists(id) ? "Long Night" : "";
+    if (IsCut(id)) return HardExists(id) ? "Chapter " + std::to_string(HardChapterOf(id)) : "";   // (the menus have the game's own name for it)
     if (IsAdvent(id)) return advent[id - kAdvent - 1];
     return IsHome(id) ? home[HardChapterOf(id) - 1] : "";
 }
@@ -1683,7 +1782,16 @@ std::string HardLevelNames(int id) {
         return rosso[std::clamp(id - kRosso - 1, 0, 5)];
     }
     std::istringstream in(IsNewHard(id) ? BlueprintOf(id) : std::string());
+    int n = 0;
     for (std::string line; std::getline(in, line);) {
+        if (IsCut(id)) {   // a level that was changed has a name, the others go by their number
+            if (line.rfind("cut ", 0) != 0) continue;
+            const size_t name = line.find(" name ");
+            std::string own = name != std::string::npos ? line.substr(name + 6) : "Level " + std::to_string(HardChapterOf(id)) + "-" + std::to_string(n + 1);
+            while (!own.empty() && (own.back() == '\r' || own.back() == ' ')) own.pop_back();
+            names += (n++ ? ", " : "") + own;
+            continue;
+        }
         if (line.rfind("level ", 0) != 0) continue;
         const size_t at = line.find(" name ");
         if (at != std::string::npos) names += (names.empty() ? "" : ", ") + line.substr(at + 6);

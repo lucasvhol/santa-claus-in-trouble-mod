@@ -97,6 +97,7 @@ constexpr uint32_t kTypeSpeed     = 0x10C;   // copied into the creature at ever
 constexpr uint32_t kTypeEffects   = 0x58;    // pickup effect list
 constexpr uint32_t kTypeSphereRadius = 0xF4; // collision sphere radius
 constexpr uint32_t kTypeSphereYOff = 0xFC;   // collision sphere height offset
+constexpr uint32_t kTypeRange     = 0x11C;   // m from which a yeti throws, a rolling penguin looks for him
 constexpr uint32_t kTypeMisc      = 0x120;   // presents: variant 0/1/2; rolling penguins: speed while rolling
 constexpr uint32_t kElemNext      = 0x6C;
 constexpr uint32_t kTypeBehaviour = 0x54;    // 6 present, 8 exit, 10 savepoint, 11 extra life
@@ -104,7 +105,7 @@ constexpr uint32_t kBehaviourPresent = 6;
 constexpr uint32_t kBehaviourSavepoint = 10;
 constexpr uint32_t kBehaviourExit = 8;
 constexpr uint32_t kBehaviourBullet = 17;
-constexpr uint32_t kElemLife      = 0x70;    // s a snowball still has
+constexpr uint32_t kElemLife      = 0x70;    // s a snowball still has; s until a yeti's next own throw
 // Animated, so a creature; not our own pieces that roll or wait (random/own_pieces.hpp).
 bool IsCreatureType(const uint8_t* type);
 // Creatures (the exe's behaviour table at 0x2892F0): Enemy 9, EnemyWaylist 13, EnemyShooting 16, EnemyRollOver 18.

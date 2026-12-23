@@ -356,6 +356,12 @@ is put back right after the call. Start (0x4897C0) blends exactly two clips, so 
   (+0x1CC37C)++; element = level + 0x13BC + index * 0xBC (10000 places); constructor 0x42E620 thiscall (index, type, world
   = [level], position*, rotation), ret 0x14; next (+0x6C) = 0 and linked to the end of the list at [level +0x1CC3BC] + 4;
   target (+0x30) = 100 m along the line to Santa. The ball's life is +0x70, at 0 the game removes it (0x431940).
+- EnemyShooting (16), 0x4338F1: within type +0x11C (`Range`) and with element +0x70 at 0, +0x70 = type +0x120 (`Misc 0`, s between
+  two) and +0x74 = type +0x124 (`Misc 1`, s its throwing clip runs first); at +0x74 = 0 the ball leaves. Holding +0x70 above 0
+  keeps it from throwing by itself (v119, `StepPosts`).
+- EnemyRollOver (18), 0x433E04: within `Range` and when its way (target - place) and the line to Santa agree (dot > 0.8) its speed
+  becomes type +0x120 and clip 2 runs, else type +0x10C and clip 0. At exactly +0x120 it is left alone until its next waypoint.
+  The waypoints go by a type flag (bit 18), not by the behaviour: with 13 written at type +0x54 it walks on as number 11 does.
 - Types: vector at level +0x13A8, index = number in elements.txt, the snowball is 0 (behaviour 17). Every type and its model are
   loaded at start (0x4318B0), so it works in every level.
 - `game::ThrowSnowball` does the same. Returned balls are steered in `moves.cpp` (BallsFrame).
@@ -512,6 +518,176 @@ Found for `native/shooter/` (all for the exe with TimeDateStamp 0x64A72F36).
 - **The level is over**: the byte at world + 0x1C4.
 - Santa's own model in the main pass has a 2048 × 2048 texture at one of the first stages; his shadow pass has not.
   That is how the mode leaves his body out and keeps his shadow.
+
+## The Original weapon style (v100, Blizzard)
+
+`blizzard_style = 2` is look 3 of `view_mesh`: the weapons as the game itself would have made them. `tools/original_weapons`
+(`python export.py`, needs numpy) makes `native/resources/original_weapons.bin`: eight weapons, a shell, a bauble and a star,
+with their corner shading, and our own painted surfaces. It holds no game data: a surface taken from the game is only a picture's
+name and a rectangle, cut from the player's own files by `original_art.cpp` when it is first wanted (about 50 ms for all).
+
+- Measures, hands and animations are the Festive ones (`look4::Make` takes their `RigData`); `RigData::plain` leaves the drawn rim out.
+- Corners carry their colour halved (pictures are drawn times two) and `255 - alpha` = how much they glow.
+- `toy.hlsl`, `finish.w` = 1: soft sky light, hardly any shine, holes where a picture is clear (snow drops).
+- What moves elsewhere than on the Festive weapon (the SMG's wheel, key and scarf, the rifle's bow): `look4::Move`.
+- Test groups that need the game's levels say "All 0 checks passed" when the paks are not up to four folders above the test program.
+- **v101**: the same file also holds what was made anew for the two other styles (21 models): 11-13 the Festive SMG, rifle and shotgun,
+  14 / 15 the Minimal launcher and star cannon, 16-20 wooden stocks and the knife's bow for the other Minimal ones. `look4::Anew` puts a whole
+  model from the file in the old one's place and keeps its measures; `look4::With` adds a part to one still built in the code.
+  `RigData::made` marks a model that has its shading and final width already, so neither is worked out a second time.
+- Surfaces 0 and up are the file's own; below 0 the model asks for one of the mod's painted ones.
+- `export.py` works the shading out anew each time (slow). `SCIT_BAKE_KEEP=<folder>` keeps what it worked out and takes it from there.
+
+## The creatures' attacks (v102)
+
+- What they do is told by `shooter::Attacks` (one `afx::Shot` for each attack); `attack_fx.cpp` turns that into models and
+  soft pictures in view space; `viewmodel.cpp` (`BuildAttacks`, `Draw`) draws them in the game's depth buffer. Only looks:
+  damage, times, areas and parries are where they were. For every weapon style; there is no setting for it.
+- The soft pictures are the game's own (`fx_fireshapes`, `fx_steam_02`, `fx_01_c`, `fx_fire_02`, `misc_01_c` from
+  `data_textures_win32.pak`), read on a second thread (about half a second) and laid on one sheet of 2048 x 1024 with the
+  painted ones (`attack_art.cpp`). Nothing of the game is in the mod. If they can't be read, `afx::Ready()` stays false and
+  `Items` gives the older effects (`vm::BuildFx`), which the platform game's own attacks still use.
+- The sheet's colours are times its alpha, and it is mixed in with ONE / INVSRCALPHA: a corner's alpha 0 adds light, 1
+  covers. So flames, powder and shadows are one draw: first what lies on the ground, then the cards from far to near.
+- The models are 21 to 32 in `original_weapons.bin` (`tools/original_weapons/attacks.py`), not shaded beforehand.
+- A mark on the ground ends where the danger ends: the ring is at `afx::kRing` of its picture, which is drawn that much
+  larger. Slices without ground are left out. The wave looks at four places of its ring each step (`WaveGround`), so it
+  follows the ground and is cut where there is none.
+- `vm::AddPart` gathers in one place until `vm::Finish`: finish a lot before anything is added to the next.
+- Effects "Soft" and "Minimal" (`FxAmount` .55 and .25) thin out the soft pieces; the marks and the things themselves stay.
+- To see them without the game: `SCIT_UI_PREVIEW=blizzard1` with `SCIT_ATTACKS=1` makes `Attacks` give one of each kind.
+
+### Calmer (v103)
+
+- **What is lost stays behind.** Everything that comes off a flying thing was placed from where that thing is now, so it
+  flew along with it and seemed to hover round it. `Shed` places each piece from where the thing was when it lost it
+  (`Was`: speed and fall, `Shot::fall`), without keeping any state. With fewer pieces a trail is shorter (`Stage::Trail`),
+  not thinner: thinned out it is a row of dots.
+- **The raven** still had the trail of v63 (36 pieces a second, whatever the settings said) under that of v102. Now it
+  loses two or three feathers as it tips over, one now and then on the way, and thin snow (`StepBirds`, `lose`); they are
+  `g_flakes`, so they hang where they were lost. While its star says "now", its blue mark is not shown (`BirdCued`); on
+  its way to its place above him it has no mark at all.
+- **Landings.** `Is::Shatter`: the big icicle sticks in the ground, the others fly to pieces (`Splinter`), the rime goes at
+  once; the zone lives `kShatterTime` longer for it and hurts no more. `Is::Splat` (`g_splats`): a snowball where it meets
+  something; `dir` is that thing's own direction (`ray::Hit`), none when it met him, and then nothing is drawn before his
+  eyes. The pink fog of a present no longer comes with a creature's attack.
+- **Settings**, apart from Effects: `blizzard_creature_fx` (loose snow, smoke, sparks, feathers: 1 / .5 / .2),
+  `blizzard_marks`, `blizzard_parry_star` (normal, small, off). A file without the first takes it from
+  `blizzard_effects`, which had a say over these effects before. What hurts and where it lands is never made less.
+- Marks and stars have a largest size on the screen (by their distance), so close by they do not hide what they mark.
+
+### His own hands, moves and shots (v104)
+
+- **Reloads and the look at a weapon** (`shooter/view_mesh_moves.inc`): one table per weapon (`PlanOf`) says where his left
+  hand is and when, what it holds, when the bolt or the slide is worked and how the weapon is held meanwhile. The sounds
+  come from the same table (`vm::LoadSounds`). A key frame is given from a place on the weapon (`Rest`, `Seat`, `Work`,
+  `Away`), so the three styles share it; only the Original machine pistol has its own (wheel out, wheel in, wind the key).
+- **Gloves**: `blizzard_gloves`, six colours for all styles (`GloveTint`; the felt's picture is kept grey for it).
+- **Slide**: model 33 (`art::kLeg`) twice, turned against his view so that they stay level (`Anim::pitch`, `slideWay`). They are
+  drawn three times as large and as far off: the same picture, but always behind the weapon. Never over the crosshair (tested).
+- **Dash**: it is over in .18 s; what is seen of it lasts .40 s (`g_dashAt`).
+- **`shooter/shot_fx.inc`**, drawn in the level with the creatures' effects: `Flash` (the fire at the muzzle; with `minor` the
+  smoke, sparks and paper it leaves), `Trail`, `Dent`, `Met`, `Bits` (by `enemy::Role`), `Skid`, `Speed`. `Shot::much` is their own
+  share of pieces. With `afx::Ready()` false the flat ones of before are used, all of them.
+  The weapon has another lens than the level: `MuzzlePlace` gives the place that looks to be at its mouth. `Look::worldFlash`
+  keeps `look.flash` for the light on the weapon only.
+- **Marks** keep the level's light: their pictures mostly take light away (alpha without colour) and add a little where
+  something is thrown up (colour without alpha), so they fit in the dark and in the sun.
+- **What was hit** (`shooter/surface.cpp`): the ray knows only the collision shapes, and those are boxes, up to 1 m off
+  what is seen. The level's file is read again on a thread of its own (.1 to .4 s, 2 to 5 MB), and the shot's line is followed
+  from .6 m before to 1.2 m behind the box to the first triangle: place, direction, colour, and by the picture's
+  name and colour snow, stone, wood, ice or something soft (.02 ms a shot). Model names are written with capitals in
+  `elements.txt`, stored without. What moves is left out: there is dust, but no mark that would hang in the air.
+  Measured with 9000 lines on eleven levels: 63 to 91 % found; most of the rest go through a fence or past a round thing.
+
+### A parry with weight, his own legs, the rifle (v105)
+
+- **Legs in a slide** (`shooter/view_mesh_legs.inc`): the boots are the game's own, cut from `santa_claus_01.crf` by their bones and
+  their place in his picture (`arms::Boot`: v above .703). His trousers in the model are only .2 m long, so between boot and
+  hip a leg with a knee is built every frame and laid on the trousers' own piece of the picture: the front of the leg is
+  u .396 to .652, its back .652 to .846, the seam outside behind. Without the file there are no legs. `blizzard_slide_legs`.
+  The model of v104 (33) is gone; its number is the red snowball's now.
+- **Parry** (`moves::kGuards`, `Guarded`): a pose for each weapon that is reached in .06 s, held to half of `kGuardTime` (.46 s) and left
+  again; the window that counts (`math::kParryWindow`) is as it was. A shot taken after it brings the weapon back at once.
+  `Anim::met`: s since it met something: the weapon gives, shakes and throws it off (`Gave`). The pistol's left fist: `GuardFist`.
+  `Is::Clash` is drawn .5 to .7 m before his eyes, for a troll's head is nearer than its middle by more than a metre.
+- **The cane looked at**: every other time (and always with Knife tricks short or off) he turns it between both hands and rings
+  its bell; the left glove is the rifle's, set on the cane by its foot (`CaneHand`). In the tricks it is held high enough for the
+  whole round to be seen.
+- **Snowballs** (`attacks.py: ball`): a pressed one: flats, four finger dents, blue in the hollows. The red one (which only a
+  parry just before it answers) has a shape of its own. `kDusk`: by night no whiter than the snowmen.
+- **Candy Cane Rifle**: a stock, a body and a handguard of wood; the cane is its barrel. The magazine, the bolt's knob and the bow
+  are where they were, so the reload and the look at it did not change.
+
+### No danger is a flat picture any more, and the shotgun is fed through its hearth (v106)
+
+- **On the ground** (`attack_fx.cpp`): `Bank` is a low ring of broken snow made every frame, lit from inside by whatever shines in
+  the hole; `Crystals` is a ring of ice that grows out of the ground; both follow `Shot::ground` and leave out what has none.
+  The hedgehog's quills (`Patch`) shoot up one by one out of such a hole and go down again; the falling icicles' mark is crystals
+  and a snowflake of ice (`IceMark`), which breaks when they land; the raven's ring (`Rime`; `minor`: it is on its way down) and
+  the portal have theirs. What stands on the ground ends where the danger ends (tested). The frost itself is still a picture and
+  is there at once: the crystals need a moment, and he must be warned in time.
+- **Over a head**: the blue snowflake is a solid one (`kFlake3`), made of bars with an edge along their middle.
+- Shapes 34 to 38 in `attacks.py`: a quill, two groups of crystals, the snowflake, a star. Left as pictures: flames, powder, light
+  and the raven's shadow.
+- **The Chimney Shotgun's reload** (`view_mesh_load.inc`, Original only): the hearth's near grate is `kDetail`, hinged below. A second
+  left hand holds a shell between thumb and mitten. The knit is one skin and cannot be bent, so six stages of it are made with
+  the weapon and stored with it as parts `kFeed` and on, which are never drawn but there. A shell's corners stop at the wall.
+
+### Every weapon has a voice of its own, and the bolt is held by its knob (v107)
+
+- **Why**: all seven shots of `sfx_synth.hpp` are one recipe (a burst of noise and a falling thump), and `Refined` (Soft) takes the
+  highs away where they differed: pistol and sniper were 91 % alike in what is loud, and all weapons shared seven reload sounds.
+- **Weapon sound: Unique** (`blizzard_tone` 2; `sfx_voices.hpp`): each weapon is built of what it is made of (`Knock` by material,
+  `Bits`, `Paper`, `Rub`, `Tube`, `Lake`, `Teeth`, `Hum`), four versions of every shot (never the same twice running). Nothing above
+  4 kHz, no louder than Soft. Crisp and Soft are as they were. `Make` gives two channels at `kStored` (22050 per second); they are
+  stored in the DLL as 900 + `Number(gun, slot)`. `sfx::Voice` says false if the set is not chosen or has no such sound: then `Play`.
+- **When they are heard**: `vm::LoadCues`, `DrawCues`, `WorkCues` come from the same tables as the hands and give the moment something
+  stops or clicks; `voice::Lead` is how long a sound runs before that. The pump and the bolt after a shot were silent before (and
+  still are in Crisp and Soft).
+- **Play sample** (`shooter::Rehearsal`): the whole weapon as in play, drawn, fired, reloaded, for all three sets.
+- **The bolt** (`view_mesh_bolt.inc`, all three styles): one clock (`Times`) for the bolt, his hand, the jolt and the sounds. The hand opens
+  on its way (six baked steps, `kFeed` and on, as the shotgun's), closes round the knob and keeps exactly its distance to it
+  until the bolt is down (tested). A shot out of the scope has a quicker clock (`Anim::quick`), done in `kScopeBack`.
+- **Tests**: a CHECK inside a helper only left the helper, and the group still passed; `g_failed` counts them all now.
+- **Linking**: the DLL is linked incrementally and never gets smaller. Delete `build/rel/d3d9.ilk` and `d3d9.dll` before an install.
+
+### One set of sounds, as loud as the rest, and hits that belong to it (v108)
+
+- **Crisp and Soft are gone** at the user's wish, with the row *Weapon sound* and `blizzard_tone` (still read, and ignored).
+  `sfx_synth.hpp` only holds what is no weapon and no hit: ice breaking, finds, bursts of creatures, warps, throws, being hurt, a parry.
+- **Loudness**: v107 was levelled by K weighting, which counts bass in full; to an ear at an ordinary level the shots were 5 to 9 dB
+  below the hits. `voice::Loud` is now half that and half A weighting: shots about -14 to -17, small things about -22, hits about -16. The
+  tone is the same: `Fit` turns down what would not fit for a moment instead of bending it.
+- **The ceiling** (`sfx_ceiling.hpp`, `CeilingEffect` in `sfx.cpp`): several sounds at once may be more than 1; an effect on the output
+  turns them down together, 2 ms ahead. IXAPO is written out: `xapobase.lib` does not link with the static C library.
+- **Hits** (`voice::Marks`, set `kMarks`): snow on wood (four of them), two rising notes of glass for the head, two falling notes of wood
+  for the last one, in D as the star's chord. Every one is at least 10 dB above every shot in its best third of an octave.
+
+### Every Original weapon its own colour, a richer launcher and star cannon (v109)
+
+- The rifle, the Icicle Rifle, the shotgun's stock and the launcher all had the game's brown planks. Now: rifle cream with red bands, Icicle Rifle
+  ice blue with silver, shotgun soot black, launcher honey wood, star cannon violet and gold; knife, pistol and SMG as they were. No setting.
+- `toywood` (kit.py) is planks without a colour of their own: any tint can go on it. The game's planks can only be tinted within brown.
+- **Launcher**: painted bands (`folk`), rivets, a painted great bauble (`dred`), a garland of the game's own snowy fir, two small baubles on a hook
+  (`kDetail`, `look4::Move`). **Star cannon**: the night in a glass (`sky`), a star field of our own (`field`), blue stones, gold stars and rays, a
+  moon, planets that go round a small sun and hurry after a shot (`kDetail`).
+- `Surface::own` = 2: a piece of a game picture with what is see-through in it (`fir`); `Read` weighs its colours by how much is seen.
+- All 40 places for surfaces (`paint::kArtCount`) are taken now; one more needs a higher number there.
+
+### Detailed, Simple, Minimal (v110)
+
+- `blizzard_style`: 2 Detailed (look 3, the default), 3 Simple (look 4), 1 Minimal (look 1). 0 was Festive: a file with it is read as Detailed.
+  The Festive weapons (look 2) are out of the menu, with their "Dark rim"; the code stays, because the Original ones take their measures,
+  hands and animations. To offer them again: a value for them in `WeaponLook` (`vm::SetLook(2)`), in `ParseConfigToml`, in the menu's row and in
+  `bake_blizzard.cpp` (they are not packed ready-made any more, 12 MB; without that the first sight of each would hold a picture up).
+- Simple is the Original style without the decoration, in the same colours: `tools/original_weapons/plain.py`, models 39 to 45 of the file
+  (`look4::kPlainer`). Knife and shotgun are one model for both looks and are made only once.
+- New on the Detailed ones: the pistol (gold edges, three stars in a purple panel, holly), the SMG (panels, a cog on the key's axle, `tinsel`),
+  the rifle (panels, bands with gold lips, a peppermint in the stock, fir, holly), the Icicle Rifle (v111: silver instead of gold: snowflakes in
+  dark blue panels, silver edges, blue stones, fir and small icicles). Pieces for more of it: `stud`, `inlay`, `gear`, `holly`, `snowflake`,
+  `icicles` in guns.py.
+- A model more or less in the file: `art::kModels` must say how many there are, or none is read and the Festive ones are shown.
 
 ## Sound effects and things to collect (Definitive edition)
 

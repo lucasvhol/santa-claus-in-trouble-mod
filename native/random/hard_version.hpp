@@ -14,7 +14,7 @@ constexpr int kPlanBuilderHome = 6;  // and for The Long Way Home (6: laid anew,
 
 constexpr int kPlanBuilderAdvent = 3;  // and for the Advent calendar: its light, or the pieces of its own (own_pieces.hpp)
 
-constexpr int kNewHard = 10, kHard2 = 20, kHome = 30, kNight = 40, kMachinations = 50, kAdvent = 60, kRosso = 70, kHardIds = 77;   // ids are below kHardIds
+constexpr int kNewHard = 10, kHard2 = 20, kHome = 30, kNight = 40, kMachinations = 50, kAdvent = 60, kRosso = 70, kCut = 80, kHardIds = 86;   // ids are below kHardIds
 constexpr int HardChapterOf(int id) { return id % 10; }
 constexpr bool IsNewHard(int id) { return id > kNewHard; }   // drawn as a plan
 constexpr bool IsHard2(int id) { return id > kHard2 && id <= kHard2 + 5; }
@@ -39,6 +39,11 @@ constexpr int AdventDoor(int id, int level) { return id == kAdvent + 7 ? 25 : 4 
 
 constexpr bool Retired(int id) { return (id > 0 && id <= 5) || (id > kNewHard && id <= kNewHard + 5) || (id > kHard2 && id <= kHard2 + 5) || (id > kMachinations && id <= kMachinations + 5); }   // chapters that are no more: their folders can go
 constexpr bool IsMachinations(int id) { return id > kMachinations && id <= kMachinations + 5; }
+
+// v112: 81-85, the original chapters as the first-person mode has them: the same levels with more ground, cover and creatures
+// (blueprint_cut.inc). They take the place of the originals there, by a setting; never in the platform game's lists.
+constexpr int kCutBuilder = 1;   // bump when BuildCuts or its light changes
+constexpr bool IsCut(int id) { return id > kCut && id <= kCut + 5; }
 
 bool HardExists(int id);               // 31-35, 41, 61-67; 71-76 once imported
 int HardVersionOf(int id);             // what chapter.txt must say (0: no such chapter)

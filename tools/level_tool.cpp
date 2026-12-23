@@ -146,7 +146,7 @@ int GenerateMany(const std::wstring& dir, int count) {
     return failed || badIds || noExit || overlaps ? 1 : 0;
 }
 
-int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bool relit = true, const char* plan = nullptr) {
+int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bool relit = true, const char* plan = nullptr, bool cut = false) {
     GameData g;
     if (!OpenGame(dir, g)) return 1;
     std::string err;
@@ -162,8 +162,17 @@ int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bo
             for (size_t p = 0; (p = text.find("//", p)) != std::string::npos;)   // v93: a blueprints/*.inc as it is (its C++ comment lines)
                 if (p == 0 || text[p - 1] == '\n') text.erase(p, text.find('\n', p) - p); else p += 2;
         }
+        if (cut) {   // v112: the Blizzard cut
+            std::vector<scit::random::CutReport> cr;
+            if (!scit::random::BuildCuts(Reader(g), text, ch, cr, err)) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
+            for (auto& r : cr) {
+                printf("%d from %d \"%s\": %d tiles laid, %d changed beside them, %d pieces out, %d moved, %d put, %d creatures added, %d in all, %zu problems\n", r.number, r.from,
+                       r.name.c_str(), r.tiles, r.retiled, r.dropped, r.moved, r.put, r.foes, r.creatures, r.problems.size());
+                for (auto& p : r.problems) printf("   ! %s\n", p.c_str());
+            }
+        }
         std::vector<scit::random::BlueprintReport> br;
-        if (!scit::random::BuildBlueprints(Reader(g), text, ch, br, err)) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
+        if (!cut && !scit::random::BuildBlueprints(Reader(g), text, ch, br, err)) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
         for (auto& r : br) {
             printf("%d \"%s\": %d records (%d tiles, %d wall blocks), %d + %d + %d presents, %d creatures, %d checkpoints, %.0f m to the exit, %zu problems\n", r.number, r.name.c_str(),
                    r.records, r.tiles, r.walls, r.presents[0], r.presents[1], r.presents[2], r.creatures, r.saves, double(r.length), r.problems.size());
@@ -177,7 +186,7 @@ int Generate(const std::wstring& dir, uint32_t seed, const std::wstring& out, bo
     scit::random::Relighter relight;
     // Experiments: SCIT_RELIGHT="rays step distance threads".
     if (const char* e = getenv("SCIT_RELIGHT")) sscanf(e, "%d %d %f %d", &relight.rays, &relight.step, &relight.distance, &relight.threads);
-    relight.fresh = plan != nullptr;
+    relight.fresh = plan != nullptr && !cut;
     std::vector<scit::random::RelightReport> rr;
     if (relit && (!relight.Load(Reader(g), err) || !relight.Apply(ch, rr, err))) {
         fprintf(stderr, "relight: %s\n%s", err.c_str(), levelgen::Describe(ch).c_str());
@@ -1340,6 +1349,8 @@ int main(int argc, char** argv) {
     }
     if (cmd == "plan" && argc > 4)   // <chapter 1-5 or plan file> <out dir or -> [norelight]
         return Generate(dir, 0u, W(argv[4]), !(argc > 5), argv[3]);
+    if (cmd == "cut" && argc > 4)    // v112: <chapter id 81-85 or a file> <out dir or -> [norelight]: the Blizzard cut
+        return Generate(dir, 0u, W(argv[4]), !(argc > 5), argv[3], true);
     if (cmd == "signs") {
         GameData g;
         levelgen::Library lib;

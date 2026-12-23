@@ -7,6 +7,7 @@
 // View space: x to the right, y up, z ahead, in metres, the eye at the origin. A weapon is modelled around its grip
 // (z along the barrel) and put in front of the eye by `Rig`; parts that move on their own (a hammer, a slide) carry an id.
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "shooter/santa_arms.hpp"
@@ -25,7 +26,7 @@ M34 RotY(float deg);
 M34 RotZ(float deg);
 M34 Scale(float x, float y, float z);
 
-enum PartId : int { kFixed = 0, kHammer = 1, kSlide = 2, kFlash = 3, kClip = 4, kTrim = 5, kDetail = 6, kParts = 7 };   // v64 kClip: what is changed in a reload
+enum PartId : int { kFixed = 0, kHammer = 1, kSlide = 2, kFlash = 3, kClip = 4, kTrim = 5, kDetail = 6, kParts = 7, kFeed = 16 };   // v64 kClip: what is changed in a reload
 struct Part {
     int id = kFixed;
     bool glow = false;                                // drawn at its own colour, without light (the flash)
@@ -55,15 +56,20 @@ struct RigData {
     float fore[3] = { 0.4495f, -0.4196f, -0.7892f };
     float slim[2] = { 0.74f, 1.10f };                 // v64: across and up, and along: what it is scaled by once built (v63's slimming)
     bool ink = false;                                 // v81 Festive: a dark rim where its surface turns away from the eye (a drawn outline)
+    bool plain = false;                               // v100 Original: moves as the Festive ones do (ink), but has no drawn rim
+    bool made = false;                                // v101: comes from the file with its shading and its final width
     bool own = false;                                 // v64: its moving parts are built where they rest, and move by the next three
     float slideBack = 0.04f;                          // m the slide, bolt handle or pump comes back
     float slideTurn = 0.f;                            // degrees a bolt handle is lifted first, about the line through ...
     float slideAxis[2] = { 0.f, 0.f };                // ... (x, y)
+    M34 leftAt{};                                     // v106: of his left hand's own frame, where it rests, and what it holds there in that frame:
+    bool hasGloves = false;                            // v107: ... and it has the steps from there to another grip (kFeed and on)
+    float knob[3] = {};                               // the bolt's ball, to take hold of
+    float leftRod[3] = {};                            // only set where the hand is another one while it loads (view_mesh_load.inc)
 };
 struct Model : RigData { std::vector<Part> parts; };
 const Model& Weapon(math::Gun g);                     // built once
-// v64: which set of models: 0 the ones in the game, 1 the second look (real outlines, the game's colours), which is
-// only shown in pictures until it is agreed.
+// Which set of models: 0 the first ones (kept for comparing), 1 Minimal, 2 Festive, 3 Original (v100: as the game's own things are made).
 void SetLook(int look);
 void Prepare();   // v82: makes the current look's weapons ahead, on a second thread; call it every picture
 int LookNow();
@@ -81,6 +87,7 @@ struct Anim {
     float land = 0.f;         // 1 right after a landing .. 0
     float dash = 0.f, slide = 0.f, strafe = 0.f;
     float interval = 0.f;     // s between this weapon's shots as it is played (0: the table's)
+    bool quick = false;       // v107: the last shot was through the scope: the bolt is worked in the half second it is down
     unsigned shots = 0;       // how many shots so far: each kicks a little differently
     // v61
     float idle = 0.f;         // s since he last did anything (shot, turned, walked): after a while he looks his weapon over
@@ -94,11 +101,24 @@ struct Anim {
     bool stab = false;        // the knife: the last attack was the hard one
     float flourish = -1.f;    // v80: 0 .. 1 through the cane's trick as it is drawn; -1: none
     int trick = 0;            // ... which: 1 thrown up and caught, 2 spun round his finger by its crook
-    float parry = -1.f;       // v68: 0 .. 1 through a swat at a snowball; -1: none
+    float parry = -1.f;       // v68, v105: 0 .. 1 through a parry (kGuardTime); -1: none
+    float met = -1.f;         // v105: s since it met something: it gives, and throws that off; -1: it met nothing
+    bool twirl = false;       // ... and the cane goes once round his finger on its way back
+    // v104: where he dashes to, seen from where he looks (1 ahead, 1 to the right); how far he looks up (degrees) and which
+    // way he slides from where he looks (degrees, to the right), for his legs in front of him.
+    float dashAhead = 1.f, dashSide = 0.f, pitch = 0.f, slideWay = 0.f;
 };
 // v61: how long each takes to come up (s); put away in a little over half of that. The heavy ones are slow to change to.
 float DrawTime(math::Gun g);
 float InspectTime(math::Gun g);   // v64: s
+constexpr float kGuardTime = 0.46f;   // v105: s a parry is seen (what it answers is math::kParryWindow)
+// v104, v107: what is heard with a move and when, from the tables the hands move by: the moment something stops, clicks or goes
+// in (`what`: voice::Slot). A reload and coming up: 0 .. 1; after a shot (the pump, the bolt): s.
+struct LoadSound { float t; int what; };
+std::span<const LoadSound> LoadCues(math::Gun g);
+std::span<const LoadSound> DrawCues(math::Gun g);
+std::span<const LoadSound> WorkCues(math::Gun g, bool quick);
+constexpr int kGloves = 6;
 float FlourishTime(int trick);                        // v80: s the cane's trick takes
 // v80: how the cane is out of his hand in a trick: how far up (m), how far it has turned (degrees, whole turns when it
 // is back) and round which point (0 its middle, 1 the middle of its crook), and how much it has slid so that point is
@@ -114,11 +134,15 @@ struct Look {
     float ofs[3] = {};
     bool left = false;
     float flash = 1.f;        // v67: the muzzle flash's size; 0: none
+    bool worldFlash = false;  // v104: the flash is drawn in the level instead (afx::Is::Flash); here it only lights the weapon
     bool noInk = false;       // v81: the Festive weapons without their dark rim
+    bool legs = true;         // v105: his legs before him in a slide
+    int gloves = 0;           // v104: his gloves' colour: 0 red, 1 brown, 2 green, 3 blue, 4 black, 5 white
     int noArms = 0;           // v65, for the picture tool: 1 the weapon alone, 2 with the gloves but no sleeves
 };
 // Where the weapon as a whole is, and where each moving part is within it.
 M34 Rig(math::Gun g, const Anim& a, const Look& look);
+void Palm(math::Gun g, const Anim& a, const Look& look, float out[3]);   // v104: where his left palm is, view space
 M34 PartMove(math::Gun g, int part, const Anim& a);
 M34 LeftHand(math::Gun g, const Anim& a);   // v64: his left hand's own way, on top of the part it holds
 bool FlashOn(math::Gun g, const Anim& a);
@@ -134,6 +158,7 @@ struct Drawn {
 // v58: Santa's own arms, cut from the game's model (santa_arms.hpp). Until they are given, and where the game's files
 // can't be read, the arms are the plain ones built in code. Game thread; the weapons are built again.
 void UseArms(const arms::Arm* right, const arms::Arm* left, const arms::Arm* under = nullptr);
+void UseBoots(const arms::Arm* right, const arms::Arm* left);   // v105: his own, for a slide; without them no legs are drawn
 bool RealArms();
 // How each arm is held when it is cut from his model.
 arms::Pose RightPose();
@@ -157,6 +182,10 @@ struct LauncherFx {
     bool showTrails=true;
 };
 void BuildLauncherFx(const LauncherFx& shot,const M34& at,float age,float amount,Drawn& out);
+// v102, for attack_fx.cpp: a piece of the Original style's file (original_art.hpp, 21 and on), its colour times r, g, b; and
+// one made by the caller, corner by corner.
+void BuildPiece(int piece, const M34& at, float r, float g, float b, Drawn& out);
+void BuildPart(const Part& p, const M34& at, Drawn& out);
 void BuildGlow(const float centre[3], float radius, uint32_t colour, Drawn& out);
 void BuildBeam(const float foot[3], const float up[3], float height, float width, uint32_t colour, Drawn& out);   // v63
 // Closes `out` after several of the above: the batches by surface, what glows last.

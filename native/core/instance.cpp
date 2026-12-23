@@ -60,7 +60,12 @@ void Detect() {
     if (g_detected) return;
     g_detected = true;
     // Never closed: it lives as long as this copy runs.
-    HANDLE m = CreateMutexW(nullptr, FALSE, kDefinitive ? L"Local\\santa-rosso-definitive-1" : L"Local\\scit-hd-enhanced-instance-1");
+#ifdef SCIT_BLIZZARD_BUILD   // Blizzard beside another edition is not a second player of it
+    constexpr const wchar_t* kName = L"Local\\scit-blizzard-instance-1";
+#else
+    constexpr const wchar_t* kName = kDefinitive ? L"Local\\santa-rosso-definitive-1" : L"Local\\scit-hd-enhanced-instance-1";
+#endif
+    HANDLE m = CreateMutexW(nullptr, FALSE, kName);
     if (m && GetLastError() == ERROR_ALREADY_EXISTS) g_index = 1;
 }
 
