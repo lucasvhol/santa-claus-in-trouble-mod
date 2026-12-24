@@ -94,6 +94,7 @@
 #include <string>
 #include <memory>
 #include <windows.h>
+#include <process.h>
 #include <Xinput.h>
 #include <cmath>
 #include "core/aob_scanner.hpp"
@@ -8928,19 +8929,24 @@ static int TestBook() {
 }
 
 // Every setting of the menus, chosen, saved and read again at the next start.
-static scit::core::ModConfig& OfThisEdition() {   // the settings of the mod this is, as its own file and menus have them
-    auto& c = const_cast<scit::core::ModConfig&>(scit::core::PluginMain::Instance().UserConfig());
+struct OfThisEdition {   // the settings of the mod this is, as its own file and menus have them; afterwards they are as they were: all groups may run in one process
+    scit::core::ModConfig& c = const_cast<scit::core::ModConfig&>(scit::core::PluginMain::Instance().UserConfig());
+    const scit::core::ModConfig was = c;
+    ~OfThisEdition() { c = was; }
+    OfThisEdition(const OfThisEdition&) = delete;
+    OfThisEdition& operator=(const OfThisEdition&) = delete;
+    OfThisEdition() {
 #ifdef SCIT_BLIZZARD_BUILD
     c.edition = 2; c.fpsShell = true;
 #else
     c.edition = 1; c.fpsShell = false;
 #endif
     scit::core::presets::AtStart(c);
-    return c;
-}
+    }
+};
 static int TestSettingsKept() {
     int seen = 0;
-    OfThisEdition();
+    const OfThisEdition mine;
     const auto lost = scit::menu::SettingsNotKept(seen);
     printf("%d settings stepped through\n", seen);
     CHECK(seen > 40);
@@ -8956,7 +8962,7 @@ static int TestSettingsKept() {
 
 // The three mods' Settings side by side: this prints them all (build/parity.py compares), and holds what each must have.
 static int TestSettingsAlike() {
-    auto& c = OfThisEdition();
+    const OfThisEdition mine;
     const auto list = scit::menu::SettingsList();
     const auto utf = [](const std::wstring& s) { std::string o(s.size() * 3 + 1, 0); o.resize(size_t(WideCharToMultiByte(CP_UTF8, 0, s.data(), int(s.size()), o.data(), int(o.size()), nullptr, nullptr))); return o; };
     for (const auto& l : list) printf("ROW\t%s\t%s\t%s\t%s\t%s\t%s\n", utf(l.category).c_str(), utf(l.section).c_str(), utf(l.label).c_str(), utf(l.options).c_str(), utf(l.now).c_str(), utf(l.words).c_str());
@@ -9057,6 +9063,17 @@ int main(int argc, char** argv) {
         for (int a = rest ? 2 : 1; a < argc; ++a) named = named || std::strcmp(g.name, argv[a]) == 0;
         if (argc > 1 && named == rest) continue;
         const ULONGLONG from = GetTickCount64();
+        // The menus are made once, for the mod the settings say (as in the game). These two are that mod from the start, the others the joined edition:
+        // with others they get a process of their own.
+        if (rest || argc != 2)
+            if (!std::strcmp(g.name, "TestSettingsKept") || !std::strcmp(g.name, "TestSettingsAlike")) {
+                wchar_t exe[MAX_PATH]{};
+                GetModuleFileNameW(nullptr, exe, MAX_PATH);
+                const std::wstring name(g.name, g.name + std::strlen(g.name));
+                std::fflush(nullptr);
+                if (_wspawnl(_P_WAIT, exe, L"scit_native_tests", name.c_str(), nullptr) != 0) { std::printf("%s failed\n", g.name); return 1; }
+                continue;
+            }
         if (g.run() != 0 || g_failed) return 1;
         std::printf("[%s: %.1f s]\n", g.name, double(GetTickCount64() - from) / 1000.0);
     }
