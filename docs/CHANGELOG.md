@@ -1,14 +1,16 @@
 # Changelog
 
-## Not released yet
+## 1.0.0-beta.8: Rewrapped
 
-### v127: Checkpoint Travel in Blizzard (0.1.0-beta.4)
+- **The sign at the start of a level is always there** (Checkpoint Travel). In levels where Santa falls in from some height the mod could take a place in the
+  air for the start, and you could not travel from there.
+
+## 0.1.0-beta.4: Blizzard, Checkpoint Travel
 
 - **Checkpoint Travel**, as in the other two mods (*Settings > Moves*, on). The start of the level and the checkpoints you have reached glow. Stand on one and
   press **T** (controller: **Y**) for the list of the others, each with the presents still to find near it. The fight and the time wait while it is open, and
   creatures leave you alone for a moment where you arrive. The key can be changed under *Keys*. On a checkpoint Y is for this; anywhere else Santa still looks
   his weapon over with it.
-- **All three: the sign at the start of a level is always there.** Where Santa falls in from some height the mod could take a place in the air for the start.
 
 ## 0.1.0-beta.3: Blizzard, co-op
 
