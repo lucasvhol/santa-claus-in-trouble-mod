@@ -248,7 +248,7 @@ void PluginMain::SetShooterMode(bool on) {
         CopyWorldLook(shooter_config_, config_);
         shooter_config_.world_enabled = config_.world_enabled;
         shooter_config_.game_mode = 0;
-        shooter_config_.practice_mode = shooter_config_.present_tracker = false;   // v90: the restart key works here too (as the pause menu's Restart level)
+        if (!BlizzardOnly(config_)) shooter_config_.practice_mode = shooter_config_.present_tracker = false;   // v90: the restart key works here too (as the pause menu's Restart level); v126: so do these
         shooter_config_.infinite_lives = true;         // a death costs the way back from the checkpoint, nothing more
         // v56: its creatures are the mod's fighting ones at their hardest: they hear and see far, all come at once,
         // charge, leap up to him and throw (shooter/enemy_brain.hpp has what the shooter adds).
@@ -285,7 +285,10 @@ void PluginMain::SyncBlizzard() {
     CopyShared(shooter_config_,config_);   // v90: with the World look and the controls, in every menu
     shooter_config_.world_enabled = config_.world_enabled;
     shooter_config_.controls_enabled = true;
+    shooter_config_.santa_sky = config_.santa_sky; shooter_config_.rosso_sky = config_.rosso_sky;   // v126: changed over a pause, the light changes at once
+    shooter_config_.quick_restart_enabled = config_.quick_restart_enabled; shooter_config_.quick_restart_key = config_.quick_restart_key;
     if (night_) return;   // v90: Long Night keeps its own creatures (below are Blizzard's)
+    if (BlizzardOnly(config_)) { shooter_config_.practice_mode = config_.practice_mode; shooter_config_.present_tracker = config_.present_tracker; }
     CopyBlizzard(shooter_config_, config_);
     if (duo_level_ >= 0) {
         shooter_config_.blizzard_level = duo_level_;

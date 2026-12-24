@@ -4609,6 +4609,14 @@ int TestRandomV9() {
                 CHECK(!a.fights || r.attackers == a.attackers);
                 CHECK(a.fights == (fight != 0 && c.creature_where == 1));   // Nightmare and the old Adventure modes are for one
             }
+        // v126: one that is after the partner hurts here by its attack only, as it does its own player in Blizzard; a raven speaks for itself.
+        for (int shooter = 0; shooter < 2; ++shooter) {
+            CHECK(hd::OnlyPasses(0u, shooter != 0) && hd::OnlyPasses(hd::kSign, shooter != 0) && hd::OnlyPasses(hd::kPuppet, shooter != 0));
+            CHECK(!hd::OnlyPasses(hd::kStrikes, shooter != 0) && !hd::OnlyPasses(hd::kRuns, shooter != 0) && !hd::OnlyPasses(hd::kStrikes | hd::kRuns | hd::kRushes, shooter != 0));
+            CHECK(!hd::OnlyPasses(hd::kFlies, shooter != 0) && !hd::OnlyPasses(hd::kFlies | hd::kStrikes, shooter != 0));
+            CHECK(hd::OnlyPasses(hd::kStrikes | hd::kSign | hd::kWindsUp, shooter != 0) == (shooter != 0));
+        }
+        CHECK(hd::kWindsUp < 0x10000u);   // the message holds sixteen
         // Two games of a creature on its round, as the game walks it: straight to the next point, onto it, and the rest of the picture is lost.
         struct Walker {
             const float (*pt)[3]; int n; int at = 0; hd::Path p;
@@ -8920,13 +8928,57 @@ static int TestBook() {
 }
 
 // Every setting of the menus, chosen, saved and read again at the next start.
+static scit::core::ModConfig& OfThisEdition() {   // the settings of the mod this is, as its own file and menus have them
+    auto& c = const_cast<scit::core::ModConfig&>(scit::core::PluginMain::Instance().UserConfig());
+#ifdef SCIT_BLIZZARD_BUILD
+    c.edition = 2; c.fpsShell = true;
+#else
+    c.edition = 1; c.fpsShell = false;
+#endif
+    scit::core::presets::AtStart(c);
+    return c;
+}
 static int TestSettingsKept() {
     int seen = 0;
+    OfThisEdition();
     const auto lost = scit::menu::SettingsNotKept(seen);
     printf("%d settings stepped through\n", seen);
     CHECK(seen > 40);
     for (const auto& l : lost) printf("not kept: %ls\n", l.c_str());
     CHECK(lost.empty());
+#ifdef SCIT_BLIZZARD_BUILD
+    const auto late = scit::menu::SettingsNotReached();
+    for (const auto& l : late) printf("not in the level: %ls\n", l.c_str());
+    CHECK(late.empty());
+#endif
+    return 0;
+}
+
+// The three mods' Settings side by side: this prints them all (build/parity.py compares), and holds what each must have.
+static int TestSettingsAlike() {
+    auto& c = OfThisEdition();
+    const auto list = scit::menu::SettingsList();
+    const auto utf = [](const std::wstring& s) { std::string o(s.size() * 3 + 1, 0); o.resize(size_t(WideCharToMultiByte(CP_UTF8, 0, s.data(), int(s.size()), o.data(), int(o.size()), nullptr, nullptr))); return o; };
+    for (const auto& l : list) printf("ROW\t%s\t%s\t%s\t%s\t%s\t%s\n", utf(l.category).c_str(), utf(l.section).c_str(), utf(l.label).c_str(), utf(l.options).c_str(), utf(l.now).c_str(), utf(l.words).c_str());
+    CHECK(list.size() > 40);
+    // What has nothing to do with how a mod plays is in all three, by the same name and with the same choices ("" : not looked at).
+    static const wchar_t* const kEverywhere[][2] = {
+        { L"Mouse Sensitivity", L"slider" }, { L"Quick Restart Key", L"Off, F5, F6, F7, F8, Backspace" }, { L"Right Stick Sensitivity", L"slider" }, { L"Left Stick Dead Zone", L"slider" },
+        { L"Right Stick Dead Zone", L"slider" }, { L"Vibration", L"slider" }, { L"Input Device", L"" }, { L"Invert Horizontal", L"Off, On" }, { L"Invert Vertical", L"Off, On" }, { L"Field of View", L"slider" },
+        { L"Window Mode", L"" }, { L"Resolution", L"" }, { L"Window Size", L"" }, { L"Monitor", L"" }, { L"Vertical Sync", L"" }, { L"Frame Rate Limit", L"30 fps, 60 fps, 75 fps, 90 fps, 120 fps, 144 fps" },
+        { L"Shadows", L"Low, Good, Best" }, { L"Texture Filtering", L"" }, { L"Level Timer", L"Off, On" }, { L"FPS Counter", L"Off, On" }, { L"Frame Time Graph", L"Off, On" },
+        { L"Display Position", L"Top Left, Top Right, Bottom Left, Bottom Right" }, { L"Rosso's Levels", L"Night, Day" },
+        { L"Music", L"slider" }, { L"Effects", L"slider" }, { L"Ambience", L"slider" }, { L"Voices", L"slider" }, { L"Menu Sounds", L"slider" }, { L"Soundtrack", L"" }, { L"Shuffle", L"Off, On" } };
+    int missing = 0;
+    for (const auto& want : kEverywhere) {
+        const auto it = std::find_if(list.begin(), list.end(), [&](const auto& l) { return l.label == want[0]; });
+        if (it == list.end()) { printf("not in this mod's Settings: %ls\n", want[0]); ++missing; }
+        else if (*want[1] && it->options != want[1]) { printf("%ls: %ls instead of %ls\n", want[0], it->options.c_str(), want[1]); ++missing; }
+    }
+    CHECK(missing == 0);
+    int silent = 0;   // and every row says what it does (the keys say it by their names)
+    for (const auto& l : list) if (l.words.empty() && l.category != L"Keys") { printf("no words: %ls\n", l.label.c_str()); ++silent; }
+    CHECK(silent == 0);
     return 0;
 }
 
@@ -8953,7 +9005,7 @@ int main(int argc, char** argv) {
         GROUP(TestGameFont),
         GROUP(TestKeyHold),
         GROUP(TestMenuV17),
-        GROUP(TestBook), GROUP(TestSettingsKept), GROUP(TestFlow), GROUP(TestTogether), GROUP(TestDuo),
+        GROUP(TestBook), GROUP(TestSettingsKept), GROUP(TestSettingsAlike), GROUP(TestFlow), GROUP(TestTogether), GROUP(TestDuo),
         GROUP(TestAdventureV171),
         GROUP(TestLockOn),
         GROUP(TestCameraV192),

@@ -210,10 +210,11 @@ std::vector<BookSection>& BookSections() {
         take(L"Camera & Controls", L"Field of View", nullptr, L"How wide the camera sees. A higher number shows more at the sides.");
 
         section(L"Controls", L"The mouse, the controller, and what every button does.");
-        head(L"Mouse");
-        take(L"Camera & Controls", L"Mouse Speed");
+        head(L"Mouse and Keyboard");
+        take(L"Camera & Controls", L"Mouse Speed", L"Mouse Sensitivity");   // v126: the names Rewrapped and Blizzard have
+        take(L"Camera & Controls", L"Restart Key", L"Quick Restart Key");
         head(L"Controller");
-        take(L"Camera & Controls", L"Camera Stick Speed", L"Right Stick Speed");
+        take(L"Camera & Controls", L"Camera Stick Speed", L"Right Stick Sensitivity");
         take(L"Camera & Controls", L"Move Deadzone", L"Left Stick Dead Zone", L"How far the left stick moves before the hero does. Higher if he walks on his own.");
         take(L"Camera & Controls", L"Camera Deadzone", L"Right Stick Dead Zone", L"How far the right stick moves before the camera does. Higher if it turns on its own.");
         take(L"Camera & Controls", L"Vibration", nullptr, L"How strongly the controller shakes.");
@@ -221,8 +222,8 @@ std::vector<BookSection>& BookSections() {
         pad.visible = gopt::Here;
         put(Help(std::move(pad), L"Which of keyboard, mouse and controller the game listens to. Changes when you leave Settings."));
         head(L"Camera Direction");
-        take(L"Camera & Controls", L"Invert Left / Right");
-        take(L"Camera & Controls", L"Invert Up / Down");
+        take(L"Camera & Controls", L"Invert Left / Right", L"Invert Horizontal");
+        take(L"Camera & Controls", L"Invert Up / Down", L"Invert Vertical");
         head(L"All Buttons");
         info(L"Run and Turn", L"Arrows or W A S D  /  Left Stick", L"With Movement on Sidestep, A and D step sideways.");
         info(L"Jump, Double Jump", L"Space  /  A", L"Press it again in the air for the second jump.");
@@ -236,7 +237,7 @@ std::vector<BookSection>& BookSections() {
 
         section(L"Display", L"The screen, the frame rate and the picture's quality.");
         head(L"Screen");
-        take(L"Display", L"Screen Mode");
+        take(L"Display", L"Screen Mode", L"Window Mode");
         Row size{ L"Resolution", [] { return std::to_wstring(gopt::Get(0xA8)) + L" x " + std::to_wstring(gopt::Get(0xAC)); }, [](int dir) { gopt::Send(dir > 0 ? gopt::kSizeUp : gopt::kSizeDown); } };
         // Borderless has the screen's own size, and a window may have one of its own, below.
         size.visible = [&c] { return gopt::Here() && c.window_mode != core::WindowMode::Borderless && !(c.window_mode == core::WindowMode::Windowed && c.width > 0); };
@@ -254,14 +255,15 @@ std::vector<BookSection>& BookSections() {
         shadows.value = [n = shadows.names] { return n[std::min<uint32_t>(2, gopt::Get(0xB8))]; };
         shadows.visible = gopt::Here;
         put(Help(std::move(shadows), L"How fine the shadows of the heroes and the creatures are. Changes when you leave Settings."));
-        take(L"Display", L"Texture Sharpness", nullptr, L"Sharper ground and walls further away.").row.names[0] = L"Default";
+        take(L"Display", L"Texture Sharpness", L"Texture Filtering", L"Sharper ground and walls further away.").row.names[0] = L"Default";
         head(L"Frame Rate");
         take(L"Display", L"Frame Rate Limit");
         head(L"On-Screen Info");
         take(L"Display", L"Left to Find");
         take(L"Display", L"Level Timer");
-        take(L"Display", L"Show Frame Rate", nullptr, L"The number of pictures a second, in a corner of the screen.");
-        when(take(L"Display", L"Corner", nullptr, L"Which corner of the screen these stand in."), [&c] { return c.show_fps_counter || c.practice_mode || c.present_tracker; });
+        take(L"Display", L"Show Frame Rate", L"FPS Counter", L"Frames per second, in a corner of the screen.");
+        take(L"Display", L"Frame Time Graph");
+        when(take(L"Display", L"Corner", L"Display Position", L"Which corner of the screen these stand in."), [&c] { return c.show_fps_counter || c.show_frametime_graph || c.practice_mode || c.present_tracker; });
         when(head(L"Language"), [] { return gopt::g_loaded; });
         Row language{ L"Language", [] { return gopt::Words(0x80 + gopt::Language(), L"English"); }, [](int dir) { gopt::NextLanguage(dir); } };
         language.visible = [] { return gopt::g_loaded; };

@@ -583,8 +583,8 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "[General]\n";
     out << "plus_suit = " << (cfg.plusSuit?"true":"false") << "\n";
     if (kDefinitive) out << "hero = " << cfg.hero << "\nsanta_look = " << cfg.santa_look << "\nrosso_look = " << cfg.rosso_look << "\nlast_set = " << cfg.last_set << "\nlast_chapter = " << cfg.last_chapter << "\nlast_level = " << cfg.last_level << "\nhd_levels = " << (cfg.hd_levels ? "true" : "false")
-                         << "\nrosso_sky = " << (cfg.rosso_sky ? "true" : "false") << "\nsanta_sky = " << (cfg.santa_sky ? "true" : "false") << "\n";
-    else out << "santa_sky = " << (cfg.santa_sky ? "true" : "false") << "\n";
+                         << "\n";
+    out << "rosso_sky = " << (cfg.rosso_sky ? "true" : "false") << "\nsanta_sky = " << (cfg.santa_sky ? "true" : "false") << "\n";
     out << "combined_menu = " << (cfg.combinedMenu?"true":"false") << "\nunified_audio = " << (cfg.unifiedAudio?"true":"false") << "\n";
     out << "hud_size = " << cfg.hudSize << "\nhud_alpha = " << cfg.hudAlpha << "\nbar_time = " << cfg.barTime
         << "\nweapon_sway = " << cfg.swayAmount << "\ndamage_arrows = " << (cfg.damageArrows?"true":"false")

@@ -105,6 +105,17 @@ std::vector<SetCategory>& SetCategories() {
         };
         const auto shownWhen = [](SetItem& i, std::function<bool()> when) { i.row.visible = [when, was = i.row.visible] { return when() && (!was || was()); }; };
         const auto part = [](SetItem& i, const wchar_t* of) { i.part = of; };
+        // v126: Rosso's levels have a light of their own, where they are installed.
+        const auto rossoLight = [&] {
+            const auto now = [&c] { return c.rosso_sky ? 1 : 0; };
+            SetItem& i = put(HelpEach(Choice(L"Rosso's levels", { L"Night", L"Day" }, now, [&c](int n) { c.rosso_sky = n == 1; }), now,
+                                      { L"Santa's night over Rosso's levels: dark meadows under the stars.", L"A blue sky with clouds and green hills, as fits his spring levels." }));
+            shownWhen(i, [] { return FrontReady(6, 0); });
+        };
+        const auto counters = [&](const wchar_t* page) {
+            take(page, L"Presents left", L"Presents left");
+            take(page, L"Level timer", L"Level timer");
+        };
         const auto info = [&](const wchar_t* label, const wchar_t* value, const wchar_t* help) { std::wstring s = value; put(Help(Row{ label, [s] { return s; }, [](int) {} }, help)).info = true; };
 
         // Display and Sound are the same for both mods, but for a few rows.
@@ -140,12 +151,12 @@ std::vector<SetCategory>& SetCategories() {
             take(L"Interface", L"Bar", L"Weapon list", {}, L"How long the list of weapons stays up after a change. 0: never shown.");
             take(L"Interface", L"Damage direction", L"Damage direction", {}, L"Red marks round the middle show where a hit came from and which creature is about to attack.");
             take(L"Interface", L"Hit markers", L"Hit markers", {}, L"A short mark in the middle when a shot hits.");
+            counters(L"Interface");
             take(L"Interface", L"FPS counter", L"FPS counter");
             take(L"Interface", L"Frame time graph", L"Frame time graph");
             take(L"Interface", L"Mod info position", L"Display position");
         } else {
-        take(L"On-screen info", L"Presents left", L"Presents left");
-        take(L"On-screen info", L"Level timer", L"Level timer");
+        counters(L"On-screen info");
         take(L"On-screen info", L"Ranks", L"Rank at the exit", {}, L"S to D when a level is finished. Your best times and medals are kept either way.");
         take(L"On-screen info", L"FPS counter", L"FPS counter");
         take(L"On-screen info", L"Frame time graph", L"Frame time graph");
@@ -169,7 +180,7 @@ std::vector<SetCategory>& SetCategories() {
             take(L"Combat", L"Weapons", L"Weapons", {}, L"How loud your weapons are.");
             take(L"Combat", L"Hits", L"Hits", {}, L"How loud it is when a shot hits.");
             take(L"Combat", L"Pickups", L"Presents and boxes", {}, L"How loud it is when you take something.");
-            take(L"Combat", L"Sample", L"Listen to");
+            take(L"Combat", L"Sample", L"Listen to", {}, L"Pick a weapon or a hit, then press Play It to hear it.");
             SetItem& play = take(L"Combat", L"Play sample", L"Play it");
             play.press = true;
         }
@@ -280,6 +291,8 @@ std::vector<SetCategory>& SetCategories() {
         head(L"Rewrapped scenery");
         shownWhen(put(HelpEach(Choice(L"Time of day", { L"Night", L"Day" }, [&c] { return c.santa_sky ? 1 : 0; }, [&c](int i) { c.santa_sky = i == 1; }), [&c] { return c.santa_sky ? 1 : 0; },
                                { L"Santa's levels at night, as in the original game.", L"Santa's levels on a clear winter day. The Long Way Home keeps its own light." })), lit);
+        rossoLight();
+        shownWhen(v.back().items.back(), lit);
         const wchar_t* scenery = L"Visuals & World";
         shownWhen(take(scenery, L"Mist below", L"Mist"), lit);
         shownWhen(take(scenery, L"Far props", L"Distant props", { L"Show", L"Hide" }), lit);

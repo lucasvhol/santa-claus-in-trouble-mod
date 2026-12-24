@@ -1360,6 +1360,13 @@ void OverlayRenderer::DrawHud(IDirect3DDevice9* device, core::ModConfig& cfg, fl
     const int corner = std::clamp(cfg.hud_corner, 0, 3);
     const bool onRight = corner == 1 || corner == 3, onBottom = corner >= 2;
     float cursor = onBottom ? H - m : m;
+    // v126: in a level the corners are taken: lives, clock and bells top left, the presents top right, and in Blizzard health and ammunition below. They stand clear of those.
+    if (!overlay_open && game::InLevel()) {
+        const float k = game::HudScale(H), hk = k * cfg.hudSize;
+        const auto& bell = gameplay::bells::Get();
+        if (!onBottom) cursor = k * (onRight ? 262.f : bell.show ? 240.f : 194.f);
+        else if (shooter::Active()) cursor = H - hk * (onRight ? 116.f : gameplay::coop::Active() ? 178.f : 92.f);
+    }
     auto Place = [&](float w, float h, float& x, float& yy) {
         x = onRight ? W - m - w : m;
         if (onBottom) { yy = cursor - h; cursor -= h + S(6); }
@@ -1446,7 +1453,8 @@ void OverlayRenderer::DrawHud(IDirect3DDevice9* device, core::ModConfig& cfg, fl
     if (cfg.gameplay_enabled && cfg.practice_mode && (!core::PluginMain::Instance().GetBuildInfo().is_known_game_build ||
                                                        gameplay::GameplayQol::Instance().GetState().in_level)) {
         const auto& qst = gameplay::GameplayQol::Instance().GetState();
-        const double t = qst.practice_elapsed_sec;
+        int down = 0, all = 0;
+        const double t = shooter::Active() ? double(shooter::LevelTime(down, all)) : qst.practice_elapsed_sec;   // v126: Blizzard: the time that counts for its best
         const int mins = static_cast<int>(t / 60.0);
         const double secs = t - mins * 60.0;
         const std::string tm = Fmt("%02d:%05.2f", mins, secs);

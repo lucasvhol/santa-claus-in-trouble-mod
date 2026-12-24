@@ -488,6 +488,7 @@ std::vector<Page> FpsPages(std::vector<Page>& old,core::ModConfig& c){
         core::ModConfig defaults;core::CopyBlizzard(c,defaults);
         c.mouse_sensitivity=c.right_stick_sensitivity=1;c.left_stick_deadzone=c.right_stick_deadzone=.15f;
         c.invert_camera_x=c.invert_camera_y=false;
+        c.rumble_scale=1;c.quick_restart_enabled=c.practice_mode=c.present_tracker=false;
         core::PluginMain::Instance().SaveConfig();
     }));
     general.rows.push_back(reset(L"Reset shared",[&c]{
@@ -496,6 +497,7 @@ std::vector<Page> FpsPages(std::vector<Page>& old,core::ModConfig& c){
         defaults.unifiedAudio=true;
         defaults.window_mode=c.window_mode; defaults.width=c.width; defaults.height=c.height;
         defaults.monitor_index=c.monitor_index;defaults.vsync=c.vsync;
+        core::CopyControls(defaults,c);   // (they are in "Reset Blizzard")
         core::CopyShared(c,defaults);
         audio::AudioMixer::Instance().Apply(c);
         core::PluginMain::Instance().SaveConfig();
@@ -553,6 +555,7 @@ std::vector<Page> FpsPages(std::vector<Page>& old,core::ModConfig& c){
     auto& hud=add(4,L"Interface");
     hud.rows={rail(L"Scale",c.hudSize,.7f,1.4f,.05f,1,100,L"%.0f%%"),rail(L"Opacity",c.hudAlpha,.3f,1,.01f,1,100,L"%.0f%%"),
         rail(L"Bar",c.barTime,0,5,.1f,1.8f,1,L"%.1f s"),Toggle(L"Damage direction",c.damageArrows),Toggle(L"Hit markers",c.hitMarkers)};
+    if(c.fpsShell)copy(hud,L"On-screen info",{L"Presents left",L"Level timer"});   // v126
     copy(hud,L"On-screen info",{L"FPS counter",L"Frame time graph",L"Mod info position"});
     auto& cross=add(4,L"Crosshair");
     copy(cross,L"Crosshair",{L"Style",L"Movement",L"Colour",L"Outline"});
@@ -1584,13 +1587,13 @@ std::vector<Page> BuildPages() {
     }
     {
         Page pg{ L"Controls", {} };
-        pg.rows.push_back(Help(Number(L"Move deadzone", c.left_stick_deadzone, 0.f, 0.5f, 0.05f, L"%.2f"), L"How far the left stick moves before Santa does."));
-        pg.rows.push_back(Help(Number(L"Camera deadzone", c.right_stick_deadzone, 0.f, 0.5f, 0.05f, L"%.2f"), L"The same for the right stick."));
+        pg.rows.push_back(Help(Number(L"Move deadzone", c.left_stick_deadzone, 0.f, 0.5f, 0.05f, L"%.0f%%", 100.f), L"How far the left stick moves before Santa does."));
+        pg.rows.push_back(Help(Number(L"Camera deadzone", c.right_stick_deadzone, 0.f, 0.5f, 0.05f, L"%.0f%%", 100.f), L"How far the right stick moves before the camera does."));
         pg.rows.push_back(Help(Number(L"Camera stick speed", c.right_stick_sensitivity, 0.5f, 2.5f, 0.25f, L"%.2fx"), L"How fast the right stick turns the camera."));
         pg.rows.push_back(Help(Toggle(L"Invert camera X", c.invert_camera_x), L"Turns the camera the other way left and right."));
         pg.rows.push_back(Help(Toggle(L"Invert camera Y", c.invert_camera_y), L"Turns the camera the other way up and down."));
         pg.rows.push_back(Help(Number(L"Mouse speed", c.mouse_sensitivity, 0.25f, 3.f, 0.25f, L"%.2fx"), L"How fast the mouse turns the camera."));
-        pg.rows.push_back(Help(Number(L"Vibration", c.rumble_scale, 0.f, 1.f, 0.25f, L"%.0f%%", 100.f), L"Controller rumble strength."));
+        pg.rows.push_back(Help(Number(L"Vibration", c.rumble_scale, 0.f, 1.f, 0.25f, L"%.0f%%", 100.f), L"How strongly the controller shakes. 0%: never."));
         static const std::vector<std::string> keys = { "", "F5", "F6", "F7", "F8", "BACKSPACE" };
         pg.rows.push_back(Help(Choice(L"Restart key", { L"Off", L"F5", L"F6", L"F7", L"F8", L"Backspace" },
                                       [&c] { return c.quick_restart_enabled ? IndexOf(keys, c.quick_restart_key) : 0; },
@@ -4623,20 +4626,70 @@ const front::View* FrontScreen() { return FrontPreview() || g_front ? &g_view3 :
 const book::View* BookScreen() { return nullptr; }
 std::vector<std::wstring> SettingsWithoutPlace() { return {}; }
 #endif
+std::vector<Listed> SettingsList() {
+    std::vector<Listed> v;
+    const auto add = [&v](const wchar_t* category, const Row& r, bool info, std::wstring& section, const auto& written) {
+        if (r.header) { section = written(LabelOf(r)); return; }
+        Listed l{ category, section, written(LabelOf(r)), {}, info || !r.value ? std::wstring() : written(r.value()), r.help ? r.help() : std::wstring() };
+        for (const auto& n : r.names) l.options += (l.options.empty() ? L"" : L", ") + written(n);
+        if (info) l.options = L"told"; else if (r.sliderValue || r.readRail) l.options = L"slider";
+        v.push_back(std::move(l));
+    };
+#ifdef SCIT_DEFINITIVE_BUILD
+    for (const auto& s : BookSections()) { std::wstring section; for (const auto& i : s.items) add(s.name, i.row, i.info, section, [](std::wstring t) { return TitleCase(t); }); }
+#else
+    for (const auto& s : SetCategories()) { std::wstring section; for (const auto& i : s.items) add(s.name, i.row, i.info, section, [](std::wstring t) { return Titled(t); }); }
+#endif
+    return v;
+}
+// For the tests: a level of Blizzard plays on a working copy of the settings. Each row changed as over a pause: what it writes to the file must be in the copy too.
+std::vector<std::wstring> SettingsNotReached() {
+    std::vector<std::wstring> v;
+#ifndef SCIT_DEFINITIVE_BUILD
+    auto& plugin = core::PluginMain::Instance();
+    auto& c = Cfg();
+    const auto lines = [](const core::ModConfig& of) {
+        std::vector<std::string> l;
+        std::istringstream s(core::SerializeConfigToml(of));
+        for (std::string t; std::getline(s, t);) l.push_back(t);
+        return l;
+    };
+    const core::ModConfig first = c;
+    plugin.SetShooterMode(true);
+    for (const auto& s : SetCategories()) for (const auto& i : s.items) {
+        const Row& r = i.row;
+        if (r.header || i.info || i.press || !r.step || !r.value || (r.names.empty() && !r.sliderValue && !r.readRail)) continue;
+        plugin.SyncBlizzard();
+        const auto was = lines(c), wasThere = lines(plugin.GetConfig());
+        r.step(1);
+        plugin.SyncBlizzard();
+        const auto now = lines(c), there = lines(plugin.GetConfig());
+        for (size_t n = 0; n < now.size() && now.size() == was.size() && now.size() == there.size(); ++n)
+            if (now[n] != was[n] && there[n] == wasThere[n] && there[n] != now[n]) v.push_back(std::wstring(s.name) + L"/" + LabelOf(r) + L": " + std::wstring(now[n].begin(), now[n].end()) + L" stays " + std::wstring(there[n].begin(), there[n].end()));
+        c = first;
+    }
+    plugin.SetShooterMode(false);
+#endif
+    return v;
+}
 // For the tests: every setting there is, stepped through, saved, read again as a start of the game does it. What is not kept is named.
 std::vector<std::wstring> SettingsNotKept(int& seen) {
     std::vector<std::wstring> v;
     seen = 0;
     auto& c = Cfg();
     const core::ModConfig first = c;
-    for (const Page& p : Pages()) for (const Row& r : p.rows) {
-        if (r.header || r.button || r.action || r.display || r.open || !r.step || !r.value) continue;
-        if (core::kDefinitive && r.label == L"Mute Music") continue;   // not in its menus: the volume says it
+    const auto walk = [&](const wchar_t* page, const Row& r) {
+        if (r.header || r.button || r.action || r.open || !r.step || !r.value) return;
+        if (r.label == L"Shadows") return;                             // the game's own, which is not here
+        if (r.names.empty() && !r.sliderValue && !r.readRail) return;   // something to press, a number of the game's own, or a word
+        if (core::kDefinitive && r.label == L"Mute Music") return;   // not in its menus: the volume says it
         ++seen;
         const int n = r.names.empty() ? 3 : int(r.names.size());
         for (int i = 0; i < n; ++i) {
+            const std::wstring before = r.value();
             r.step(1);
             const std::wstring chosen = r.value();
+            if (chosen == before && n > 1 && !i && !r.names.empty()) { v.push_back(std::wstring(page) + L"/" + LabelOf(r) + L": stays " + chosen); break; }
             const core::ModConfig now = c;
             const int edition = c.edition;
             const bool shell = c.fpsShell, combined = c.combinedMenu;
@@ -4646,11 +4699,17 @@ std::vector<std::wstring> SettingsNotKept(int& seen) {
             const std::wstring later = r.value();
             c = now;
             if (later == chosen) continue;
-            v.push_back(std::wstring(p.name) + L"/" + LabelOf(r) + L": " + chosen + L" becomes " + later);
+            v.push_back(std::wstring(page) + L"/" + LabelOf(r) + L": " + chosen + L" becomes " + later);
             break;
         }
         c = first;
-    }
+    };
+#ifdef SCIT_DEFINITIVE_BUILD
+    for (const Page& p : Pages()) for (const Row& r : p.rows) walk(p.name, r);
+    for (const auto& s : BookSections()) for (const auto& i : s.items) if (!i.info && !i.press) walk(s.name, i.row);
+#else
+    for (const auto& s : SetCategories()) for (const auto& i : s.items) if (!i.info && !i.press) walk(s.name, i.row);
+#endif
     return v;
 }
 bool UsingPad() {

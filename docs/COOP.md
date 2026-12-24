@@ -86,6 +86,9 @@ Tried with two copies on one PC (`SCIT_CHECK="coop <chapter> <level>"`, `native/
   it goes on along its path as it was here.
 - **On their paths** all creatures walk by state + time in both games. Once a second the leader sends how (`Walks`, 53 bytes each, 80 in a message). The follower's come in
   step by their speed until the next point of the path (0.12 s off or more, twice the same way), or are put there (0.7 s off).
+- **Its touch** (v126, `herd::OnlyPasses`): one that is after the partner hurts here while it charges or strikes, not while it runs or gets ready: its sign was for them.
+  Measured with simulated players past three creatures (hits for each, watching the signs): Nosy 0.03 alone, 0.05 for two (it was 0.09, and 0.15 with one behind the
+  other); Naughty about half of what one player gets.
 - **The leader's rules** (`Rules`, 16 bytes more: `herd::Pack`): how they act, speed, health, own attacks, all for both. `herd::Rules()` is what the rest of the mod asks;
   alone it is the player's own settings. Nightmare and the old Adventure modes stay for one.
 - **What is seen counts.** A puppet touches, warns, can be parried and be hit like any other (`creature_ai` answers for puppets by their bits). A hit is counted in both games

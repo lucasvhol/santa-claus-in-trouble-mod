@@ -207,7 +207,6 @@ std::vector<Page> DefinitivePages(const std::vector<Page>& from, core::ModConfig
         take(pg, L"Controls");
         Rename(pg, L"Invert camera X", L"Invert left / right");
         Rename(pg, L"Invert camera Y", L"Invert up / down");
-        std::erase_if(pg.rows, [](const Row& r) { return r.label == L"Restart key"; });   // Restart level is in the pause menu
         p.push_back(std::move(pg));
     }
     {
@@ -232,7 +231,7 @@ std::vector<Page> DefinitivePages(const std::vector<Page>& from, core::ModConfig
                                    { L"Only the games' own counters.", L"How many presents are still hidden in the level. In Rosso's levels: vegetables or eggs." }));
         pg.rows.push_back(HelpEach(Toggle(L"Level timer", c.practice_mode), [&c] { return c.practice_mode ? 1 : 0; },
                                    { L"No clock, as the games came.", L"A clock for the level you are in. No leaderboard scores." }));
-        take(pg, L"On-screen info", { L"FPS counter", L"Mod info position" });
+        take(pg, L"On-screen info", { L"FPS counter", L"Frame time graph", L"Mod info position" });
         Rename(pg, L"FPS counter", L"Show frame rate");
         Rename(pg, L"Mod info position", L"Corner");
         p.push_back(std::move(pg));

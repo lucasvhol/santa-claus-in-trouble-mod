@@ -47,8 +47,8 @@ Windows blocks the mod and it can't be used.
 
   | Together | Paused while you play together |
   |---|---|
-  | Presents, checkpoints, defeated creatures and lives are shared | Every other game mode: you play the Original Game |
-  | Each player's own moves, animations, camera, suit and music | Creatures that chase, rush or throw, and their extra speed and toughness |
+  | Presents, checkpoints, creatures and lives are shared; the one who leads chooses how the creatures behave | The older game modes: you play the Original Game |
+  | Each player's own moves, animations, camera, suit and music | Creatures of the difficulty Nightmare |
   | The original levels, and the extra chapters ready on both PCs | Ranks, bests and ghosts (the Team style has a rank of its own) |
   | Team style: bubbles, twin presents, a shared exit | Levels of the Random chapter |
 

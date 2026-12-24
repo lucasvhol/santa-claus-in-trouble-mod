@@ -995,6 +995,7 @@ void Mine(std::vector<ScBeast>& out) {
         uint32_t w = 0;
         if (brain::Harmless(s.b) || s.b.flying || (s.b.st == brain::St::Leap && s.b.tossed)) w |= herd::kHarmless;
         if (strikes) w |= herd::kStrikes;
+        if (s.b.st == brain::St::Windup) w |= herd::kWindsUp;
         if (strikes || leaps || throws) w |= herd::kSign;
         if (strikes && g_rules.fierce) w |= herd::kGold;
         if (strikes && brain::Parryable(s.b)) w |= herd::kNow;
@@ -1049,6 +1050,8 @@ bool Harmless(uint8_t* elem) {
     return s && (s->held || brain::Harmless(s->b) || (g_measured && (s->b.flying || (s->b.st == brain::St::Leap && s->b.tossed) || (g_turns.peace > 0.f && brain::Preparing(s->b)))));
 }
 bool Preparing(uint8_t* elem) {
+    if (const uint32_t w = herd::State(elem))   // v126: the partner's: it hurts here by its attack, not by running past
+        return g_rules.on && (g_measured || g_rules.platformCombat || shooter::Active()) && herd::OnlyPasses(w, shooter::Active());
     const Slot* s = Find(elem);
     return s && g_rules.on && (g_rules.platformCombat || shooter::Active()) && brain::Preparing(s->b);
 }

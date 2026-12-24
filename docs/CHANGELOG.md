@@ -11,6 +11,10 @@
     can take half as much again, for two take them down twice as fast), and whether a weapon one of you finds is for both.
   - You see your friend with the weapon they hold, its shots, their health above yours, and at the end what each of you did.
 - **The count at the end of a level is there again**, below *Level Completed*: creatures, hits, time and best time. It had been hidden by the window.
+- **More in Settings**, as in the other two mods: a **Quick Restart Key**, the controller's **Vibration**, a **Level Timer** (the time that counts) and **Presents
+  Left**, day or night for Rosso's levels, and a list of what every controller button does. Every option has its line of explanation now.
+- **A creature that is after your friend** hurts you by its attack only, not by running past you. That is how it always was with those that are after you.
+- **Time of Day** changes at once, also in the middle of a level.
 
 ## 1.0.0-beta.7: Rewrapped
 
@@ -24,12 +28,15 @@
   - **You share the creatures**: each one goes after one of you at a time, and both of you see it do so. You can parry, hit or beat the one that is after
     your friend, and its attacks and snowballs are there for both. How they behave, how fast and how strong they are is the leader's choice; until now they
     kept to their paths when you played together. When one of you falls they walk back instead of vanishing.
+    One that is after your friend hurts you by its attack only, not by running past you.
   - **Nothing found gets lost**: who comes into a level later gets what the other one had already found, and their checkpoint.
   - **A new page, Play Together** (main menu: Co-op), like the other new menus: both of you side by side, who leads, *Free* or *Team* with its rules, and
     one button that says what comes next. Your friend stands beside you on *Before You Go*, and the pause menu has *Go to* your friend.
   - **Go to your friend puts you beside them, on solid ground**, also when they are in the air or in a bubble over a pit. You used to land inside them, or fall.
   - **At the start of a level your friend is there in one piece.** Around the place where a level begins they were drawn torn, and where you stood.
   - **Your friend sees the colour of your suit**, and you see theirs. If you both wear the same one, each sees the other in another colour.
+- **Day or night for Rosso's levels** (Settings > Graphics), as there was for Santa's.
+- **The counters keep clear of the game's own display** (frame rate, timer, presents left), in every corner.
 - **The rescue from a pit works.** Santa was put back a hand above the ground, sank through it and fell again, three times, and then lost the life after all.
 - **Wall jumps look right** (Moves: Reindeer). Santa slides down a wall with a pose of his own, turns away from it in one smooth movement when he
   jumps off, and stays turned: the stick, which still points at the wall, used to turn him back in the next picture. Running along a wall he keeps his

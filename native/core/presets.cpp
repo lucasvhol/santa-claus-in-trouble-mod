@@ -307,7 +307,8 @@ void Definitive(ModConfig& c) {
     c.camera_look = false; c.camera_follow = was.camera_follow;
     if (was.music_mute) { c.music_mute = false; c.music_volume = 0.f; }   // the slider says it now
     c.practice_mode = was.practice_mode; c.present_tracker = was.present_tracker;   // the level timer and what is left to find: off until switched on
-    c.chapter_tone = c.ranks = c.quick_restart_enabled = c.present_combo = false;
+    c.chapter_tone = c.ranks = c.present_combo = false;
+    c.quick_restart_enabled = was.quick_restart_enabled; c.quick_restart_key = was.quick_restart_key;   // v126: as in the other two mods
     // Co-op: who may join, the style and its rules.
     c.coop_open = was.coop_open; c.coop_local = was.coop_local; c.coop_loopback = was.coop_loopback;
     c.coop_style = was.coop_style; c.coop_bubble = was.coop_bubble; c.coop_bubble_limit = was.coop_bubble_limit;
@@ -337,7 +338,9 @@ void BlizzardAlone(ModConfig& c) {
     c.game_mode = 0;
     c.chapter_levels = 0;
     c.chapter_tone = true;   // The Long Way Home in its own light
-    c.practice_mode = c.present_tracker = c.quick_restart_enabled = c.ranks = false;
+    c.ranks = false;
+    c.practice_mode = before.practice_mode; c.present_tracker = before.present_tracker;   // v126: the same rows as in Rewrapped, off until switched on
+    c.quick_restart_enabled = before.quick_restart_enabled; c.quick_restart_key = before.quick_restart_key;
     if (c.fps_limit <= 0) c.fps_limit = 144;   // as in the other mods: there is no "off" any more
     c.world_sky = c.world_solid = c.world_bases = c.world_mist_surface = c.world_valley = true;   // the scenery's repairs: no rows for them either
     c.world_dark_mist = false;

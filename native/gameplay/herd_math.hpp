@@ -21,8 +21,16 @@ enum What : uint32_t {
     kOpen = 256,        // parried: the next hit counts twice
     kSlides = 512,      // a penguin on its belly
     kFlies = 1024,      // a raven's dive
+    kWindsUp = 2048,    // v126: with kStrikes: only the sign so far, the blow has not come
     kPuppet = 1u << 31, // never sent: it is one of the partner's
 };
+// v126: may one that is after the partner be touched here for nothing? It only runs past or gets ready: no sign of it was meant for this player,
+// and its own player's touch rules say the same. `shooter`: Blizzard, where the time of the sign is free as well.
+constexpr bool OnlyPasses(uint32_t what, bool shooter) {
+    if (what & kFlies) return false;                       // a raven says itself when its dive counts
+    if (what & kRuns) return false;
+    return !(what & kStrikes) || (shooter && (what & kWindsUp));
+}
 // ScTell::kind.
 enum Told : uint32_t {
     kHit = 1,           // a: how many it counts, whether it stuns
