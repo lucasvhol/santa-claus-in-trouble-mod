@@ -12,7 +12,7 @@ The original game stays the engine. The co-op rules are a "sans-IO" Rust library
 - **Into the core, each frame** (`gameplay/coop.cpp`): the level and where Santa is, whether he's in the
   menus, his position, yaw, air time and lives (session +0x50), whether he stands in an exit
   (`modes::AtExitNow`), and bit 0 of every shared element's flags. The shared elements are presents (6),
-  checkpoints (10), creatures (9/13/16/18) and extra lives (11), keyed by element index. The game's
+  checkpoints (10), creatures (9/13/16/18, animated 12) and extra lives (11), keyed by element index. The game's
   packets go in too.
 - **Out of the core: commands.** Send bytes (reliable on channel 1, presence unreliable on 0), set the rich
   presence, accept or close a session, collect a present, mark an element, move the respawn point, start a
@@ -76,9 +76,35 @@ Tried with two copies on one PC (`SCIT_CHECK="coop <chapter> <level>"`, `native/
 - **A fall** puts all pieces back to their start in the game of who fell (0x453EC1). Playing together that is left out for the moving ones.
 - **Blizzard** has no co-op yet and runs nothing of this. Before v122 it offered "Join Game" in Steam all the same.
 
+### Creatures (v123)
+`crates/coop/src/herd.rs`, `native/gameplay/herd.*`. Protocol 7, rules version 4.
+- **Whose it is.** A creature that is after a player (off its path, a raven in its dive, a penguin that slides at them) belongs to that player's game: only
+  there it thinks, and only there it meets the one it is after. That game tells 20 times a second where it is and what it is at (`Herd`: place, turn, a few
+  bits, the pace of its animation; unreliable, at most 32). The other game shows a **puppet**, 0.12 s in the past like the partner. When both games let it
+  notice their player at the same moment the leader's word counts: the follower's lets go of it.
+- **Given back** when it is on its path again (`Walks` with `freed`: how it goes on). Messages older than that count for nothing. Not a word for 1.5 s: its owner is gone,
+  it goes on along its path as it was here.
+- **On their paths** all creatures walk by state + time in both games. Once a second the leader sends how (`Walks`, 53 bytes each, 80 in a message). The follower's come in
+  step by their speed until the next point of the path (0.12 s off or more, twice the same way), or are put there (0.7 s off).
+- **The leader's rules** (`Rules`, 16 bytes more: `herd::Pack`): how they act, speed, health, own attacks, all for both. `herd::Rules()` is what the rest of the mod asks;
+  alone it is the player's own settings. Nightmare and the old Adventure modes stay for one.
+- **What is seen counts.** A puppet touches, warns, can be parried and be hit like any other (`creature_ai` answers for puppets by their bits). A hit is counted in both games
+  and told (`Tell`), so a creature with more health has the same left in both; its owner makes it stagger. After a hit a puppet is harmless for half a second, until its own
+  game has heard.
+- **Attacks.** What one player's creatures do to the ground (rings of snow, icicles, fire, quills, rolling snowballs) and every snowball they throw is told once and made in the other
+  game too, where it hits whom it meets. A snowball that one of them hits back flies back in both. The creature waits before it does the same in the other game, and near the
+  partner the other creatures wait their turn.
+- **A fall** no longer sends creatures home at once, in either game: those after the one who fell walk back.
+- Elements are now named by their place in the level's own array (the level file's order), not by the order in which this game lists them.
+- **Measured** with two copies on one PC (1-4, 2-2, 3-2, 3-4, 4-3, 5-1): on their paths half of the time under 0.03 m apart; one that is after somebody 0.1 to 0.3 m (0.12 s of
+  its way), a diving raven or a sliding penguin 1 to 2 m. Never tried between two PCs.
+- The check: `SCIT_CHECK="coop <chapter> <level> herd [nosy|naughty] [restart|fight [throw]]"`: they go before three creatures, alone and together; `restart`: the leader starts the
+  level again meanwhile; `fight`: both stay with the same creature, 17 s each, and lose nothing; `throw`: three that throw.
+
 ### Still open
 - Both start a level on the very same spot, one inside the other.
-- Creatures: each game has its own, on the original paths; only a defeated one is defeated for both. Shared ones are the next step.
+- A creature that gives up on one player walks home before it notices the other.
+- Yetis turn to the player of the game they are drawn in; only what they throw is the same.
 - Not yet seen in game: whether writing lives at session +0x50 updates the HUD, whether a creature marked with
   bit 0 really stops, and level end in vanilla levels with no exit element (`modes` reads exits from the
   level file there).

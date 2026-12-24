@@ -8,6 +8,7 @@
 
 pub mod core;
 pub mod ffi;
+pub mod herd;
 pub mod interp;
 pub mod progress;
 pub mod proto;
@@ -15,5 +16,5 @@ pub mod team;
 pub mod together;
 
 pub use crate::core::{plain_name, Cmd, Core, FrameIn, State, Status};
-pub use crate::proto::{ElemKind, Piece, Where};
+pub use crate::proto::{Beast, ElemKind, Piece, Tell, Walk, Where};
 pub use crate::team::{Rules, TeamView, TwinState};

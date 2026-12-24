@@ -11,9 +11,10 @@
 
 use std::collections::VecDeque;
 
+use crate::herd::Herd;
 use crate::interp::{At, Sample, SeqFilter, Trail};
 use crate::progress::{moves_respawn, Level};
-use crate::proto::{self, Body, ElemKind, Message, Piece, Where, Why};
+use crate::proto::{self, Body, ElemKind, Message, Piece, Tell, Walk, Where, Why};
 use crate::team::Team;
 use crate::together::Together;
 
@@ -98,6 +99,12 @@ pub enum Cmd {
     ReadMoving { only: Option<u16> },
     /// v122: how they stand in the partner's game: bring mine in step.
     Moving(Vec<Piece>),
+    /// v123: tell `Core::walks` how the creatures on their paths walk (all that are nobody's, or this one I let go).
+    ReadWalks { only: Option<u16> },
+    /// v123: how they walk in the partner's game: bring mine in step. `freed`: its owner gave it back, it goes on from there.
+    Walks { list: Vec<Walk>, freed: bool },
+    /// v123: something was done to a creature in the partner's game, or one of theirs does something.
+    Tell(Tell),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,6 +185,7 @@ pub struct Core {
     pub(crate) out: VecDeque<Cmd>,
     pub(crate) team: Team,
     pub(crate) together: Together,
+    pub(crate) herd: Herd,
     last_follow: f64,
     last_elsewhere: f64,
     // lives
@@ -220,6 +228,7 @@ impl Core {
             out: VecDeque::new(),
             team: Team::default(),
             together: Together::default(),
+            herd: Herd::default(),
             last_follow: -100.0,
             last_elsewhere: -100.0,
             lives_seen: -1,
@@ -327,6 +336,7 @@ impl Core {
             self.log(format!("twin presents: {}", places.join(", ")));
         }
         self.level = Some(l);
+        self.herd.clear();
         self.new_run();
         self.exit_sent = false;
         self.was_at_exit = false;
@@ -335,6 +345,7 @@ impl Core {
 
     pub fn clear_level(&mut self) {
         self.level = None;
+        self.herd.clear();
         self.team.new_level([0.0; 3], None);
         self.lives_seen = -1;
     }
@@ -437,6 +448,7 @@ impl Core {
         self.lives();
         self.level_end();
         self.together_tick();
+        self.herd_tick();
     }
 
     // ---- internals ----
@@ -494,6 +506,7 @@ impl Core {
         self.trail.clear();
         self.seq_in = SeqFilter::default();
         self.partner_last = None;
+        self.herd_reset();
         self.team.new_session();
         self.echo.clear();
         self.pending_count = None;
@@ -660,6 +673,11 @@ impl Core {
                     self.together_message(m.body);
                 }
             }
+            Body::Herd { at, .. } | Body::Walks { at, .. } | Body::Tell { at, .. } => {
+                if in_level && at == here && !self.inp.loopback {
+                    self.herd_message(m.body);
+                }
+            }
             Body::Refuse { .. } => {} // too late: already playing together
             Body::Hello { .. } => unreachable!(),
         }
@@ -691,6 +709,9 @@ impl Core {
             return;
         }
         for (kind, index, pos, order) in events {
+            if kind == ElemKind::Creature {
+                self.herd_gone(index);
+            }
             let (pos, yaw) = if kind == ElemKind::Checkpoint { (self.inp.feet, self.inp.yaw) } else { (pos, 0.0) };
             self.send(Body::Element { kind, at: self.inp.at, index, pos, yaw });
             self.log(format!("{kind:?} #{index}{} taken here: sent", if order >= 0 { format!(" (route place {order})") } else { String::new() }));
@@ -709,6 +730,7 @@ impl Core {
         t.had = true;
         let mut cmds = Vec::new();
         let mut notice = None;
+        let mut beaten = None;
         let what = match kind {
             ElemKind::Present if had => "taken here already",
             ElemKind::Present => {
@@ -718,6 +740,7 @@ impl Core {
             ElemKind::Creature | ElemKind::ExtraLife if had => "gone here already",
             ElemKind::Creature => {
                 cmds.push(Cmd::MarkElement { index: my_index, bits: 1 });
+                beaten = Some(my_index);
                 "defeated here"
             }
             ElemKind::ExtraLife => {
@@ -742,6 +765,9 @@ impl Core {
         };
         self.out.extend(cmds);
         self.log(format!("partner's {kind:?} #{index}: {what}"));
+        if let Some(i) = beaten {
+            self.herd_gone(i);
+        }
         if let Some(n) = notice {
             self.notify(n, 4.0);
         }

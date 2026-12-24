@@ -47,6 +47,9 @@ struct SwingView { bool open = false; float reach = 0.f; };
 bool ParryReady(); // A new press can parry, or an eligible swing is already underway.
 SwingView Swing();                           // v74: the sack swing's hit window is open now, and how far it reaches
 void HazardReward(float x, float y, float z);   // v74: he stopped a creature's attack there: a second without harm, the air dash back
+bool BallBack(uint8_t* ball);                     // v123: it was hit back
+uint8_t* ThrowerOf(uint8_t* ball);                // whoever threw it, or the yeti it most likely came from
+void BallTurned(uint8_t* ball);                   // the partner hit it back: here it flies back too, but the hit is told
 void BallFrom(uint8_t* ball, uint8_t* thrower);   // v26: who threw this snowball
 int Noise();                                // v24: 0 stands, 1 walks slowly, 2 runs, 3 dashes, sprints, lands or swings
 bool FaceHeld(float& x, float& z);           // v120: a wall has his facing (a slide down it, a run along it, a kick off it): the stick doesn't turn him. x, z: the way "forward" means

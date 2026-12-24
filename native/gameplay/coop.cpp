@@ -6,6 +6,7 @@
 #include "diagnostics/logger.hpp"
 #include "game/game_api.hpp"
 #include "performance/hitches.hpp"
+#include "gameplay/herd.hpp"
 #include "gameplay/heroes.hpp"
 #include "gameplay/modes.hpp"
 #include "gameplay/random_chapter.hpp"
@@ -27,6 +28,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace scit::gameplay::coop {
@@ -78,7 +80,7 @@ double g_noticeUntil = 0;
 bool Core() {
     if (!g_coreTried) {
         g_coreTried = true;
-        if (!scit_coop_abi(sizeof(ScFrameIn), sizeof(ScElem), sizeof(ScCmd), sizeof(ScStatus), sizeof(ScPartner), sizeof(ScTeam), sizeof(ScPiece))) {
+        if (!scit_coop_abi(sizeof(ScFrameIn), sizeof(ScElem), sizeof(ScCmd), sizeof(ScStatus), sizeof(ScPartner), sizeof(ScTeam), sizeof(ScPiece), sizeof(ScBeast), sizeof(ScWalk), sizeof(ScTell))) {
             Log("the co-op library doesn't match this build (struct sizes): co-op off");
             return false;
         }
@@ -125,10 +127,10 @@ game::Vec3 g_levelStart{};
 std::vector<Tracked> g_tracked;
 std::vector<uint8_t> g_flags;
 
-uint8_t KindOf(uint32_t behaviour) {
+uint8_t KindOf(uint32_t behaviour, const uint8_t* type) {
     if (behaviour == game::kBehaviourPresent) return kScPresent;
     if (behaviour == game::kBehaviourSavepoint) return kScCheckpoint;
-    if (game::IsCreatureBehaviour(behaviour)) return kScCreature;
+    if (game::IsCreatureBehaviour(behaviour) || (behaviour == 12 && game::IsCreatureType(type))) return kScCreature;   // v123: and those that hang, stand or glide (12)
     if (behaviour == kBehaviourExtraLife) return kScExtraLife;
     return 0;
 }
@@ -136,17 +138,21 @@ uint8_t KindOf(uint32_t behaviour) {
 void ScanLevel(const ScWhere& at, const game::Vec3& start) {
     g_tracked.clear();
     std::vector<ScElem> elems;
-    uint32_t i = 0;
+    // v123: by its place in the level's own list, which is the level file's; the order they are walked in here may differ (snowballs in the air).
+    uint32_t odd = 0;
     game::ForEachElement([&](const game::Element& e) {
-        if (const uint8_t kind = KindOf(e.behaviour)) {
+        if (const uint8_t kind = KindOf(e.behaviour, e.type)) {
+            uint32_t i = herd::IndexOf(e.elem);
+            if (i == kScNone) i = 20000 + odd++;
             g_tracked.push_back({ i, e.elem, e.type, e.pos });
             elems.push_back({ i, kind, uint8_t((e.flags & 1) != 0), { e.pos.x, e.pos.y, e.pos.z } });
         }
-        ++i;
         return true;
     });
+    if (odd) Log("%u elements are not in the level's list", odd);
     g_flags.assign(g_tracked.size(), 0);
     moving::Scan();
+    herd::NewLevel();
     scit_coop_set_level(g_core, at, { start.x, start.y, start.z }, elems.data(), uint32_t(elems.size()));
 }
 
@@ -240,6 +246,13 @@ void Execute(const ScCmd& c) {
         break;
     }
     case kScMoving: moving::Apply(c.data, c.index); break;
+    case kScReadWalks: {                                   // v123
+        const auto& list = herd::Walks(c.index);
+        scit_coop_walks(g_core, list.data(), uint32_t(list.size()), uint8_t(c.index != kScNone));
+        break;
+    }
+    case kScWalks: herd::Put(c.data, c.index, c.bits != 0); break;
+    case kScTell: { ScTell t; std::memcpy(&t, c.data, sizeof t); herd::Hear(t); break; }
     default: break;
     }
 }
@@ -312,8 +325,10 @@ void Frame(const core::ModConfig& c, double now) {
     if (c.fpsShell) return;   // v122: Blizzard has no co-op yet, so nobody is told they could join
     if (!game::CallsReady() || !Core()) return;
     g_loopback = c.coop_loopback;
-    scit_coop_set_rules(g_core, ScRules{ uint8_t(c.coop_style == 1), uint8_t(c.coop_bubble), uint8_t(c.coop_bubble_limit), uint8_t(c.coop_bounce),
-                                         uint8_t(c.coop_twins), uint8_t(c.coop_exit), uint8_t(c.coop_combo), uint8_t(c.coop_rank) });
+    ScRules rules{ uint8_t(c.coop_style == 1), uint8_t(c.coop_bubble), uint8_t(c.coop_bubble_limit), uint8_t(c.coop_bounce),
+                   uint8_t(c.coop_twins), uint8_t(c.coop_exit), uint8_t(c.coop_combo), uint8_t(c.coop_rank) };
+    herd::Pack(core::CreaturesForTwo(c), c.creature_attacks != 0, rules.beasts);   // v123: the leader's creatures are both's
+    scit_coop_set_rules(g_core, rules);
     if (!g_loopback && c.coop_local != g_local && g_status.state == 0) {   // switched between Steam and local
         g_local = c.coop_local;
         g_available = false;
@@ -366,7 +381,7 @@ void Frame(const core::ModConfig& c, double now) {
     // A new level (or the same one started again): read its shared elements.
     void* lvl = game::Level();
     if (!inLevel) {
-        if (g_haveLevel) { scit_coop_clear_level(g_core); g_tracked.clear(); g_flags.clear(); moving::Forget(); }
+        if (g_haveLevel) { scit_coop_clear_level(g_core); g_tracked.clear(); g_flags.clear(); moving::Forget(); herd::Forget(); }
         g_haveLevel = false;
         g_levelPtr = nullptr;
     } else if ((lvl != g_levelPtr || !Same(here, g_levelWhere) || !g_haveLevel || g_levelRun != game::LevelRuns()) && havePos) {
@@ -421,8 +436,16 @@ void Frame(const core::ModConfig& c, double now) {
     else if (core::kDefinitive && !pose.empty()) pose += char(heroes::Playing());
     in.pose = pose.empty() ? nullptr : reinterpret_cast<const uint8_t*>(pose.data());
     in.pose_len = uint32_t(pose.size());
+    if (g_haveLevel) {
+        const auto& mine = herd::Mine();                   // v123
+        scit_coop_herd(g_core, mine.data(), uint32_t(mine.size()));
+    }
     scit_coop_frame(g_core, &in, g_flags.data(), uint32_t(g_flags.size()));
     Drain();
+    if (g_haveLevel) {
+        ScBeast theirs[kScMostBeasts];
+        herd::Show(theirs, Together() ? scit_coop_puppets(g_core, theirs, kScMostBeasts) : 0u);
+    }
     if (Together() && g_status.partner_board != kScNone) moving::KeepUp(g_status.partner_board);
     const bool wait = Together() && g_status.partner_paused && !in.paused;
     if (wait != game::Held()) Log(wait ? "%s is in a menu: this game waits" : "the game goes on (%s)", g_status.name);
@@ -440,6 +463,7 @@ bool AskRestart() {
     return true;
 }
 
+void TellPartner(const ScTell& t) { if (Together()) scit_coop_tell(g_core, t); }
 const ScTeam& TeamNow() { return g_team; }
 bool Leading() { return !Active() || g_status.leader; }
 bool Fell(const game::Vec3& safe) {

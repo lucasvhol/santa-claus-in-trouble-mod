@@ -6,7 +6,7 @@ use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::core::{Cmd, Core, FrameIn, State};
-use crate::proto::{ElemKind, Piece, Where};
+use crate::proto::{Beast, ElemKind, Piece, Tell, Walk, Where};
 use crate::team::{Rules, TWINS};
 
 #[repr(C)]
@@ -66,6 +66,40 @@ pub struct ScPiece {
     pub phase: u32,
 }
 
+/// v123: a creature that is after its owner (`proto::Beast`).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ScBeast {
+    pub index: u32,
+    pub pos: ScVec3,
+    pub yaw: f32,
+    pub what: u32,
+    pub rate: u32,
+}
+
+/// v123: how a creature goes along its path (`proto::Walk`).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ScWalk {
+    pub index: u32,
+    pub pos: ScVec3,
+    pub from: ScVec3,
+    pub to: ScVec3,
+    pub speed: f32,
+    pub yaw: f32,
+    pub phase: u32,
+}
+
+/// v123: `proto::Tell`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ScTell {
+    pub kind: u32,
+    pub index: u32,
+    pub pos: ScVec3,
+    pub a: [f32; 6],
+}
+
 #[repr(C)]
 pub struct ScElem {
     pub index: u32,
@@ -95,6 +129,9 @@ pub const CMD_BOUNCED: u32 = 18;
 pub const CMD_RESTART: u32 = 19;
 pub const CMD_READ_MOVING: u32 = 20;
 pub const CMD_MOVING: u32 = 21;
+pub const CMD_READ_WALKS: u32 = 22;
+pub const CMD_WALKS: u32 = 23;
+pub const CMD_TELL: u32 = 24;
 
 /// One command. `data` / `len`: the bytes to send, or UTF-8 text (presence, notice, log, sound
 /// name), not NUL-terminated; valid until the next `scit_coop_next` call.
@@ -161,6 +198,8 @@ pub struct ScRules {
     pub exit: u8,
     pub combo: u8,
     pub rank: u8,
+    /// v123: how the creatures are (the proxy's own coding).
+    pub beasts: [u8; 16],
 }
 
 /// v18: the Team style now.
@@ -192,6 +231,11 @@ fn w(a: ScWhere) -> Where { Where { episode: a.episode, level: a.level, hard: a.
 fn sw(a: Where) -> ScWhere { ScWhere { episode: a.episode, level: a.level, hard: a.hard } }
 fn v(a: ScVec3) -> [f32; 3] { [a.x, a.y, a.z] }
 fn sv(a: [f32; 3]) -> ScVec3 { ScVec3 { x: a[0], y: a[1], z: a[2] } }
+/// A `repr(C)` struct of 4-byte numbers, appended as the bytes the proxy copies out.
+fn put<T: Copy>(data: &mut Vec<u8>, t: &T) {
+    // SAFETY: only ScPiece, ScWalk and ScTell: u32, i32 and f32 without a gap.
+    data.extend_from_slice(unsafe { std::slice::from_raw_parts((t as *const T).cast::<u8>(), std::mem::size_of::<T>()) });
+}
 
 /// Runs `f` on a live handle; nothing after a panic.
 fn with<R>(h: *mut Handle, none: R, f: impl FnOnce(&mut Handle) -> R) -> R {
@@ -222,10 +266,14 @@ unsafe fn text(p: *const c_char) -> String {
 
 /// 1 when the proxy's structs are the ones this library was built with.
 #[no_mangle]
-pub extern "C" fn scit_coop_abi(frame: u32, elem: u32, cmd: u32, status: u32, partner: u32, team: u32, piece: u32) -> i32 {
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn scit_coop_abi(frame: u32, elem: u32, cmd: u32, status: u32, partner: u32, team: u32, piece: u32, beast: u32, walk: u32, tell: u32) -> i32 {
     use std::mem::size_of;
     (partner as usize == size_of::<ScPartner>()
         && piece as usize == size_of::<ScPiece>()
+        && beast as usize == size_of::<ScBeast>()
+        && walk as usize == size_of::<ScWalk>()
+        && tell as usize == size_of::<ScTell>()
         && team as usize == size_of::<ScTeam>()
         && frame as usize == size_of::<ScFrameIn>()
         && elem as usize == size_of::<ScElem>()
@@ -340,6 +388,7 @@ pub extern "C" fn scit_coop_set_rules(h: *mut Handle, r: ScRules) {
         exit: r.exit != 0,
         combo: r.combo != 0,
         rank: r.rank != 0,
+        beasts: r.beasts,
     };
     with(h, (), |h| h.core.set_rules(rules));
 }
@@ -372,6 +421,7 @@ pub unsafe extern "C" fn scit_coop_team(h: *mut Handle, out: *mut ScTeam) -> i32
             exit: r.exit as u8,
             combo: r.combo as u8,
             rank: r.rank as u8,
+            beasts: r.beasts,
         },
         partner_here: t.partner_here as u8,
         me_down: t.me_down as u8,
@@ -405,6 +455,60 @@ pub unsafe extern "C" fn scit_coop_moving(h: *mut Handle, list: *const ScPiece, 
         .filter_map(|p| Some(Piece { index: u16::try_from(p.index).ok()?, a: p.a, v: p.v, b: p.b, phase: p.phase as u8 }))
         .collect();
     with(h, (), |h| h.core.moving(&pieces));
+}
+
+/// v123: the creatures this game thinks for now, before `scit_coop_frame`.
+/// # Safety
+/// `list` points to `n` creatures (or `n` is 0).
+#[no_mangle]
+pub unsafe extern "C" fn scit_coop_herd(h: *mut Handle, list: *const ScBeast, n: u32) {
+    let beasts: Vec<Beast> = if list.is_null() || n == 0 {
+        Vec::new()
+    } else {
+        std::slice::from_raw_parts(list, n as usize)
+            .iter()
+            .filter(|b| [b.pos.x, b.pos.y, b.pos.z, b.yaw].iter().all(|x| x.is_finite()))
+            .filter_map(|b| Some(Beast { index: u16::try_from(b.index).ok()?, pos: v(b.pos), yaw: b.yaw, what: b.what as u16, rate: b.rate.min(255) as u8 }))
+            .collect()
+    };
+    with(h, (), |h| h.core.set_herd(&beasts));
+}
+
+/// v123: the partner's creatures as they are to be shown now: how many of them are in `out`.
+/// # Safety
+/// `out` has room for `most`.
+#[no_mangle]
+pub unsafe extern "C" fn scit_coop_puppets(h: *mut Handle, out: *mut ScBeast, most: u32) -> u32 {
+    if out.is_null() {
+        return 0;
+    }
+    let list = with(h, Vec::new(), |h| h.core.puppets());
+    let n = list.len().min(most as usize);
+    for (k, b) in list.iter().take(n).enumerate() {
+        *out.add(k) = ScBeast { index: u32::from(b.index), pos: sv(b.pos), yaw: b.yaw, what: u32::from(b.what), rate: u32::from(b.rate) };
+    }
+    n as u32
+}
+
+/// v123: the answer to CMD_READ_WALKS (`freed`: it asked for one).
+/// # Safety
+/// `list` points to `n` walkers (or `n` is 0).
+#[no_mangle]
+pub unsafe extern "C" fn scit_coop_walks(h: *mut Handle, list: *const ScWalk, n: u32, freed: u8) {
+    if list.is_null() || n == 0 {
+        return;
+    }
+    let walks: Vec<Walk> = std::slice::from_raw_parts(list, n as usize)
+        .iter()
+        .filter_map(|k| Some(Walk { index: u16::try_from(k.index).ok()?, pos: v(k.pos), from: v(k.from), to: v(k.to), speed: k.speed, yaw: k.yaw, phase: k.phase as u8 }))
+        .collect();
+    with(h, (), |h| h.core.walks(&walks, freed != 0));
+}
+
+/// v123: the partner's game is to hear of this.
+#[no_mangle]
+pub extern "C" fn scit_coop_tell(h: *mut Handle, t: ScTell) {
+    with(h, (), |h| h.core.tell(Tell { kind: t.kind as u8, index: u16::try_from(t.index).unwrap_or(u16::MAX), pos: v(t.pos), a: t.a }));
 }
 
 #[no_mangle]
@@ -553,12 +657,24 @@ pub unsafe extern "C" fn scit_coop_next(h: *mut Handle, out: *mut ScCmd) -> i32 
                 c.kind = CMD_MOVING;
                 c.index = list.len() as u32;
                 for p in &list {
-                    h.data.extend_from_slice(&u32::from(p.index).to_le_bytes());
-                    for x in [p.a, p.v, p.b] {
-                        h.data.extend_from_slice(&x.to_le_bytes());
-                    }
-                    h.data.extend_from_slice(&u32::from(p.phase).to_le_bytes());
+                    put(&mut h.data, &ScPiece { index: u32::from(p.index), a: p.a, v: p.v, b: p.b, phase: u32::from(p.phase) });
                 }
+            }
+            Cmd::ReadWalks { only } => {
+                c.kind = CMD_READ_WALKS;
+                c.index = only.map_or(u32::MAX, u32::from);
+            }
+            Cmd::Walks { list, freed } => {
+                c.kind = CMD_WALKS;
+                c.index = list.len() as u32;
+                c.bits = freed as u32;
+                for k in &list {
+                    put(&mut h.data, &ScWalk { index: u32::from(k.index), pos: sv(k.pos), from: sv(k.from), to: sv(k.to), speed: k.speed, yaw: k.yaw, phase: u32::from(k.phase) });
+                }
+            }
+            Cmd::Tell(t) => {
+                c.kind = CMD_TELL;
+                put(&mut h.data, &ScTell { kind: u32::from(t.kind), index: if t.index == u16::MAX { u32::MAX } else { u32::from(t.index) }, pos: sv(t.pos), a: t.a });
             }
             Cmd::Log(s) => {
                 c.kind = CMD_LOG;

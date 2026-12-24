@@ -191,6 +191,7 @@ add_library(scit_core STATIC
     native/gameplay/moves.cpp
     native/gameplay/ride.cpp
     native/gameplay/moving.cpp
+    native/gameplay/herd.cpp
     native/gameplay/ledge.cpp
     native/gameplay/modes.cpp
     native/gameplay/random_chapter.cpp

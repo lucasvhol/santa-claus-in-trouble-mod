@@ -54,7 +54,7 @@ pub struct Trail {
 
 fn one(s: &Sample) -> At<'_> { At { pos: s.pos, yaw: s.yaw, pose_a: &s.pose, pose_b: &s.pose, f: 0.0, board: s.board } }
 
-fn mix_yaw(a: f32, b: f32, f: f32) -> f32 {
+pub(crate) fn mix_yaw(a: f32, b: f32, f: f32) -> f32 {
     let d = (b - a + 540.0).rem_euclid(360.0) - 180.0; // the short way round
     a + d * f
 }

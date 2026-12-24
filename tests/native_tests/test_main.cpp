@@ -69,6 +69,7 @@
 #include "gameplay/ghost.hpp"
 #include "gameplay/ride_math.hpp"
 #include "gameplay/moving_math.hpp"
+#include "gameplay/herd_math.hpp"
 #include "gameplay/pit_rescue.hpp"
 #include "gameplay/strafe.hpp"
 #include "rendering/shader_ahead.hpp"
@@ -4495,7 +4496,7 @@ int TestRandomV9() {
     }
     // v13 co-op: the Rust core as linked into the proxy (32-bit, static CRT); its rules are tested in Rust.
     {
-        CHECK(scit_coop_abi(sizeof(ScFrameIn), sizeof(ScElem), sizeof(ScCmd), sizeof(ScStatus), sizeof(ScPartner), sizeof(ScTeam), sizeof(ScPiece)) == 1);
+        CHECK(scit_coop_abi(sizeof(ScFrameIn), sizeof(ScElem), sizeof(ScCmd), sizeof(ScStatus), sizeof(ScPartner), sizeof(ScTeam), sizeof(ScPiece), sizeof(ScBeast), sizeof(ScWalk), sizeof(ScTell)) == 1);
         ScCoop* core = scit_coop_new();
         CHECK(core != nullptr && !scit_coop_poisoned(core));
         const ScWhere here{ 1, 2, 0 };
@@ -4584,6 +4585,81 @@ int TestRandomV9() {
         mv::Judge j;
         CHECK(!j.Due(0.3f) && !j.Due(-0.3f) && j.Due(-0.3f) && !j.Due(0.3f) && !j.Due(0.05f) && !j.Due(0.3f) && j.Due(2.f));
         std::printf("  moving pieces: platforms, flaps, pushers and hammers come in step within two messages and stay there\n");
+    }
+    // v123: the creatures when two play (herd_math.hpp).
+    {
+        namespace hd = scit::gameplay::herd;
+        // The leader's rules arrive as they were sent; nothing sent is the original game.
+        const uint8_t none[16]{};
+        bool attacks = true;
+        const auto orig = hd::Unpack(none, attacks);
+        CHECK(!orig.fights && !orig.fierce && !attacks && orig.attackers == 1 && orig.damage == 1 && orig.speed == 1.f && orig.tough == 0 && orig.knock == 0);
+        for (int fight = 0; fight < 3; ++fight)
+            for (int k = 0; k < 40; ++k) {
+                scit::core::ModConfig c;
+                c.creature_fight = fight; c.creature_where = k % 5 != 0; c.creature_reach = k % 4; c.creature_sight = k % 3; c.creature_attackers = k % 4; c.creature_tough = k % 3;
+                c.creature_knock = (k / 3) % 3; c.creature_quick = (k / 2) % 3; c.creature_rush = k % 3; c.creature_speed = 1.f + 0.05f * float(k % 16); c.creature_attacks = k % 2; c.game_mode = k % 6;
+                const auto a = scit::core::CreaturesForTwo(c);
+                uint8_t b[16];
+                hd::Pack(a, c.creature_attacks != 0, b);
+                const auto r = hd::Unpack(b, attacks);
+                CHECK(r.fights == a.fights && r.fierce == a.fierce && !r.nightmare && r.reach == a.reach && r.sight == a.sight && r.tough == a.tough && r.knock == a.knock && r.quick == a.quick &&
+                      r.damage == a.damage && r.rush == a.rush && std::fabs(r.speed - a.speed) < 0.006f && attacks == (a.fights && c.creature_attacks != 0));
+                CHECK(!a.fights || r.attackers == a.attackers);
+                CHECK(a.fights == (fight != 0 && c.creature_where == 1));   // Nightmare and the old Adventure modes are for one
+            }
+        // Two games of a creature on its round, as the game walks it: straight to the next point, onto it, and the rest of the picture is lost.
+        struct Walker {
+            const float (*pt)[3]; int n; int at = 0; hd::Path p;
+            void Aim(float v) { for (int i = 0; i < 3; ++i) { p.from[i] = pt[at][i]; p.to[i] = pt[(at + 1) % n][i]; } p.speed = v; }
+            void Step(float v, float dt) {
+                const float left = hd::Apart(p.pos, p.to), go = p.speed * dt;
+                if (go >= left) { for (int i = 0; i < 3; ++i) p.pos[i] = p.to[i]; at = (at + 1) % n; Aim(v); return; }
+                for (int i = 0; i < 3; ++i) p.pos[i] += (p.to[i] - p.pos[i]) / left * go;
+            }
+        };
+        const float round[4][3] = { { 0, 0, 0 }, { 8, 0, 0 }, { 8, 1, 6 }, { 0, 0, 6 } }, line[2][3] = { { 0, 0, 0 }, { 9, 0, 0 } };
+        int most = 0, jumps = 0;
+        double worst = 0;
+        for (int shape = 0; shape < 2; ++shape)
+            for (float late = -3.f; late < 3.1f; late += 0.23f) {
+                const float v = 2.5f;
+                Walker a{ shape ? line : round, shape ? 2 : 4 }, b = a;
+                a.Aim(v); b.Aim(v);
+                for (int i = 0; i < int(std::fabs(late) * 144.f); ++i) (late > 0.f ? a : b).Step(v, 1.f / 144.f);
+                hd::Keeper keep;
+                int put = 0;
+                double apart = 0;
+                for (int s = 0; s < 60; ++s) {
+                    const hd::Path sent = a.p;
+                    const int was = a.at;
+                    for (int i = 0; i < 7; ++i) a.Step(v, 1.f / 144.f);
+                    for (int i = 0; i < 3; ++i) b.Step(v, 1.f / 60.f);
+                    const float need = hd::SpeedFor(b.p, sent);
+                    switch (keep.Do(hd::Behind(b.p, sent), need > 0.f)) {
+                    case hd::Fix::There: b.p = sent; b.at = was; ++put; break;
+                    case hd::Fix::Speed: b.p.speed = need; break;
+                    default: break;
+                    }
+                    for (int i = 0; i < 137; ++i) a.Step(v, 1.f / 144.f);
+                    for (int i = 0; i < 57; ++i) b.Step(v, 1.f / 60.f);
+                    if (s > 8) apart = std::max(apart, double(hd::Apart(a.p.pos, b.p.pos)));
+                }
+                most = std::max(most, put);
+                jumps += put;
+                worst = std::max(worst, apart);
+                CHECK(put <= 2 && apart < 1.0);
+            }
+        CHECK(jumps < 60);
+        const hd::Path here{ { 1, 0, 0 }, { 0, 0, 0 }, { 8, 0, 0 }, 2.f, 90.f }, back{ { 1, 0, 0 }, { 8, 0, 0 }, { 0, 0, 0 }, 2.f, 270.f };
+        CHECK(std::fabs(hd::Behind(here, here)) < 1e-4f && std::fabs(std::fabs(hd::Behind(here, back)) - 1.f) < 1e-3f);   // the same place the other way round is not the same
+        hd::Path bad = here;
+        bad.to[1] = std::nanf("");
+        CHECK(hd::Sane(here) && !hd::Sane(bad));
+        float x = 0.f, z = 0.f;
+        hd::Ahead(90.f, x, z);
+        CHECK(std::fabs(x - 1.f) < 1e-4f && std::fabs(z) < 1e-4f);
+        std::printf("  creatures for two: the leader's rules arrive whole; on their paths put right at most %d times, then %.2f m apart at most\n", most, worst);
     }
     // v15 local co-op: two endpoints on 127.0.0.1 find each other, and two Rust cores connect over them.
     {

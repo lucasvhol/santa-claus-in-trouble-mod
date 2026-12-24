@@ -1,4 +1,4 @@
-//! Wire format, protocol 6 (v122: runs, the pause, moving pieces; v34: Hello carries the mod version, Refuse; v18: the Team style; v14: Santa's pose). Little-endian, packed by hand:
+//! Wire format, protocol 7 (v123: the creatures; v122: runs, the pause, moving pieces; v34: Hello carries the mod version, Refuse; v18: the Team style; v14: Santa's pose). Little-endian, packed by hand:
 //!
 //! ```text
 //! header      "SCCO" u8 protocol u8 kind u64 sender
@@ -13,7 +13,7 @@
 //! LifeCount   i16 count               (leader -> partner: the shared pool)
 //! LevelEnd    where, f32 x y z        (the exit the sender reached)
 //! Bye         (nothing)
-//! Rules       u8 bits, u8 bubble, u8 limit   (leader -> partner: team.rs Rules)
+//! Rules       u8 bits, u8 bubble, u8 limit, u8 beasts[16]   (leader -> partner: team.rs Rules)
 //! Free        where, f32 x y z yaw           (I touched your bubble; come out here)
 //! BothDown    where                          (the team's last one fell)
 //! Bounce      where                          (I bounced off your head)
@@ -21,19 +21,25 @@
 //! AskRestart  where                          (partner -> leader: start this level again)
 //! Taken       where, u8 ask, u16 n, u16 element index[n]   (what is taken here already; ask: tell me yours)
 //! Moving      where, u16 n, n x (u16 element index, f32 a v b, u8 phase)   (native/gameplay/moving_math.hpp)
+//! Herd        where, u32 seq, u8 n, n x (u16 element index, f32 x y z, u16 yaw, u16 what it does, u8 rate)   (herd.rs; unreliable)
+//! Walks       where, u32 seq, u8 freed, u16 n, n x (u16 element index, f32 x y z, f32 from[3], f32 to[3], f32 speed, u16 yaw, u8 phase)
+//! Tell        where, u8 kind, u16 element index, f32 x y z, f32 a b c d e f   (native/gameplay/herd_math.hpp)
 //! text        = u8 n, ASCII[n]
 //! where       = i16 episode, i16 level, u8 hard chapter, u16 run (together.rs)
 //! ```
 
-pub const PROTOCOL: u8 = 6;
+pub const PROTOCOL: u8 = 7;
 /// Longest mod version sent.
 pub const MAX_VERSION: usize = 24;
 /// Largest pose accepted (48 bones x 16 bytes + 2 fit easily).
 pub const MAX_POSE: usize = 1100;
 /// Entries in one list (a packet stays below 4 KB).
 pub const MAX_LIST: usize = 200;
+/// Creatures one player can have after them, and walkers in one message.
+pub const MAX_BEASTS: usize = 32;
+pub const MAX_WALKS: usize = 80;
 /// Bumped whenever the co-op rules change in a way both sides must agree on.
-pub const RULES_VERSION: u32 = 3;
+pub const RULES_VERSION: u32 = 4;
 const MAGIC: &[u8; 4] = b"SCCO";
 
 use crate::team::Rules;
@@ -97,6 +103,42 @@ pub struct Piece {
     pub phase: u8,
 }
 
+/// v123: a creature that is after its owner, as it is drawn there (`what`, `rate`: the proxy's, native/gameplay/herd_math.hpp).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Beast {
+    pub index: u16,
+    pub pos: [f32; 3],
+    /// Degrees, 0 to 360.
+    pub yaw: f32,
+    pub what: u16,
+    pub rate: u8,
+}
+
+/// v123: how a creature goes along its path, in the numbers the game keeps for it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Walk {
+    pub index: u16,
+    pub pos: [f32; 3],
+    pub from: [f32; 3],
+    pub to: [f32; 3],
+    pub speed: f32,
+    pub yaw: f32,
+    pub phase: u8,
+}
+
+/// v123: from one proxy to the other: a hit, an attack, a snowball. The core only carries it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Tell {
+    pub kind: u8,
+    pub index: u16,
+    pub pos: [f32; 3],
+    pub a: [f32; 6],
+}
+
+/// A turn in 65536 steps.
+fn turn(deg: f32) -> u16 { (deg.rem_euclid(360.0) * (65536.0 / 360.0)).round() as u32 as u16 }
+fn degrees(t: u16) -> f32 { t as f32 * (360.0 / 65536.0) }
+
 /// v34: why a game says no (`Body::Refuse`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -124,6 +166,9 @@ pub enum Body {
     AskRestart { at: Where },
     Taken { at: Where, ask: bool, list: Vec<u16> },
     Moving { at: Where, list: Vec<Piece> },
+    Herd { at: Where, seq: u32, list: Vec<Beast> },
+    Walks { at: Where, seq: u32, freed: bool, list: Vec<Walk> },
+    Tell { at: Where, tell: Tell },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -150,11 +195,14 @@ impl Body {
             Body::AskRestart { .. } => 13,
             Body::Taken { .. } => 14,
             Body::Moving { .. } => 15,
+            Body::Herd { .. } => 16,
+            Body::Walks { .. } => 17,
+            Body::Tell { .. } => 18,
         }
     }
-    /// Presence goes unreliably (the next one replaces it); everything else must arrive.
+    /// Presence and the creatures' places go unreliably (the next one replaces them); everything else must arrive.
     pub fn reliable(&self) -> bool {
-        !matches!(self, Body::Presence { .. })
+        !matches!(self, Body::Presence { .. } | Body::Herd { .. })
     }
 }
 
@@ -261,6 +309,7 @@ pub fn encode(m: &Message) -> Vec<u8> {
             w.u8(r.bits());
             w.u8(r.bubble);
             w.u8(r.limit);
+            w.0.extend_from_slice(&r.beasts);
         }
         Body::Free { at, pos, yaw } => {
             w.at(*at);
@@ -285,6 +334,42 @@ pub fn encode(m: &Message) -> Vec<u8> {
                 w.f32(p.v);
                 w.f32(p.b);
                 w.u8(p.phase);
+            }
+        }
+        Body::Herd { at, seq, list } => {
+            w.at(*at);
+            w.u32(*seq);
+            w.u8(list.len().min(MAX_BEASTS) as u8);
+            for b in list.iter().take(MAX_BEASTS) {
+                w.u16(b.index);
+                w.v3(b.pos);
+                w.u16(turn(b.yaw));
+                w.u16(b.what);
+                w.u8(b.rate);
+            }
+        }
+        Body::Walks { at, seq, freed, list } => {
+            w.at(*at);
+            w.u32(*seq);
+            w.flag(*freed);
+            w.u16(list.len().min(MAX_WALKS) as u16);
+            for k in list.iter().take(MAX_WALKS) {
+                w.u16(k.index);
+                w.v3(k.pos);
+                w.v3(k.from);
+                w.v3(k.to);
+                w.f32(k.speed);
+                w.u16(turn(k.yaw));
+                w.u8(k.phase);
+            }
+        }
+        Body::Tell { at, tell } => {
+            w.at(*at);
+            w.u8(tell.kind);
+            w.u16(tell.index);
+            w.v3(tell.pos);
+            for x in tell.a {
+                w.f32(x);
             }
         }
         Body::Refuse { why, version } => {
@@ -333,7 +418,7 @@ pub fn decode(s: &[u8]) -> Option<Message> {
         5 => Body::LifeCount { count: r.i16()? },
         6 => Body::LevelEnd { at: r.at()?, pos: r.v3()? },
         7 => Body::Bye,
-        8 => Body::Rules(Rules::from_wire(r.u8()?, r.u8()?, r.u8()?)?),
+        8 => Body::Rules(Rules::from_wire(r.u8()?, r.u8()?, r.u8()?)?.with_beasts(r.take()?)),
         9 => Body::Free { at: r.at()?, pos: r.v3()?, yaw: r.f32()? },
         10 => Body::BothDown { at: r.at()? },
         11 => Body::Bounce { at: r.at()? },
@@ -362,6 +447,32 @@ pub fn decode(s: &[u8]) -> Option<Message> {
             }
             let one = |r: &mut R| Some(Piece { index: r.u16()?, a: r.f32()?, v: r.f32()?, b: r.f32()?, phase: r.u8()? });
             Body::Moving { at, list: (0..n).map(|_| one(&mut r)).collect::<Option<Vec<_>>>()? }
+        }
+        16 => {
+            let (at, seq, n) = (r.at()?, r.u32()?, r.u8()? as usize);
+            if n > MAX_BEASTS {
+                return None;
+            }
+            let one = |r: &mut R| Some(Beast { index: r.u16()?, pos: r.v3()?, yaw: degrees(r.u16()?), what: r.u16()?, rate: r.u8()? });
+            Body::Herd { at, seq, list: (0..n).map(|_| one(&mut r)).collect::<Option<Vec<_>>>()? }
+        }
+        17 => {
+            let (at, seq, freed, n) = (r.at()?, r.u32()?, r.flag()?, r.u16()? as usize);
+            if n > MAX_WALKS {
+                return None;
+            }
+            let one = |r: &mut R| {
+                Some(Walk { index: r.u16()?, pos: r.v3()?, from: r.v3()?, to: r.v3()?, speed: r.f32()?, yaw: degrees(r.u16()?), phase: r.u8()? })
+            };
+            Body::Walks { at, seq, freed, list: (0..n).map(|_| one(&mut r)).collect::<Option<Vec<_>>>()? }
+        }
+        18 => {
+            let (at, kind, index, pos) = (r.at()?, r.u8()?, r.u16()?, r.v3()?);
+            let mut a = [0.0; 6];
+            for x in &mut a {
+                *x = r.f32()?;
+            }
+            Body::Tell { at, tell: Tell { kind, index, pos, a } }
         }
         _ => return None,
     };
@@ -427,6 +538,16 @@ mod tests {
         let full: Vec<Piece> = (0..MAX_LIST as u16).map(|i| Piece { index: i, a: i as f32, v: -3.3, b: 0.5, phase: (i % 4) as u8 }).collect();
         assert!(encode(&Message { sender: 1, body: Body::Moving { at, list: full.clone() } }).len() < 4096, "the proxy's limit");
         round(Body::Moving { at, list: full });
+        round(Body::Herd { at, seq: 9, list: vec![] });
+        let beasts: Vec<Beast> = (0..MAX_BEASTS as u16).map(|i| Beast { index: i, pos: [i as f32, 1.0, -2.5], yaw: degrees(i * 2000), what: i * 7, rate: 32 }).collect();
+        assert!(encode(&Message { sender: 1, body: Body::Herd { at, seq: 1, list: beasts.clone() } }).len() < 1100, "one packet of the network");
+        round(Body::Herd { at, seq: u32::MAX, list: beasts });
+        let walks: Vec<Walk> =
+            (0..MAX_WALKS as u16).map(|i| Walk { index: i, pos: [1.0; 3], from: [0.1; 3], to: [2.7; 3], speed: 2.5, yaw: degrees(40000), phase: 1 }).collect();
+        assert!(encode(&Message { sender: 1, body: Body::Walks { at, seq: 1, freed: false, list: walks.clone() } }).len() < 4096, "the proxy's limit");
+        round(Body::Walks { at, seq: 3, freed: true, list: walks });
+        round(Body::Tell { at, tell: Tell { kind: 3, index: 65535, pos: [1.0, 2.0, 3.0], a: [0.5, -1.0, 2.0, 0.0, 9.0, 1.0] } });
+        assert_eq!(turn(359.9999), 0, "a whole turn is none");
     }
 
     #[test]

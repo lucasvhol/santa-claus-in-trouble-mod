@@ -46,11 +46,13 @@ pub struct Rules {
     pub exit: bool,
     pub combo: bool,
     pub rank: bool,
+    /// v123: how the creatures are (native/gameplay/herd_math.hpp; all 0: as the game made them).
+    pub beasts: [u8; 16],
 }
 
 impl Default for Rules {
     fn default() -> Self {
-        Rules { team: false, bubble: 1, limit: 3, bounce: true, twins: true, exit: true, combo: true, rank: true }
+        Rules { team: false, bubble: 1, limit: 3, bounce: true, twins: true, exit: true, combo: true, rank: true, beasts: [0; 16] }
     }
 }
 
@@ -73,8 +75,10 @@ impl Rules {
             exit: bits & 8 != 0,
             combo: bits & 16 != 0,
             rank: bits & 32 != 0,
+            beasts: [0; 16],
         })
     }
+    pub fn with_beasts(self, beasts: [u8; 16]) -> Rules { Rules { beasts, ..self } }
 }
 
 #[derive(Clone, Copy, Debug)]

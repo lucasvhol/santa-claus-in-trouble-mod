@@ -229,8 +229,9 @@ void FillFront() {
         if (p.focus != fr::kChoice0 + i) continue;
         p.boxTitle = k.label;
         for (int o = 0; o < from.options; ++o) p.about.push_back({ Utf8(std::wstring(from.option[o].name) + L": " + from.option[o].about), o == k.now });
-        if (together && i == ch::kCreatures) p.about = { { "Playing together, creatures keep to their path.", true } };
+        if (together && i == ch::kCreatures && !gameplay::coop::Leading()) p.about = { { "Your partner leads: their choice counts for both.", true } };   // v123
         else if (k.now == ch::kOwn) p.about.push_back({ "Own: you changed a detail of this in Settings.", true });
+        else if (together && i == ch::kCreatures) p.about.push_back({ "You lead: this counts for both of you.", true });
     }
     if (Fps()) {
         p.side[0] = { "Graphics", { "Original", "Blizzard" }, ch::fps::GetGraphics(c) };

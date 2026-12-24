@@ -13,6 +13,8 @@
 //    there if it is further along the level.
 //  - v122: both start a level again together, wait for each other in menus, tell each other what is taken already when one
 //    comes later, and keep the platforms in step (gameplay/moving.*, crates/coop/src/together.rs).
+//  - v123: the creatures are both's: each belongs to the player it is after, the other game shows it (gameplay/herd.*,
+//    crates/coop/src/herd.rs), and how they behave is the leader's choice.
 //  - Blizzard has no co-op yet: nothing of this runs there, and Steam offers no "Join Game".
 //  - Story mode only while connected (no ranks or records).
 //
@@ -69,6 +71,7 @@ struct View {
 };
 View Get();
 // v18 the Team style (gameplay/team.*).
+void TellPartner(const ScTell& t);                 // v123: herd.cpp
 const ScTeam& TeamNow();                    // the rules in force and where things stand
 bool Leading();                             // my settings count (alone, or leading)
 bool Fell(const game::Vec3& safe);          // true: a bubble takes Santa

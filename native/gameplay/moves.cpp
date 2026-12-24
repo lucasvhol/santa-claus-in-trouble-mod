@@ -29,6 +29,7 @@
 #include "gameplay/lock_on.hpp"
 #include "gameplay/ledge.hpp"
 #include "gameplay/coop.hpp"
+#include "gameplay/herd.hpp"
 #include "gameplay/team.hpp"
 #include "menu/native_menu.hpp"
 #include "rendering/foot_fit.hpp"
@@ -1341,7 +1342,13 @@ std::vector<uint8_t*> g_headHits;   // v49: jumped on since he last stood on the
 // A creature is hit: marked defeated, as the game marks a collected present. The ones that take more hits (Adventure,
 // v20 Toughness) are only stunned until then. False = its memory couldn't be written.
 bool HitCreature(uint8_t* elem, uint32_t flags, const game::Vec3& at, int damage) {
-    if (!adventure::Strike(elem, at, damage, creature_ai::TakeOpen(elem), !creature_ai::Fierce(elem))) {
+    const bool twice = creature_ai::TakeOpen(elem), stuns = !creature_ai::Fierce(elem);
+    if (!adventure::Strike(elem, at, damage, twice, stuns)) {
+        if (herd::Shared()) {   // v123: it counts in both games, and the one that thinks for it staggers it
+            game::Vec3 feet = at;
+            game::GetPos(feet);
+            herd::Tell(herd::kHit, elem, &feet.x, float(adventure::Worth(damage, twice)), stuns ? 1.f : 0.f);
+        }
         snow::Emit(at, damage>=2 && adventure::On() ? snow::Event::Finisher : snow::Event::Hit, GetTickCount64());
         creature_ai::Hit(elem);   // v20: a walker staggers back
         return true;
@@ -1395,7 +1402,7 @@ bool TrySwingParry(uint8_t* elem, float dx, float dz) {   // from Santa to the c
 }
 
 // v26: snowballs, the creatures' and the yetis'. A well-timed swing sends one back to whoever threw it.
-struct Ball { uint8_t* ball; uint8_t* thrower; bool back; double at; };
+struct Ball { uint8_t* ball; uint8_t* thrower; bool back; double at; bool told = false; };   // told: v123, the partner hit it back
 std::vector<Ball> g_balls;
 bool IsBall(uint8_t* elem) {
     void* type = nullptr;
@@ -1407,37 +1414,44 @@ Ball* FindBall(uint8_t* elem) {
     for (Ball& b : g_balls) if (b.ball == elem) return &b;
     return nullptr;
 }
-bool BallBack(uint8_t* elem) { const Ball* b = FindBall(elem); return b && b->back; }
+bool IsBack(uint8_t* elem) { const Ball* b = FindBall(elem); return b && b->back; }
+// Who threw it, when nobody said so: a yeti, the nearest one that throws on the side it came from.
+uint8_t* NearestThrower(uint8_t* ball) {
+    game::Vec3 prev{};
+    for (int i = 0; i < 3; ++i) game::ReadF(ball + game::kElemPrev + 4 * i, (&prev.x)[i]);
+    uint8_t* who = nullptr;
+    float best = 6.f * 6.f;
+    game::ForEachElement([&](const game::Element& e) {
+        if (e.behaviour != 16 || (e.flags & 3)) return true;
+        const float ex = e.pos.x - prev.x, ey = e.pos.y - prev.y, ez = e.pos.z - prev.z, d = ex * ex + ey * ey + ez * ez;
+        if (d < best) { best = d; who = e.elem; }
+        return true;
+    });
+    return who;
+}
+void SendBack(Ball& b, const game::Vec3& at, float cx, float cz) {   // from the one who hits it, at (cx, cz)
+    b.back = true;
+    b.at = Now();
+    game::WriteF(b.ball + game::kElemLife, 3.f);
+    game::WriteF(b.ball + game::kElemSpeed, 17.f);
+    for (int i = 0; i < 3; ++i) {   // until BallsFrame steers it: back the way it came
+        const float p = (&at.x)[i], c = i == 0 ? cx : i == 1 ? at.y : cz;
+        game::WriteF(b.ball + game::kElemPrev + 4 * i, p);
+        game::WriteF(b.ball + game::kElemTarget + 4 * i, p + (p - c) * 50.f);
+    }
+}
 bool TryReturnBall(uint8_t* elem, const game::Vec3& at, const game::Vec3& feet) {
-    if (g_atk < 1 || g_atk > 4 || BallBack(elem) || !brain::Parries(Now(), g_swingPress, g_swingBefore, ParryWindow())) return false;
+    if (g_atk < 1 || g_atk > 4 || IsBack(elem) || !brain::Parries(Now(), g_swingPress, g_swingBefore, ParryWindow())) return false;
     const float dx = at.x - feet.x, dz = at.z - feet.z, l = std::sqrt(dx * dx + dz * dz);
     float fx = 0.f, fz = 1.f;
     if (g_atk < 3 && l > 0.5f && Facing(fx, fz) && (dx * fx + dz * fz) / l < 0.2f) return false;
     Ball* b = FindBall(elem);
-    if (!b) {   // a yeti's: the nearest one that throws, on the side it came from
-        game::Vec3 prev{};
-        for (int i = 0; i < 3; ++i) game::ReadF(elem + game::kElemPrev + 4 * i, (&prev.x)[i]);
-        uint8_t* who = nullptr;
-        float best = 6.f * 6.f;
-        game::ForEachElement([&](const game::Element& e) {
-            if (e.behaviour != 16 || (e.flags & 3)) return true;
-            const float ex = e.pos.x - prev.x, ey = e.pos.y - prev.y, ez = e.pos.z - prev.z, d = ex * ex + ey * ey + ez * ez;
-            if (d < best) { best = d; who = e.elem; }
-            return true;
-        });
-        g_balls.push_back({ elem, who, false, Now() });
+    if (!b) {   // a yeti's
+        g_balls.push_back({ elem, NearestThrower(elem), false, Now() });
         b = &g_balls.back();
     }
     if (adventure::On()) snow::Emit(at,snow::Event::Parry,GetTickCount64());
-    b->back = true;
-    b->at = Now();
-    game::WriteF(elem + game::kElemLife, 3.f);
-    game::WriteF(elem + game::kElemSpeed, 17.f);
-    for (int i = 0; i < 3; ++i) {   // until BallsFrame steers it: back the way it came
-        const float p = (&at.x)[i], c = i == 0 ? feet.x : i == 1 ? at.y : feet.z;
-        game::WriteF(elem + game::kElemPrev + 4 * i, p);
-        game::WriteF(elem + game::kElemTarget + 4 * i, p + (p - c) * 50.f);
-    }
+    SendBack(*b, at, feet.x, feet.z);
     game::SpawnPresentSparkle(at, 0);
     game::SpawnPresentSparkle(at, 1);
     audio::music::ArmPitch(1.7f);
@@ -1463,8 +1477,10 @@ void BallsFrame() {
         const float dx = to.x - p.x, dy = to.y - p.y, dz = to.z - p.z;
         if (dx * dx + dy * dy + dz * dz < 1.3f * 1.3f) {
             uint8_t* who = b.thrower;
+            const bool told = b.told;
             game::WriteF(b.ball + game::kElemLife, 0.f);   // the game takes it away
             drop();
+            if (told) { Impact(to, true); continue; }      // v123: what it does the partner's game says
             HitCreature(who, e.flags, to, 1);
             creature_ai::Dizzy(who, brain::kSwingStagger);
             Impact(to, true);
@@ -1581,7 +1597,7 @@ static int TouchDecide(uint8_t* type, const float* enemyPos) {
     }
     if (IsBall(elem)) {   // v26
         game::Vec3 me{};
-        if (BallBack(elem) || (game::GetPos(me) && TryReturnBall(elem, { enemyPos[0], enemyPos[1], enemyPos[2] }, me))) return 1;
+        if (IsBack(elem) || (game::GetPos(me) && TryReturnBall(elem, { enemyPos[0], enemyPos[1], enemyPos[2] }, me))) return 1;
     }
     if (creature_ai::Harmless(elem) || hazards::Diving(elem) || (!adventure::On() && adventure::Stunned(elem))) return 1;   // v20: staggered, or open after its strike
     {   // v24
@@ -1610,8 +1626,7 @@ static int TouchDecide(uint8_t* type, const float* enemyPos) {
         if (AirTime() > 0.f) pit::LastSafe(safe, yaw);   // hit in the air: come out on solid ground
         if (team::Fell(safe, false, "a hit")) return 1;
     }
-    const auto& cfg = core::PluginMain::Instance().GetConfig();
-    const core::CreatureSet rules = core::ResolveCreatures(cfg, coop::Active());
+    const core::CreatureSet rules = herd::Rules();
     float rushX = 0.f, rushZ = 0.f;
     const bool rushed = creature_ai::Rushing(elem, &rushX, &rushZ);   // v38: always thrown far, the way it ran
     const bool off = adventure::On() && !rushed && rules.knock == 0 && IsBall(elem) && creature_ai::Perched();   // v49: off his safe place
@@ -2315,6 +2330,18 @@ AnimRequest GetAnimRequest() {
 }
 
 void BallFrom(uint8_t* ball, uint8_t* thrower) { if (g_balls.size() < 64) g_balls.push_back({ ball, thrower, false, Now() }); }
+bool BallBack(uint8_t* ball) { return IsBack(ball); }
+uint8_t* ThrowerOf(uint8_t* ball) { const Ball* b = FindBall(ball); return b && b->thrower ? b->thrower : NearestThrower(ball); }
+void BallTurned(uint8_t* ball) {
+    if (!IsBall(ball)) return;
+    if (!FindBall(ball)) { if (g_balls.size() >= 64) return; g_balls.push_back({ ball, NearestThrower(ball), false, Now() }); }
+    Ball& b = *FindBall(ball);
+    game::Vec3 at{}, to{};
+    for (int i = 0; i < 3; ++i) { game::ReadF(ball + game::kElemPos + 4 * i, (&at.x)[i]); game::ReadF(ball + game::kElemTarget + 4 * i, (&to.x)[i]); }
+    const float dx = to.x - at.x, dz = to.z - at.z, l = std::max(0.01f, std::sqrt(dx * dx + dz * dz));
+    b.told = true;
+    SendBack(b, at, at.x + dx / l, at.z + dz / l);
+}
 int Noise() {
     if (shooter::Active()) return shooter::Noise();   // v56: a shot is heard far
     if (night::Active()) return night::Noise();
@@ -2404,7 +2431,7 @@ bool HazardHit(float fromX, float fromY, float fromZ) {
     const game::Vec3 from{ fromX, fromY, fromZ };
     game::Vec3 feet{};
     if (!Playing() || !game::GetPos(feet) || Now() < g_hazardSafeUntil) return false;
-    const core::CreatureSet rules = core::ResolveCreatures(core::PluginMain::Instance().GetConfig(), coop::Active());
+    const core::CreatureSet rules = herd::Rules();
     const adv::Knock how = adv::KnockOf(rules.knock, false);
     if (!adventure::On()) {
         if (team::Protected() || creature_ai::Sheltered()) return false;

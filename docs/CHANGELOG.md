@@ -9,6 +9,9 @@
   - **Pause**: while one of you is in a menu the other one's game waits, and says so.
   - **Platforms, hammers and pushers move the same in both games**, and your friend stands on a platform, not beside it. A platform that waits for a player
     goes for both of you. One player's fall no longer puts them back.
+  - **You share the creatures**: each one goes after one of you at a time, and both of you see it do so. You can parry, hit or beat the one that is after
+    your friend, and its attacks and snowballs are there for both. How they behave, how fast and how strong they are is the leader's choice; until now they
+    kept to their paths when you played together. When one of you falls they walk back instead of vanishing.
   - **Nothing found gets lost**: who comes into a level later gets what the other one had already found, and their checkpoint.
 - **Wall jumps look right** (Moves: Reindeer). Santa slides down a wall with a pose of his own, turns away from it in one smooth movement when he
   jumps off, and stays turned: the stick, which still points at the wall, used to turn him back in the next picture. Running along a wall he keeps his

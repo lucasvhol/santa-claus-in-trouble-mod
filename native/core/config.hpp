@@ -382,6 +382,12 @@ inline CreatureSet ResolveCreatures(const ModConfig& c, bool together) {
              c.creature_attackers, c.creature_tough, c.creature_knock, c.creature_quick, c.creature_damage, c.creature_rush, c.creature_speed };
 }
 
+// v123: playing together: the leader's settings for both. Without the old Adventure modes and Nightmare: those are for one.
+inline CreatureSet CreaturesForTwo(const ModConfig& c) {
+    return { c.creature_fight != 0 && c.creature_where == 1, c.creature_fight == 2, false, c.creature_reach, c.creature_sight,
+             c.creature_attackers, c.creature_tough, c.creature_knock, c.creature_quick, 1, c.creature_rush, c.creature_speed };
+}
+
 struct ConfigLoadResult {
     ModConfig config;
     bool loaded_from_file = false;

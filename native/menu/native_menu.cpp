@@ -61,7 +61,9 @@
 #include "gameplay/mode_math.hpp"
 #include "gameplay/modes.hpp"
 #include "gameplay/pit_rescue.hpp"
+#include "gameplay/bells.hpp"
 #include "gameplay/coop.hpp"
+#include "gameplay/herd.hpp"
 #include "gameplay/moving.hpp"
 #include "gameplay/camera_control.hpp"
 #include "gameplay/creature_ai.hpp"
@@ -719,13 +721,14 @@ int DashNow(const core::ModConfig& c) { return core::Nightmare(c) && !c.santa_da
 int SackNow(const core::ModConfig& c) { return SackGiven(c) ? std::max(1, c.santa_sack) : c.santa_sack; }
 
 // v38: a creature row that doesn't count right now says so and can't be changed.
-const wchar_t* CreaturesLocked(const core::ModConfig& c) { return gameplay::coop::Active() ? L"Paused in co-op" : core::Nightmare(c) ? L"Nightmare" : nullptr; }
+// v123: playing together the leader's creatures are both's (herd.hpp), and Nightmare is for one.
+const wchar_t* CreaturesLocked(const core::ModConfig& c) { return gameplay::coop::Active() ? (gameplay::coop::Leading() ? nullptr : L"Your partner's") : core::Nightmare(c) ? L"Nightmare" : nullptr; }
 void LockCreatures(Row& r) {
     r.value = [v = r.value] { const wchar_t* w = CreaturesLocked(Cfg()); return w ? std::wstring(w) : v(); };
     r.step = [s = r.step](int dir) { if (!CreaturesLocked(Cfg())) s(dir); };
     r.help = [h = r.help]() -> std::wstring {
-        if (gameplay::coop::Active()) return L"Playing together, creatures keep to their original paths.";
-        if (core::Nightmare(Cfg())) return L"Nightmare has its own creatures. Your settings come back in the other modes.";
+        if (gameplay::coop::Active() && !gameplay::coop::Leading()) return L"Your partner leads: their creatures are in both games.";
+        if (core::Nightmare(Cfg()) && !gameplay::coop::Active()) return L"Nightmare has its own creatures. Your settings come back in the other modes.";
         return h ? h() : std::wstring();
     };
 }
@@ -832,7 +835,7 @@ Row Difficulty(core::ModConfig& c) {
               [&c, level, cost](int dir) { if (!gameplay::coop::Active()) (core::Nightmare(c) ? cost : level).step(dir); } };
     both.dynLabel = [&c] { return std::wstring(core::Nightmare(c) ? L"A hit costs" : L"Difficulty"); };
     both.help = [&c]() -> std::wstring {
-        if (gameplay::coop::Active()) return L"Playing together, creatures keep to their original paths.";
+        if (gameplay::coop::Active()) return L"Playing together, the leader's Creatures settings count for both.";
         if (core::Nightmare(c)) return c.nightmare_hit == 0 ? L"Creatures take one heart a hit." : c.nightmare_hit == 1 ? L"Creatures take two hearts a hit."
                                      : L"True Nightmare: the first hit of a creature is the last. Its bests are kept apart.";
         const bool hearts = c.game_mode == 4;
@@ -1799,7 +1802,8 @@ std::vector<Page> BuildPages() {
         say(L"Moves and looks", L"Your own", L"Dash, sack, ledges, animations, 3D movement, camera, suit and music: each player's own settings.");
         say(L"Levels", L"All of them", L"The original levels, and the extra chapters that are ready on both PCs.");
         say(L"Game mode", L"Original Game", L"Every other mode pauses while you play together.");
-        say(L"Creatures", L"Original", L"No chasing, rushing, throwing or extra speed and toughness while you play together.");
+        if (core::kDefinitive) say(L"Creatures", L"The same", L"They are in the same places in both games.");
+        else say(L"Creatures", L"The leader's", L"How they act, how fast and how strong they are. Each one goes after one of you at a time.");
         say(L"Ranks and bests", L"Team rank only", L"Nothing is saved as a best. The Team style has a rank of its own.");
         p.push_back(std::move(pg));
     }
@@ -5004,7 +5008,7 @@ std::vector<MenuText> AllTexts() {
     for (bool pad : { false, true })
         for (Hint h : { Hint::Sets, Hint::List, Hint::First, Hint::Page, Hint::Pages, Hint::Levels }) out.push_back({ MenuText::Note, HintText(pad, h) });
     out.push_back({ MenuText::Value, L"Paused in co-op" });   // v38
-    out.push_back({ MenuText::Help, L"Playing together, creatures keep to their original paths." });
+    out.push_back({ MenuText::Help, L"Playing together, the leader's Creatures settings count for both." });
     out.push_back({ MenuText::Help, L"Paused while you play together: it is the Original Game for both of you." });
     for (Page& p : Pages()) {
         if (p.live && !p.scrolls && wcscmp(p.name, L"Co-op style") != 0) continue;   // Co-op: names and status come from Steam

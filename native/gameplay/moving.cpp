@@ -3,6 +3,7 @@
 #include "diagnostics/logger.hpp"
 #include "game/game_api.hpp"
 #include "gameplay/coop.hpp"
+#include "gameplay/herd.hpp"
 #include "gameplay/moving_math.hpp"
 #include "gameplay/ride.hpp"
 
@@ -126,10 +127,17 @@ Piece* Find(uint32_t index) {
 }
 
 // Alone, a fall puts everything back to its start. Playing together the other one goes on, perhaps on one of these: what moves stays as it is.
+// v123: the creatures too: the other one may be in the middle of them.
+bool Creature(const uint8_t* elem) {
+    void* type = nullptr;
+    uint32_t behaviour = 0;
+    return game::ReadPtr(elem + kElemType, type) && type && game::ReadU32(static_cast<uint8_t*>(type) + kTypeBehaviour, behaviour) &&
+           (game::IsCreatureBehaviour(behaviour) || behaviour == kElevator) && game::IsCreatureType(static_cast<uint8_t*>(type));
+}
 using ResetFn = void(__fastcall*)(uint8_t* elem, void* edx, void* random);
 ResetFn g_reset = nullptr;
 void __fastcall HookReset(uint8_t* elem, void* edx, void* random) {
-    if (coop::Together() && std::any_of(g_pieces.begin(), g_pieces.end(), [&](const Piece& p) { return p.elem == elem; })) {
+    if (coop::Together() && (Creature(elem) || std::any_of(g_pieces.begin(), g_pieces.end(), [&](const Piece& p) { return p.elem == elem; }))) {
         ++g_kept;
         return;
     }
@@ -172,7 +180,7 @@ const std::vector<ScPiece>& Read(uint32_t only) {
     out.clear();
     for (const Piece& p : g_pieces) {
         State s;
-        if ((only == kScNone || only == p.index) && Get(p, s)) out.push_back({ p.index, s.a, s.v, s.b, s.phase });
+        if ((only == kScNone || only == p.index) && !(p.track.kind == Kind::Shuttle && herd::Busy(p.elem)) && Get(p, s)) out.push_back({ p.index, s.a, s.v, s.b, s.phase });
     }
     if (const auto* level = static_cast<uint8_t*>(game::Level()); level && only == kScNone) out.push_back({ kClockIndex, Of(level + kLevelClock), 0.f, 0.f, 0 });
     return out;
@@ -197,7 +205,7 @@ void Apply(const uint8_t* pieces, uint32_t count) {
         }
         Piece* p = Find(in.index);
         State mine;
-        if (!p || !Sane(p->track, theirs) || !Get(*p, mine)) continue;
+        if (!p || !Sane(p->track, theirs) || (p->track.kind == Kind::Shuttle && herd::Busy(p->elem)) || !Get(*p, mine)) continue;   // v123: not a raven in its dive
         const float behind = Behind(p->track, mine, theirs);
         if (!p->judge.Due(behind)) continue;
         Set(*p, theirs);

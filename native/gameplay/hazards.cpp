@@ -11,8 +11,10 @@
 #include "game/scene_ray.hpp"
 #include "gameplay/coop.hpp"
 #include "gameplay/creature_ai.hpp"
+#include "gameplay/herd.hpp"
 #include "gameplay/moves.hpp"
 #include "gameplay/ride.hpp"
+#include "net/scit_coop.h"
 #include "shooter/enemy_brain.hpp"
 
 #include <algorithm>
@@ -31,9 +33,9 @@ using shooter::enemy::Role;
 // kind as shooter::ZoneView: 0 icicles about to fall, 1 a patch that burns (after its warning, drawn as 7), 2 a ring running out,
 // 3 spines, 4 a raven's icicle. v74: 6 is a rolling snowball (Roll below).
 struct Zone { Vec3 at; float radius, age, warn, life; int kind; bool hit; float grow; float ground[24]{}, here[24]{}; int probe = 0;   // ground, here: as in shooter.cpp
-              measure::RingPart part[measure::kParts]{}; uint8_t* from = nullptr; float core = 0.f; };   // v121: from: who makes this ring; until it starts it stays with them. core: measure::kStandBody or 0
+              measure::RingPart part[measure::kParts]{}; uint8_t* from = nullptr; float core = 0.f; bool theirs = false; };   // theirs: v123, of the partner's creatures. v121: from: who makes this ring; until it starts it stays with them. core: measure::kStandBody or 0
 struct Act { uint8_t* elem; float wait; Vec3 last; bool air, here, other; float mark = 0.f; Vec3 at{}; bool gold = false; float head = 1.6f; float near_ = 0.f; };   // mark: s a sign stands over it: it is about to do something
-struct Roll { Vec3 at; float dx, dz, left, spin; shooter::math::V3 path[12]{}; int paths = 0; float wait = 0.f; };                 // v74: a yeti's snowball on the ground: jump it, dash or swing through it
+struct Roll { Vec3 at; float dx, dz, left, spin; shooter::math::V3 path[12]{}; int paths = 0; float wait = 0.f; bool theirs = false; };                 // v74: a yeti's snowball on the ground: jump it, dash or swing through it
 struct Volley { uint8_t* elem; Vec3 from; int left; float wait; };  // v74: a walking snowman's three in a row
 // Raven swoop-dive state in Platform mode: shares the smooth SwoopAt path and dual-yaw fix with Blizzard.
 struct BirdAct {
@@ -209,11 +211,17 @@ void See() {
         add(s.gold ? Is::MarkGold : Is::MarkBlue, { s.at[0], s.at[1], s.at[2] }, (s.gold ? 0.36f : 0.42f) * s.size, g_clock);
     }
 }
-bool On() {
-    const auto& c = core::PluginMain::Instance().GetConfig();
-    return c.creature_attacks != 0 && !shooter::Active() && !coop::Active() && core::ResolveCreatures(c, false).fights && game::InLevel();
+bool On() { return !shooter::Active() && herd::OwnAttacks() && game::InLevel(); }
+void Mark(Act& a, float seconds, bool gold, float head) {
+    a.mark = seconds; a.gold = gold; a.head = head;
+    herd::Tell(herd::kMark, a.elem, &a.at.x, seconds, gold ? 1.f : 0.f, head);
 }
-void Mark(Act& a, float seconds, bool gold, float head) { a.mark = seconds; a.gold = gold; a.head = head; }
+// v123: what one of this player's creatures has just laid on the ground (the last zone, if there is one more than before) lies in the partner's level too.
+void Share(size_t before, const uint8_t* elem) {
+    if (g_zones.size() <= before) return;
+    const Zone& z = g_zones.back();
+    herd::Tell(herd::kZone, elem, &z.at.x, float(z.kind), z.radius, z.warn, z.life, z.grow, z.core);
+}
 // v74: nothing starts while he rides a moving platform or stands on something narrow: there is no room to answer it there.
 bool Fair(const Vec3& feet, float dt) {
     static float wait = 0.f;
@@ -342,6 +350,63 @@ void Leave() {
     g_volleys.clear();
     g_clock = 0.f;
     Publish();
+}
+
+void Mine(std::vector<ScBeast>& out) {
+    for (const BirdAct& b : g_birdActs) {
+        const uint32_t index = herd::IndexOf(b.elem);
+        if (index == kScNone || !herd::Lives(b.elem)) continue;
+        const bool strikes = b.phase == 1 && !b.hit && b.t > 0.14f && b.t < 0.64f;
+        out.push_back({ index, { b.lastPos.x, b.lastPos.y, b.lastPos.z }, b.yaw,
+                        uint32_t(herd::kFlies | (strikes ? herd::kStrikes : herd::kHarmless) | (b.phase == 0 ? herd::kSign : 0u)), uint32_t(herd::kRateOne) });
+    }
+}
+bool LetGo(uint8_t* elem, herd::Path& p) {
+    for (size_t i = 0; i < g_birdActs.size(); ++i) {
+        const BirdAct b = g_birdActs[i];
+        if (b.elem != elem) continue;
+        p = { { b.real.x, b.real.y, b.real.z }, { b.origPrev.x, b.origPrev.y, b.origPrev.z }, { b.origTarget.x, b.origTarget.y, b.origTarget.z }, b.origSpeed, b.origYaw };
+        g_birdActs[i] = g_birdActs.back();
+        g_birdActs.pop_back();
+        return true;
+    }
+    return false;
+}
+void Hear(const ScTell& t, uint8_t* elem) {
+    if (!On()) return;
+    const Vec3 at{ t.pos.x, t.pos.y, t.pos.z };
+    Vec3 me{};
+    const bool near_ = game::GetPos(me) && std::hypot(me.x - at.x, me.z - at.z) < 12.f && std::fabs(me.y - at.y) < 6.f;
+    Act* a = nullptr;
+    for (Act& q : g_acts) if (elem && q.elem == elem) a = &q;
+    if (!a && elem && g_acts.size() < 96) { g_acts.push_back({ elem, 3.f + 5.f * Chance(), at, false, true, Chance() < 0.5f }); a = &g_acts.back(); }
+    if (t.kind == herd::kMark) {
+        if (a) { a->at = at; a->mark = std::clamp(t.a[0], 0.f, 3.f); a->gold = t.a[1] != 0.f; a->head = std::clamp(t.a[2], 0.5f, 6.f); }
+        return;
+    }
+    if (a) a->wait = std::max(a->wait, 5.f);   // one creature doesn't do it for each of them at once
+    if (t.kind == herd::kRoll) {
+        const float l = std::hypot(t.a[0], t.a[1]);
+        if (l < 0.5f || g_rolls.size() >= 8) return;
+        g_rolls.push_back({ at, t.a[0] / l, t.a[1] / l, std::clamp(t.a[2], 1.f, 40.f), 0.f });
+        g_rolls.back().wait = std::clamp(t.a[3], 0.f, 3.f);
+        g_rolls.back().theirs = true;
+        game::PlaySound("Shoot_01", &at, 1.0f);
+        if (near_) creature_ai::OthersTurn(g_rolls.back().wait + 1.5f);
+        return;
+    }
+    const int kind = int(t.a[0]);
+    if (kind < 0 || kind > 4) return;
+    const size_t before = g_zones.size();
+    Add(at, std::clamp(t.a[1], 0.2f, 12.f), std::clamp(t.a[2], 0.f, 4.f), std::clamp(t.a[3], 0.1f, 10.f), kind, std::clamp(t.a[4], 0.f, 20.f));
+    if (g_zones.size() <= before) return;
+    Zone& z = g_zones.back();
+    z.theirs = true;
+    if (kind == 2) { z.from = elem; z.core = std::clamp(t.a[5], 0.f, 3.f); if (z.core > 0.f) z.at.y = at.y; }
+    if (kind != 3) {
+        game::PlaySound(kind == 2 ? "Jumper_Action" : "Shoot_01", &at, 0.8f);
+        if (near_) creature_ai::OthersTurn(z.warn + (kind == 2 ? 1.f : 0.4f));
+    }
 }
 
 bool Diving(const uint8_t* elem) {
@@ -569,9 +634,11 @@ void Frame(bool newLevel, bool paused, double dtReal) {
 
     // What each kind does by itself. Slower and with longer warnings than in Blizzard: he has no gun here.
     // v74: no more of the large ones at once than creatures may attack at once (Creatures > Attackers).
-    const int attackers = core::ResolveCreatures(core::PluginMain::Instance().GetConfig(), false).attackers;
-    int large = int(g_rolls.size() + g_volleys.size() + g_birdActs.size());
-    for (const Zone& z : g_zones) large += z.kind == 0 || z.kind == 1 || z.kind == 4 || (z.kind == 2 && z.radius > 5.f);
+    const int attackers = herd::Rules().attackers;
+    const auto far_ = [&](const Vec3& p) { return std::hypot(p.x - feet.x, p.z - feet.z) > 14.f; };   // v123: what is over there with the partner is no turn at him
+    int large = int(g_volleys.size() + g_birdActs.size());
+    for (const Roll& r : g_rolls) large += !(r.theirs && far_(r.at));
+    for (const Zone& z : g_zones) if (!(z.theirs && far_(z.at))) large += z.kind == 0 || z.kind == 1 || z.kind == 4 || (z.kind == 2 && z.radius > 5.f);
     if (!creature_ai::Quiet()) {
         for (Act& a : g_acts) a.here = false;
         game::ForEachElement([&](const game::Element& e) {
@@ -592,6 +659,8 @@ void Frame(bool newLevel, bool paused, double dtReal) {
             a->at = e.pos;
             a->mark = std::max(0.f, a->mark - dt);
             a->wait = std::max(0.f, a->wait - dt);
+            if (herd::Puppet(e.elem)) { a->here = true; a->near_ = 0.f; a->air = false; a->last = at; return true; }   // v123: what it does its own game knows
+            const size_t lie = g_zones.size();
             const float hd = std::sqrt((feet.x - at.x) * (feet.x - at.x) + (feet.z - at.z) * (feet.z - at.z)), up = at.y - feet.y;
             a->here = true;
             a->near_ = hd < 18.f && fair && creature_ai::HasHim(e.elem) ? a->near_ + dt : 0.f;   // v120: it has him for a moment first
@@ -620,6 +689,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                 if (room && a->wait <= 0.f && creature_ai::Managed(e.elem) && hd > 4.f && hd < 12.f && std::fabs(up) < 3.f && seen(1.4f)) {
                     a->wait = 10.f + 4.f * Chance();
                     Add(feet, 1.8f, 1.2f, 5.2f, 1);
+                    Share(lie, e.elem);
                     Mark(*a, 1.2f, true, measure::MarkHigh(own, id));
                     creature_ai::StartSpecial(e.elem, .42f, 1.5f);
                     ++large;
@@ -652,6 +722,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                         g_zones.back().from = e.elem;
                         if (stands) { g_zones.back().core = measure::kStandBody; g_zones.back().at.y = e.pos.y; }
                     }
+                    Share(before, e.elem);
                     Mark(*a, measure::kSlamWarn, true, measure::MarkHigh(own, id));
                     creature_ai::StartSpecial(e.elem, measure::kSlamWarn, measure::kSlamWarn + hd / measure::kSlamSpeed + .3f);
                     ++large;
@@ -665,8 +736,8 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                 else if (moved > 2.6f && creature_ai::Managed(e.elem) && !creature_ai::Harmless(e.elem)) {
                     a->last = at;
                     int lying = 0;
-                    for (const Zone& z : g_zones) lying += z.kind == 3;
-                    if (fair && lying < measure::kSpines) Add(at, 0.75f, 0.f, measure::kSpineLife, 3);
+                    for (const Zone& z : g_zones) lying += z.kind == 3 && !z.theirs;
+                    if (fair && lying < measure::kSpines) { Add(at, 0.75f, 0.f, measure::kSpineLife, 3); Share(lie, e.elem); }
                 }
             } else if (role == Role::Flyer) {
                 bool diving = false;
@@ -675,6 +746,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                 if (room && a->wait <= 0.f && hd < 6.f && up > 2.5f && up < 18.f && (Sees(at, { feet.x, feet.y + 1.0f, feet.z }) || (a->wait = 1.f, false))) {
                     a->wait = 8.f + 4.f * Chance();
                     Add(feet, 1.4f, 1.3f, 1.3f + kLanded, 4);
+                    Share(lie, e.elem);
                     creature_ai::StartSpecial(e.elem, 0.f, 1.6f);
                     // Turn the raven to face its drop point and show a matching overhead tell mark.
                     const float y = shooter::enemy::RavenYaw({ feet.x - at.x, 0.f, feet.z - at.z });
@@ -719,6 +791,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                     Mark(*a, .7f, false, 2.4f);
                     g_rolls.push_back({ { e.pos.x + dx * 1.2f, e.pos.y, e.pos.z + dz * 1.2f }, dx, dz, 24.f, 0.f });
                     g_rolls.back().wait = measure::kRollWarn;
+                    herd::Tell(herd::kRoll, e.elem, &g_rolls.back().at.x, dx, dz, 24.f, measure::kRollWarn);
                     ++large;
                     game::SpawnPresentSparkle({ at.x, at.y + 1.2f, at.z }, 0);
                     game::PlaySound("Shoot_01", &at, 1.0f);
@@ -743,6 +816,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                     a->other = true;
                     a->wait = 8.f + 4.f * Chance();
                     Add(feet, 2.3f, 1.4f, 1.4f + kLanded, 0);
+                    Share(lie, e.elem);
                     Mark(*a, 1.1f, true, yeti ? 2.4f : 2.2f);
                     creature_ai::StartSpecial(e.elem, 0.f, 1.7f);
                     ++large;
@@ -754,7 +828,7 @@ void Frame(bool newLevel, bool paused, double dtReal) {
                 const bool air = creature_ai::Airborne(e.elem);
                 if (fair && a->air && !air && hd < 8.f && creature_ai::Free()) {
                     creature_ai::StartSpecial(e.elem, 0.f, measure::kLandWarn + measure::kLandReach / measure::kSlamSpeed);   // v121: a turn as any other: it strikes when the ring is out
-                    Add(at, measure::kLandReach, measure::kLandWarn, 1.5f, 2, measure::kSlamSpeed); game::PlaySound("Jumper_Action", &at, 0.6f); }
+                    Add(at, measure::kLandReach, measure::kLandWarn, 1.5f, 2, measure::kSlamSpeed); Share(lie, e.elem); game::PlaySound("Jumper_Action", &at, 0.6f); }
                 a->air = air;
             }
             return true;

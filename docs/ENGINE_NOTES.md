@@ -263,6 +263,14 @@ place every hazard and moving piece.
 - After a fall 0x453EC1 puts every element that isn't taken back to its start (0x42EC40). The whole level is put back by 0x453410, called at 0x42257F (after a
   game over) and 0x42289F (the same level again): `game::LevelRuns` counts those.
 
+## Creatures on their paths (v123)
+- Type +0x54: 9 goes from field to field (at each one to the neighbour within 4 m that its yaw +0x5C points at best), 13 along a list of points (+0x68), 16 stands and throws at
+  the player in range (+0x11C; timers +0x70, +0x74), 18 is 13 but slides (speed type+0x120, clip 2) while the player is in line with it. 12 with animations: ravens, and the trolls and
+  snowmen that stand or glide.
+- They go by (to - from) x speed and snap onto the next point; only on the very same numbers do they take the one after it, and their speed from the type again. The rest of a picture
+  is lost there: some 4 ms at each point, so two games run apart by 0.1 s in about a minute.
+- After a fall 0x42EC40 puts each one that isn't beaten back to its start, with the yaw +0x94.
+
 ## Moving boards (v9.2, v42)
 Swings (`CCTBehaviour RideOn`, kinematic pendulums), movers and rotating trunks are dynamic actors (concrete
 type 5). PhysX's ride (Controller::move 0x56AE90 calls 0x56A8D0) carries a standing controller by the motion

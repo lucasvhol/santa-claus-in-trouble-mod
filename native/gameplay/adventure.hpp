@@ -19,6 +19,8 @@ bool Absorb(uint8_t* elem, const game::Vec3& feet, const game::Vec3& source, boo
 // A creature was hit, in any mode: true = defeated (the caller marks it), false = it is stunned and stays. How many
 // hits it takes: brain::Hits (creature_brain.hpp).
 bool Strike(uint8_t* elem, const game::Vec3& at, int damage, bool twice = false, bool stuns = true);
+int Worth(int damage, bool twice);          // v123: how many hits that is, without hearts
+bool Count(uint8_t* elem, int hits, bool stuns);   // v123: the partner's Santa hit it. True: that was its last
 void Stun(uint8_t* elem, double seconds);   // v17.2: it can't hurt Santa for a moment
 bool Stunned(uint8_t* elem);
 void HitsLeft(uint8_t* elem, int& left, int& total);

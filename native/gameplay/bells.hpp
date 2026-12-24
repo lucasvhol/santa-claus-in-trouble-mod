@@ -14,6 +14,7 @@ std::vector<int> Pick(int presents);        // which of so many presents hide a 
 bool On();
 void Frame(bool newLevel);                  // game thread, in a level
 void Leave();
+inline bool endless = false;                // developer check: a hit rings a bell and costs none
 bool Absorb();                              // a hit: true = a bell took it, or he is still safe from the last one
 
 struct View { bool show = false; int bells = 0, left = 0; float rang = 100.f, found = 100.f; };   // left: still hidden here; s since a hit, since one was found

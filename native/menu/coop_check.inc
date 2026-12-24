@@ -8,6 +8,118 @@ constexpr int kCheckRestart = int(book::kPause0) + int(book::kRestart);
 #else
 constexpr int kCheckRestart = int(front::kPause0) + int(front::kRestart);
 #endif
+// "coop <chapter> <level> herd [nosy|naughty]" (v123): the creatures. The leader sets how they are, the partner's own settings say something else. By the
+// time since both are in the level: 5 s the partner is put before a walker, 17 s the leader before another, 29 s both before a third, 41 s the partner
+// before the first again and the leader beside them, swinging the sack. Four times a second where every creature is (build/herd_log.py).
+// "fight": both stand in front of the same creature for 17 s each time (366, 368, one that throws) and lose nothing; the leader swings.
+bool HerdSteps(double t, bool leads, int how, bool fight) {
+    namespace hd = gameplay::herd;
+    static double sample = 0;
+    static int step = 0;
+    static float death = -1.f;
+    const auto say = [&](const char* what, const std::string& more) { Log("%s", ("check: " + std::string(what) + " " + std::to_string(Now()) + " " + more).c_str()); };
+    if (Now() - sample > 0.25) {
+        sample = Now();
+        std::istringstream all(hd::Sample());
+        std::string part;
+        for (std::string w; all >> w;) { if (part.size() + w.size() > 150) { say("herd", part); part.clear(); } part += (part.empty() ? "" : " ") + w; }
+        say("herd", part);
+    }
+    float d = -1.f;
+    if (const uint8_t* p = game::Player()) game::ReadF(p + game::kPlayerDeath, d);
+    if ((d >= 0.f) != (death >= 0.f)) say("-", d >= 0.f ? "he dies" : "he is back");
+    death = d;
+    auto& c = Cfg();
+#ifndef SCIT_DEFINITIVE_BUILD
+    if (step == 0) {
+        namespace ch = core::choices;
+        const int most = ch::At(ch::kCreatures).options - 1, mine = how == 2 ? most : how == 1 ? most - 1 : 0;
+        ch::Set(c, ch::kCreatures, leads ? mine : mine == 0 ? most : 0);
+        if (leads && how) c.creature_tough = fight ? 3 : 1;
+        if (fight) gameplay::bells::endless = true;
+        c.bells = 2;                         // (they live long enough to be hit, and to hit)
+        c.santa_sack = 2;
+    }
+#endif
+    if (step == 0) if (uint8_t* s = game::Session()) game::WriteI32(s + game::kSessLives, 40);
+    // "restart": the partner's creature is after him while the leader starts the level again; all of them are to stand at their start in both.
+    static const bool restart = [] { const char* all = std::getenv("SCIT_CHECK"); return all && std::strstr(all, "restart"); }();
+    const auto put = [&](size_t nth, float side, uint32_t kind = 0, float far_ = 3.6f) {   // before the nth walker with floor there; kind 1: one that throws
+        if (death >= 0.f) return;
+        void* self = game::SantaController();
+        std::vector<std::pair<uint32_t, game::Element>> all;
+        game::ForEachElement([&](const game::Element& e) {
+            uint32_t id = 0;
+            float range = 0.f;
+            game::ReadU32(e.type + game::kTypeId, id);
+            game::ReadF(e.type + game::kTypeRange, range);
+            if (kind ? game::IsCreatureType(e.type) && (kind == 1 ? e.behaviour == 16 && range > 1.f : id == kind && e.behaviour != 12) : (e.behaviour == 9 || e.behaviour == 13 || e.behaviour == 18) && game::IsCreatureType(e.type) && id != 366 && id != 367) all.push_back({ hd::IndexOf(e.elem), e });   // (not the giants)
+            return true;
+        });
+        std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        size_t good = 0;
+        for (const auto& [index, e] : all) {
+            if (e.flags & 3) { ++good; if (good > nth) { say("-", "that one is beaten already"); return; } continue; }
+            for (int k = 0; k < 24; ++k) {      // all round it, and nearer when there is no floor so far away
+                const float a = 0.785398f * float(k % 8) + side, out = far_ * (k < 8 ? 1.f : k < 16 ? 0.75f : 0.55f), x = e.pos.x + out * std::cos(a), z = e.pos.z + out * std::sin(a);
+                game::ray::Hit hit;
+                if (!self || game::ray::Cast(self, x, e.pos.y + 2.f, z, 0.f, -1.f, 0.f, kind == 1 ? 9.f : 3.2f, hit) != 1) continue;
+                if (good++ < nth) break;
+                game::Teleport({ x, e.pos.y + 2.f - hit.dist + 0.1f, z });
+                say("-", "put before creature #" + std::to_string(index));
+                return;
+            }
+        }
+        say("-", "NO SUCH CREATURE");
+    };
+    if (step == 0 && t > 2.0) {
+        const auto r = hd::Rules();
+        char b[160];
+        std::snprintf(b, sizeof b, "the creatures here: fights %d, fierce %d, own attacks %d, speed %.2f, tough %d, attackers %d", int(r.fights), int(r.fierce), int(hd::OwnAttacks()), double(r.speed), r.tough, r.attackers);
+        say("-", b);
+        step = 1;
+    }
+    if (fight && step >= 1) {
+        static const bool balls = std::strstr(std::getenv("SCIT_CHECK"), "throw") != nullptr;   // "throw": three that throw
+        static const uint32_t kinds[] = { balls ? 1u : 366u, balls ? 1u : 368u, 1u };
+        const auto nth = [&](int s) { return size_t(balls ? s : 0); };
+        const auto out = [&](int s) { return balls || s == 2 ? 9.f : 8.f; };
+        const int stage = (step - 1) / 2;
+        if (stage < 3) {
+            const double at = 4.0 + 17.0 * stage + (step % 2 ? 0.0 : 1.5);
+            if (t > at) { ++step; if (leads == (stage != 1) ? !(step % 2) : step % 2) put(nth(stage), step % 2 ? 0.7854f : 0.f, kinds[stage], out(stage)); }
+        }
+        // Who it is after steps back again and again: from near it only runs at them, and what it does from afar would never be seen.
+        static double again = 0.0;
+        const int now = (step - 1) / 2 - (step % 2 ? 1 : 0);
+        if (step >= 2 && now >= 0 && now < 3 && leads == (now != 1) && t > again) { if (again > 0.0) put(nth(now), 0.7854f * float(int(t) % 8), kinds[now], out(now)); again = t + 3.0; }
+        g_testPad = leads && t > 12.0 && std::fmod(t - 4.0, 17.0) > 8.0 && std::fmod(t, 0.9) < 0.12 ? XINPUT_GAMEPAD_X : 0;
+        static int pic = 0;
+        static const double when[] = { 8.0, 12.0, 17.0, 25.0, 29.0, 34.0, 42.0, 46.0, 1e9 };
+        if (t > when[pic]) { ++pic; tour::Request((leads ? L"h1-" : L"h2-") + std::to_wstring(int(t))); }
+        if (t < 55.0) return false;
+        Log("%s", "check: done");
+        g_testPad = -1;
+        return true;
+    }
+    if (step == 1 && t > 5.0) { step = 2; if (!leads) put(0, 0.f); }
+    if (step == 2 && t > 17.0) { step = 3; if (leads) put(1, 0.f); }
+    if (step == 3 && t > 29.0) { step = 4; put(2, leads ? 0.f : 3.14159f); }
+    if (step == 4 && t > (restart ? 42.5 : 41.0)) { step = 5; if (!leads) put(0, 0.f); }
+    if (step == 5 && t > 43.5) { step = 6; if (leads && !restart) put(0, 1.57f); }
+    static uint32_t runs = 0;
+    if (runs != game::LevelRuns()) { runs = game::LevelRuns(); say("-", "the level began again (" + std::to_string(runs) + ")"); }
+    if (restart && step == 6 && leads && t > 45.5) { step = 7; say("-", "Restart is pressed"); PressPause(kCheckRestart); }
+    if (restart) g_testPad = leads && t > 44.0 && t < 44.12 ? XINPUT_GAMEPAD_START : 0;
+    else g_testPad = leads && t > 43.6 && t < 53.0 && std::fmod(t, 0.9) < 0.12 ? XINPUT_GAMEPAD_X : 0;
+    static double shots[] = { 7.0, 9.0, 19.0, 21.0, 31.0, 46.0, 1e9 };
+    static int pics = 0;
+    if (t > shots[pics]) { ++pics; tour::Request((leads ? L"h1-" : L"h2-") + std::to_wstring(int(t))); }
+    if (t < 55.0) return false;
+    Log("%s", "check: done");
+    g_testPad = -1;
+    return true;
+}
 bool RunCoopCheck() {
     namespace co = gameplay::coop;
     namespace mv = gameplay::moving;
@@ -16,12 +128,13 @@ bool RunCoopCheck() {
     static uint32_t on = kScNone;
     static bool held = false, dead = false;
     static uint32_t runs = 0;
-    static bool late = false;
+    static bool late = false, fight = false;
+    static int herd = -1;                 // 0 as the game made them, 1 nosy, 2 naughty
     static int found = 0;
     if (state == 0) {
         const char* all = std::getenv("SCIT_CHECK");
         state = all && !std::strncmp(all, "coop", 4) ? 1 : -1;
-        if (state > 0) sscanf_s(all + 4, "%d %d", &chapter, &level), late = std::strstr(all, "late") != nullptr;
+        if (state > 0) sscanf_s(all + 4, "%d %d", &chapter, &level), late = std::strstr(all, "late") != nullptr, fight = std::strstr(all, "fight") != nullptr, herd = !std::strstr(all, "herd") ? -1 : std::strstr(all, "naughty") ? 2 : std::strstr(all, "nosy") ? 1 : 0;
         since = Now();
     }
     if (state < 0) return state == -2;
@@ -61,6 +174,7 @@ bool RunCoopCheck() {
         return true;
     }
     // Together in the level.
+    if (herd >= 0) { if (HerdSteps(t, leads, herd, fight)) state = -2; return true; }
     if (now - sample > 0.5) {
         sample = now;
         told("at", mv::Sample());

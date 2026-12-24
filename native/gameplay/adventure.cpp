@@ -5,6 +5,7 @@
 #include "diagnostics/logger.hpp"
 #include "gameplay/adventure_math.hpp"
 #include "gameplay/coop.hpp"
+#include "gameplay/herd.hpp"
 #include "gameplay/creature_brain.hpp"
 #include "gameplay/moves.hpp"
 
@@ -67,7 +68,7 @@ int HitsOf(const uint8_t* elem) {
     void* type = nullptr;
     uint32_t id = 0;
     if (!game::ReadPtr(elem + game::kElemType, type) || !type || !game::ReadU32(static_cast<uint8_t*>(type) + game::kTypeId, id)) return 1;
-    return brain::Hits(brain::KindOf(id), On(), core::ResolveCreatures(core::PluginMain::Instance().GetConfig(), coop::Active()).tough);
+    return brain::Hits(brain::KindOf(id), On(), herd::Rules().tough);
 }
 
 void Scan() {
@@ -106,10 +107,18 @@ bool Absorb(uint8_t* elem, const game::Vec3& feet, const game::Vec3&, bool dashi
     return true;
 }
 
+int Worth(int damage, bool twice) { return (damage >= 3 ? 2 : 1) * (twice ? 2 : 1); }
+bool Count(uint8_t* elem, int hits, bool stuns) {
+    Foe& f = g_foes[elem];
+    f.hits += hits;
+    if (f.hits >= HitsOf(elem)) { g_foes.erase(elem); return true; }
+    if (stuns) f.stunUntil = std::max(f.stunUntil, Now() + adv::kStun);
+    return false;
+}
 bool Strike(uint8_t* elem, const game::Vec3& at, int damage, bool twice, bool stuns) {
     Foe& f = g_foes[elem];
     const bool finish = twice && On() && core::Nightmare(core::PluginMain::Instance().GetConfig());   // v38: after a parry
-    f.hits += (On() ? damage : damage >= 3 ? 2 : 1) * (twice ? 2 : 1);   // outside Adventure one hit is one hit (a ground pound two)
+    f.hits += On() ? damage * (twice ? 2 : 1) : Worth(damage, twice);   // outside Adventure one hit is one hit (a ground pound two)
     if (finish) f.hits += HitsOf(elem) <= 3 ? 3 : damage;   // the small ones at once, x3 on the big ones
     const int total=HitsOf(elem);
     if(On()){

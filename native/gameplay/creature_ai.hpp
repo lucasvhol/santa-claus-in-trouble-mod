@@ -1,9 +1,13 @@
 #pragma once
 // v20: creatures that notice Santa, chase him and strike after a warning, and how fast all creatures are. The
-// decisions are in creature_brain.hpp. Game thread only. Off in online co-op: both players must see the same.
+// decisions are in creature_brain.hpp. Game thread only. Playing together (v123) each game thinks for those that are after its own player,
+// by the leader's rules, and shows the others' as puppets (herd.hpp): the questions below are answered for those too.
 #include <cstdint>
 #include <string>
 #include <vector>
+
+struct ScBeast;
+namespace scit::gameplay::herd { struct Path; }
 
 namespace scit::gameplay::creature_ai {
 
@@ -82,5 +86,13 @@ bool TakeOpen(uint8_t* elem);                        // that next hit: true once
 bool Dizzy(uint8_t* elem, float seconds);            // v26: its own snowball came back
 bool Perched();                                      // v49: Santa has long stood where none of them gets to: a snowball pushes him off
 void HurtSanta(uint8_t* elem);                       // it backs off for a moment
+// v123, for herd.cpp.
+bool Off(const uint8_t* elem);                       // off its path, after this player
+void Mine(std::vector<ScBeast>& out);                // those that are
+bool LetGo(uint8_t* elem, herd::Path& path);         // the partner's game has it now. True: it was off its path here, which goes on so
+void PlayRate(uint8_t* elem, const uint8_t* type, float k);   // x its walking animation at the pace creatures have now
+void PuppetCue(uint8_t* elem, uint32_t rises);       // what the partner's just began to do is heard here too
+void Struck(uint8_t* elem, int how, const float from[3], float seconds);   // the partner's Santa (at `from`) hit it (0), parried it (1), made it dizzy (2)
+void OthersTurn(float over);                         // something of the partner's creatures is coming at him too: over s
 
 } // namespace scit::gameplay::creature_ai
