@@ -382,13 +382,14 @@ void FillPausePage(bo::View& p) {
     auto& c = Cfg();
     int set = 0, ch = 0, l = 0;
     const bool known = LevelHere(set, ch, l), together = gameplay::coop::Active();
+    const std::string mate = Capital(gameplay::coop::PartnerName().empty() ? std::string("your friend") : gameplay::coop::PartnerName());
     p.title = "Paused";
     p.garden = GardenNow();
     if (p.focus != bo::kPause0 + bo::kLeave) g_leaveAsk = false;
     static const char* const names[bo::kPauseButtons] = { "Resume", "Back to Checkpoint", "Restart Level", "Settings", "Leave Level" };
     for (int i = 0; i < bo::kPauseButtons; ++i) { f.button[i] = names[i]; f.off[i] = false; }
     if (g_leaveAsk) f.button[bo::kLeave] = "Press Again to Leave";
-    f.off[bo::kCheckpoint] = together;
+    if (together) { f.button[bo::kCheckpoint] = "Go to " + mate; f.off[bo::kCheckpoint] = !gameplay::coop::CanGoToPartner(); }
     f.card = {};
     Won w;
     if (known) {
@@ -408,9 +409,23 @@ void FillPausePage(bo::View& p) {
     static const char* const speed[4] = { "Default speed", "Sport speed", "Turbo speed", "Nitro speed" };
     const int s = c.santa_speed >= 1.495f ? 3 : c.santa_speed >= 1.295f ? 2 : c.santa_speed >= 1.145f ? 1 : 0;
     f.setup = Utf8(kLookNames[core::presets::GraphicsNow(c)]) + " \xC2\xB7 " + camera[CameraNow(c)] + " \xC2\xB7 " + speed[s];
+    f.setupTitle = "Your Setup";
+    if (together) {                        // the friend, and the page where the two of them are
+        const bool lead = gameplay::coop::Leading();
+        f.setupTitle = "Playing Together";
+        f.setup = "With " + mate + (lead ? " \xC2\xB7 You lead" : " \xC2\xB7 They lead") + ((lead ? c.coop_style == 1 : gameplay::coop::TeamNow().rules.team != 0) ? " \xC2\xB7 Team" : " \xC2\xB7 Free");
+    }
     const int b = p.focus - bo::kPause0;
-    f.hint = b == bo::kCheckpoint ? "Costs a life, as a fall does." : b == bo::kRestart ? "Begins this level again." : b == bo::kLeave ? "What you found in this level is lost."
+    f.hint = b == bo::kCheckpoint && together ? "Takes you to where they are in this level." : b == bo::kRestart && together ? "Begins this level again, for both of you." : b == bo::kCheckpoint ? "Costs a life, as a fall does." : b == bo::kRestart ? "Begins this level again." : b == bo::kLeave ? "What you found in this level is lost."
            : p.pad ? "A: choose     B: back to the game     Hold Y: see the level" : "Enter: choose     Esc: back to the game     Hold Tab: see the level";
+}
+bool g_shotPage = false;                   // the developer's picture, where there is no game
+void FillTogetherPage(bo::View& p) {
+    const TogetherIs now = g_shotPage ? TogetherShot() : TogetherNow();
+    p.title = "Play Together";
+    p.garden = false;
+    FillTogether(p.team, p.focus, now);
+    if (!tg::Has(p.team, p.focus)) { p.focus = tg::First(p.team); FillTogether(p.team, p.focus, now); }   // it is not there any more
 }
 void FillFlow() {
     bo::View& p = g_book;
@@ -424,6 +439,7 @@ void FillFlow() {
     case bo::kGo: FillGoPage(p); break;
     case bo::kAdd: FillAddPage(p); if (p.flow.closing) p.flow.hint = p.pad ? "A: close the game" : "Enter: close the game"; break;
     case bo::kPaused: FillPausePage(p); break;
+    case bo::kTogether: FillTogetherPage(p); break;
     }
 }
 
@@ -458,6 +474,29 @@ void ShowGo(int level) {
     g_lastChapter[CardOf(Cfg().chapter_levels)] = g_chosen;
     ShowScreen(bo::kGo, bo::kStart);
 }
+// ---- Play Together ----
+bool OpenTogether() {                      // over Settings and the pause menu too
+    if (!OpenFrame()) return false;
+    if (g_book.screen == bo::kSettings) { audio::music::EndPreview(); if (gopt::Changed()) gopt::g_apply = true; ApplyDisplayNow(); }
+    ShowScreen(bo::kTogether, tg::First({}));
+    BookFocus(tg::First(g_book.team), false);
+    return true;
+}
+void BackFromTogether() {
+    if (!g_bookPause) { CloseBook(true); return; }
+    core::PluginMain::Instance().SaveConfig();
+    ShowScreen(bo::kPaused, bo::kSetup);
+}
+void PressTogetherAt(int f, int part) {
+    if (f == tg::kBack) { PlayMenuSound(0); BackFromTogether(); }
+    else if (f == tg::kLeave) { PlayMenuSound(0); gameplay::coop::Leave(); if (g_bookPause) BackFromTogether(); else FillBook(); }
+    else if (f == tg::kGo) switch (PressTogether()) {
+        case TogetherGo::Choose: OpenGames(); break;
+        case TogetherGo::Partner: case TogetherGo::Resume: if (g_bookPause) { BackFromTogether(); ResumeGame(); } else CloseBook(true); break;
+        default: FillBook();
+        }
+    else if (ChangeTogether(g_book.team, f, 1, part)) BookChanged(false);
+}
 void FlowBack() {
     if (g_book.flow.closing) { PlayMenuSound(4); return; }
     PlayMenuSound(0);
@@ -466,14 +505,15 @@ void FlowBack() {
     case bo::kLevels: ShowGames(); break;
     case bo::kPaused: ResumeGame(); break;
     case bo::kGames:
-        CloseBook(true);
-        if (gameplay::coop::Active() && Open(false)) OpenLobby();
+        if (gameplay::coop::Active()) OpenTogether(); else CloseBook(true);   // back to the friend
         break;
+    case bo::kTogether: BackFromTogether(); break;
     default: CloseBook(true);
     }
 }
 // A choice of Before You Go. part: the one clicked on, or half of the hero's square; -1: the keys, dir.
 bool FlowChange(int f, int dir, int part) {
+    if (g_book.screen == bo::kTogether) { if (!ChangeTogether(g_book.team, f, dir, part)) return false; BookChanged(false); return true; }
     if (g_book.screen != bo::kGo) return false;
     if (f == bo::kHero) {
         if (!g_book.heroes) return false;
@@ -495,12 +535,13 @@ bool FlowChange(int f, int dir, int part) {
 }
 void PressPause(int f) {
     const int b = f - bo::kPause0;
+    if (f == bo::kSetup && gameplay::coop::Active()) { PlayMenuSound(0); OpenTogether(); return; }
     if (f == bo::kSetup) { PlayMenuSound(0); OpenBook(kSecGameplay); return; }
     if (b < 0 || b >= bo::kPauseButtons || g_book.flow.off[b]) { PlayMenuSound(4); return; }
     PlayMenuSound(0);
     switch (b) {
     case bo::kResume: ResumeGame(); break;
-    case bo::kCheckpoint: gameplay::pit::FallNow(); ResumeGame(); break;
+    case bo::kCheckpoint: if (gameplay::coop::Active()) gameplay::coop::GoToPartner(); else gameplay::pit::FallNow(); ResumeGame(); break;
     case bo::kRestart: LeavePause(); RequestRestartLevel(); break;
     case bo::kPauseSettings: OpenBook(); break;
     case bo::kLeave:
@@ -513,6 +554,7 @@ void PressPause(int f) {
 }
 void FlowPress(int f, int part) {
     if (g_book.screen == bo::kPaused) { PressPause(f); return; }
+    if (g_book.screen == bo::kTogether) { PressTogetherAt(f, part); return; }
     if (f == bo::kBack) { FlowBack(); return; }
     if (FlowChange(f, 1, part)) return;
     if (g_book.screen == bo::kGames && f >= bo::kGame0 && f < bo::kGame0 + int(g_book.flow.game.size())) {
@@ -531,7 +573,8 @@ void FlowPress(int f, int part) {
         PlayMenuSound(0);
         Log("%s", "Before You Go: all default");
         BookChanged(false);
-    } else if (f == bo::kStart && g_book.screen == bo::kGo) StartHere(Cfg().chapter_levels, g_chosen, g_level);
+    } else if (f == bo::kStart && g_book.screen == bo::kGo && gameplay::coop::Active() && !gameplay::coop::Leading()) { PlayMenuSound(4); OpenTogether(); }   // the friend picks the levels
+    else if (f == bo::kStart && g_book.screen == bo::kGo) StartHere(Cfg().chapter_levels, g_chosen, g_level);
     else if (f == bo::kStart && g_book.flow.closing) { PlayMenuSound(0); CloseBook(true); Later(5, 0); }   // the main menu's Quit
     else if (g_book.screen == bo::kAdd && f >= bo::kOld0 && f < bo::kOld0 + 3) StartAdding(f - bo::kOld0);
 }
@@ -578,12 +621,12 @@ bool FlowCommand(int cmd) {                // the main menu's own commands. True
     case kCmdNewGame: return OpenGames();
     case kCmdExtras: case kCmdExtrasBack: ShowExtras(cmd == kCmdExtras); return true;
     case kCmdAddGames: if (OpenFrame()) ShowScreen(bo::kAdd, g_add.ready ? int(bo::kStart) : int(bo::kOld0)); return true;
-    case kCmdGoOn: { int set = 0, c = 0, l = 0; LastLevel(set, c, l); StartHere(set, c, l); return true; }
+    case kCmdGoOn: if (gameplay::coop::Active() && !gameplay::coop::Leading()) return OpenTogether(); else { int set = 0, c = 0, l = 0; LastLevel(set, c, l); StartHere(set, c, l); return true; }
     }
     return false;
 }
 
-// Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=flow<1 games, 2 levels, 3 before you go, 4 add, 5 paused>-<the focus's number>, SCIT_UI_SET the
+// Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=flow<1 games, 2 levels, 3 before you go, 4 add, 5 paused, 7 play together (SCIT_UI_TOGETHER)>-<the focus's number>, SCIT_UI_SET the
 // game (0 HD, 7, 8, 6 Rosso), SCIT_UI_CH the chapter, SCIT_UI_ADD how far an import is (101: ready).
 bool FlowPreview(const std::string& which) {
     if (which.rfind("flow", 0) || which.size() < 7) return false;
@@ -594,7 +637,8 @@ bool FlowPreview(const std::string& which) {
     g_level = 1;
     v.pad = number("SCIT_UI_PAD", 1) != 0;
     v.open = true;
-    v.screen = std::clamp(which[4] - '0', 1, 5);
+    v.screen = which[4] == '7' ? int(bo::kTogether) : std::clamp(which[4] - '0', 1, 5);
+    g_shotPage = true;
     v.focus = atoi(which.c_str() + 6);
     if (const int far_ = number("SCIT_UI_ADD", -1); far_ >= 0) {
         g_add.which = 0; g_add.percent = far_; g_add.ready = far_ > 100;

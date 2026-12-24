@@ -1265,6 +1265,7 @@ CollisionFlags* __fastcall HookMove(void* self, void* edx, CollisionFlags* ret, 
     }
     g_prevGround = ground;
     if (g_dodge && ((ground && g_dodgeT > 0.08f) || g_dodgeT > 1.2f)) { g_dodge = 0; SetVy(-1.f); }
+    coop::WatchPartner(self);   // v124
     if (ground && !board && haveFeet) pit::GroundStep(self, feet);   // v17.1
     {   // v22.1: the floor under each boot
         game::Vec3 at{};

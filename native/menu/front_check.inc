@@ -272,7 +272,16 @@ void RunFrontCheck() {
         }
         if (step == 5) { if (t < 0.6) return; HookDeskCommand(game::Desk(), nullptr, 0, kCmdExtras, 0); step = 6; since = now; return; }
         if (step == 6) { if (t < 0.9) return; shot(L"extras"); step = 7; since = now; return; }
-        if (step == 7) { HookDeskCommand(game::Desk(), nullptr, 0, kCmdExtrasBack, 0); OpenSettings(0); say(g_front == fr::kSettings ? "Settings" : "SETTINGS NOT OPEN"); step = 8; since = now; return; }
+        if (step == 7) {   // Play Together, alone: down to the last item and out by B
+            HookDeskCommand(game::Desk(), nullptr, 0, kCmdExtrasBack, 0);
+            HookDeskCommand(game::Desk(), nullptr, 0, kCmdCoopMain, 0);
+            say(g_front == fr::kTogether ? "Play Together, the button: " + g_view3.team.go : std::string("PLAY TOGETHER NOT OPEN"));
+            step = 11; since = now;
+            return;
+        }
+        if (step == 11) { if (t < 0.9) return; shot(L"together"); step = 12; since = now; return; }
+        if (step == 12) { g_testPad = held(0.3, XINPUT_GAMEPAD_B); if (t < 1.2) return; say(g_front ? "PLAY TOGETHER STILL OPEN" : "back in the main menu"); step = 13; return; }
+        if (step == 13) { OpenSettings(0); say(g_front == fr::kSettings ? "Settings" : "SETTINGS NOT OPEN"); step = 8; since = now; return; }
         if (step == 8) {
             if (t < 0.8) return;
             shot(L"settings" + std::to_wstring(cat));

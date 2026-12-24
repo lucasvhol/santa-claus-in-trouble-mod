@@ -1,5 +1,6 @@
 // The Definitive edition's screens round a level (menu/definitive_flow.hpp): Choose a Game, Levels, Before You Go, Add Your Old Games and the pause
 // menu. Included in OverlayRenderer::DrawBook, whose frame, letters and buttons they share.
+    if (v.screen == bo::kTogether) { DrawTogether(device, v.team, v.focus, v.part, cfg, u, fit.x, fit.y); return; }
     if (v.screen) {
         const bo::Flow& f = v.flow;
         const auto words = [&](float px, float x, float cy, const std::string& s, D3DCOLOR c) {   // readable on a picture
@@ -297,8 +298,8 @@
             if (on) edge(place(bo::kSetupBox), true, 14.f * u);
             const auto b = paper(bo::kSetupBox);
             const float x = b.x + 24.f * u, cy = b.y + 34.f * u, right = b.x + b.w - 26.f * u;
-            left(27.f * u, x, cy, "Your Setup", kRed);
-            left(24.f * u, right - 24.f * u - wide(24.f * u, "Change"), cy, "Change", kRed);
+            left(27.f * u, x, cy, f.setupTitle, kRed);
+            left(24.f * u, right - 24.f * u - wide(24.f * u, f.setupDo), cy, f.setupDo, kRed);
             arrow(right - 7.f * u, cy, true, kRed, 9.f);
             left(shrink(23.f * u, b.w - 48.f * u, f.setup), x, b.y + 80.f * u, f.setup, kInk);
         }

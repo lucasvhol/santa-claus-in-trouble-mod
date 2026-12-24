@@ -1,7 +1,8 @@
 #pragma once
-// The way into a level: Which Levels, Chapter and level, Before You Go; and Settings and the pause menu. The overlay draws these screens whole (overlay/overlay_front.inc) and
+// The way into a level: Which Levels, Chapter and level, Before You Go; and Settings, Play Together and the pause menu. The overlay draws these screens whole (overlay/overlay_front.inc) and
 // menu/front.inc handles their keys, pad and mouse; the game's own menu waits behind, switched off. Everything here is plain data and
 // arithmetic, on a page of 1920 x 1080 that is scaled to the screen.
+#include "menu/together.hpp"
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -14,7 +15,7 @@ constexpr Box kPanel{ 180.f, 60.f, 1560.f, 960.f };
 constexpr float kBorder = 82.f;
 constexpr Box In(float x, float y, float w, float h) { return { kPanel.x + kBorder + x, kPanel.y + kBorder + y, w, h }; }   // inside the frame: 1396 x 796
 
-enum Screen { kNone, kSets, kLevels, kGo, kSettings, kPause };
+enum Screen { kNone, kSets, kLevels, kGo, kSettings, kPause, kTogether };   // kTogether: together.hpp has its places and its own numbers for the focus
 constexpr int kSetMost = 9, kGroupMost = 3, kChapterMost = 7, kLevelMost = 4, kChoiceRows = 4;
 // What can have the focus.
 enum Id { kNobody = -1, kSet0 = 0, kChapter0 = 100, kLevel0 = 200, kChoice0 = 300, kGraphics = 310, kBack = 311, kOriginal = 312, kStart = 313, kCam = 315, kFootBack = 320, kOrder = 321, kPause0 = 330, kHow = 340, kCat0 = 400, kRow0 = 500 };
@@ -91,6 +92,11 @@ struct View {
     struct Colour { int found = 0, total = 0; } colour[3];                       // the presents: purple, yellow, coloured
     std::string button[kPauseButtons], how[2], hint;
     bool off[kPauseButtons]{};
+    std::string howTitle = "How You Play", howDo = "Change";
+    // Playing together
+    together::View team;
+    std::string mate;                  // the friend's name while they are there: a sign on the way into a level
+    int mateDye = 1;                   // and the colour they are in
 };
 
 // Which levels: the sets stand in groups, each under its name; five of a group are three and two. What is installed fills the page.
@@ -171,6 +177,7 @@ inline Box RailBox(const View& v, int i) { const Box b = ValueBox(v, i); return 
 // The item at a point of the page, and which part of it.
 inline int At(const View& v, float x, float y, int& part) {
     part = -1;
+    if (v.screen == kTogether) return together::At(v.team, x, y, part);
     if (v.screen == kSets) {
         const SetPlaces p = PlaceSets(v);
         for (int i = 0; i < v.sets; ++i) if (p.box[i].Has(x, y)) return kSet0 + i;
@@ -220,6 +227,7 @@ inline int At(const View& v, float x, float y, int& part) {
 
 // One step of the arrows, the d-pad or the stick. Left and right on a choice (and on his look) change it and do not move: the same item comes back.
 inline int Step(const View& v, int f, int dx, int dy) {
+    if (v.screen == kTogether) return together::Step(v.team, f, dx, dy);
     if (v.screen == kSets) {
         if (f < kSet0 || f >= kSet0 + v.sets) return kSet0;
         const SetPlaces p = PlaceSets(v);

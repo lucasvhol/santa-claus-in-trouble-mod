@@ -2032,14 +2032,14 @@ int g_buttonSet = 0;           // which of the two places they stand at
 // v91: a page that scrolls (Page::scrolls) shows its rows from g_scroll on in the eight places.
 int g_scroll = 0;
 bool Scrolls() { return g_view == View::Page && Pages()[size_t(g_page)].scrolls; }
-bool PlayPage(); bool LobbyPage(); void OpenLobby(); extern bool g_lobbyFromMain;
+bool PlayPage();
 extern int g_chosen, g_level;
 std::wstring ChapterName(int set, int ch);
 std::wstring LevelName(int set, int ch, int l);
 void PickStory(PlayDraw& d, int f); void OpenPreviewPlay();
 bool PlayViews();
 bool CastPage();
-int RowShift() { return PlayPage() || LobbyPage() ? kPlayRow : CastPage() ? kCastRow : 0; }   // the Definitive edition's Play and Characters: the settings stand below the cards
+int RowShift() { return PlayPage() ? kPlayRow : CastPage() ? kCastRow : 0; }   // the Definitive edition's Play and Characters: the settings stand below the cards
 Row* ShownAt(int place) {
     const int i = g_scroll + place - RowShift();
     return place >= 0 && place < kNativeRows && i >= 0 && i < int(g_shown.size()) ? g_shown[size_t(i)] : nullptr;
@@ -2445,7 +2445,6 @@ void SetNote() {
 
 void RefreshGames();
 void FillPick();
-void FillLobby();
 void RefreshCast();
 int CastAt();
 void RefreshLevels();
@@ -2456,9 +2455,8 @@ void Refresh() {
     if (g_view == View::Games) { RefreshGames(); return; }
     const int shift = RowShift();
     if (core::kDefinitive) {
-        for (int i = kCard0; i < kElems; ++i) ShowElem(i, i == kFramePlay ? LobbyPage() : i == kGo ? PlayPage() || LobbyPage() : i >= kPick0 ? PlayPage() : i >= kCast0 && CastPage());
+        for (int i = kCard0; i < kElems; ++i) ShowElem(i, i == kGo ? PlayPage() : i >= kPick0 ? PlayPage() : i >= kCast0 && CastPage());
         if (PlayPage()) FillPick();
-        if (LobbyPage()) FillLobby();
         if (CastPage()) RefreshCast();
     }
     const bool hub = IsList(), sets = g_view == View::Sets;
@@ -2536,7 +2534,7 @@ void Refresh() {
             if (on) { SetText(kBtn0 + i, LabelOf(*g_buttons[size_t(k)])); if (!moreBelow) order.push_back(kBtn0 + i); }
         }
     if (!moreBelow) order.push_back(kBack);
-    if (PlayPage() || LobbyPage()) order.push_back(kGo);
+    if (PlayPage()) order.push_back(kGo);
     if (const std::wstring* s = GameString(sets || PickingLevel() ? kStrCancel : kStrConfirm)) SetText(kBack, *s);
     if (PlayPage()) { SetText(kBack, L"Back"); SetText(kTitle, ChapterName(Cfg().chapter_levels, g_chosen) + L": " + LevelName(Cfg().chapter_levels, g_chosen, g_level)); }
     ShowElem(kTitle, !sets && !PickingLevel());
@@ -2554,7 +2552,7 @@ void Refresh() {
 
 std::wstring PlayHelp(int f);
 std::wstring HelpText(int f) {
-    if (g_view == View::Levels || g_view == View::Games || ((PlayPage() || CastPage() || LobbyPage()) && f >= kCard0)) return PlayHelp(f);
+    if (g_view == View::Levels || g_view == View::Games || ((PlayPage() || CastPage()) && f >= kCard0)) return PlayHelp(f);
     if (g_view == View::Sets) return f >= kSet0 && f < kSet0 + kLevelSets ? SetInfo(LevelSet(f - kSet0)) : L"";
     if (IsList()) {
         const int i = f - ListBase();
@@ -3217,15 +3215,15 @@ bool Open(bool fromPause, bool sets = false) {   // sets: "Choose your levels" i
     OneMixer();
     branch=Branch::Root; ShowHub(0);return true;
 }
-// ---- co-op: from the lobby on to a level ----
+// ---- co-op ----
+bool OpenTogether();                       // its page in the frame of the edition's other screens (front.inc, definitive_flow.inc)
 bool CanChooseForBoth() { return gameplay::coop::Active() && gameplay::coop::Leading() && !game::InLevel(); }
 void CoopChoose() {
     if (!CanChooseForBoth()) return;
     if (core::kDefinitive) { Close(true); OpenGames(); }
-    else if (FrontMode()) { Close(true); OpenFront(front::kSets); }
     else ShowPageButton(kNewGameGroup, L"Start");
 }
-// A friend has joined: whoever is in the main menu sees the lobby, whichever way they came together.
+// A friend has joined: whoever is in the main menu sees the page with the two of them, whichever way they came together.
 void CoopTick() {
     static bool was = false, due = false;
     static double seen = 0;
@@ -3237,11 +3235,8 @@ void CoopTick() {
         if (!seen) seen = Now();
         if (Now() - seen < 0.6) return;   // the main menu has just come up
         due = false;
-        if (g_front) CloseFront(true);
-        if (g_bookOpen) CloseBook(true);
-        if (!Open(false)) return;
-        if (core::kDefinitive) OpenLobby();
-        else { g_coopFromFirst = true; OpenGroup(kCoopGroup); }
+        if (core::kDefinitive || FrontMode()) { if (g_open) Close(true); OpenTogether(); }
+        else if (Open(false)) { g_coopFromFirst = true; OpenGroup(kCoopGroup); }
     }
 }
 // v41: a set was chosen: the game's own New Game window opens with its chapters.
@@ -3348,8 +3343,7 @@ void PickSlotAct(int i) {
 // before it. The first page and the choice of levels close.
 void GoBack() {
     if(g_view==View::Levels){OpenPlay();PlayMenuSound(0);return;}
-    if(g_view==View::Games){if(g_lobbyFromMain && gameplay::coop::Active()){OpenLobby();PlayMenuSound(0);}else Close(true);return;}
-    if(LobbyPage() && g_lobbyFromMain){Close(true);return;}
+    if(g_view==View::Games){Close(true);return;}
     if(PlayPage()){BackToLevels();PlayMenuSound(0);return;}
     if(g_view==View::Stage){ShowList(View::Chapter,g_playChapter);return;}
     if(g_view==View::Chapter){ShowList(View::Campaign,SetRowOf(g_playSet));return;}
@@ -3373,7 +3367,6 @@ void GoBack() {
     if (g_view == View::Hub) ShowPageButton(g_hubFrom, g_hubFrom == kNewGameGroup ? L"Customise" : L"All settings");
     else if (g_view == View::Slots) ShowPageButton(g_listFrom, L"My styles");
     else if (g_view == View::SlotAct) ShowList(View::Slots, g_slot);
-    else if (g_cat == kCoopGroup && g_coopFromFirst && FrontMode()) { Close(true); return; }   // its button is in the main menu
     else if (g_cat == kCoopGroup && g_coopFromFirst) ShowFirst(L"Co-op");
     else if (core::BlizzardOnly(Cfg())) ShowFirst(Categories()[size_t(g_cat)].name);   // v64: it has no list, its first page has the buttons
     else {
@@ -3439,8 +3432,7 @@ bool __fastcall HookDeskCommand(void* desk, void* edx, int a, int cmd, int param
         if (g_available) Open(cmd == kCmdModOptionsPause);
         return true;
     }
-    if (core::kDefinitive && cmd == kCmdCoopMain) { if (g_available && Open(false)) OpenLobby(); return true; }
-    if (FrontMode() && cmd == kCmdCoopMain) { if (g_available && Open(false)) { g_coopFromFirst = true; OpenGroup(kCoopGroup); } return true; }
+    if (core::kDefinitive && cmd == kCmdCoopMain) { OpenTogether(); return true; }
     if (cmd == kCmdPlayLevel) gameplay::heroes::Asked(param >> 8);
     if (cmd == 9 && (core::kDefinitive || !gameplay::coop::Active())) { NextAgainChapter(); NextRossoChapter(); NextCutChapter(); }
     if (core::kDefinitive && cmd == 0x45 && g_available) { if (Open(false)) OpenGroup(0); return true; }   // Characters
@@ -3577,6 +3569,7 @@ void TrackInput() {
     else if (mouse || key) g_usingPad = false;
 }
 
+#include "menu/together.inc"
 // Each edition has its own way into a level, Settings and pause page; the other one's are not in the DLL.
 #ifdef SCIT_DEFINITIVE_BUILD
 #include "menu/definitive_front.inc"
@@ -4267,7 +4260,7 @@ void RunDefinitiveCheck() {}
 
 void RunTour() {
     RossoTexts();
-    if (RunCoopCheck()) {}
+    if (RunCoopCheck() || RunNearCheck()) {}
     else if (core::kDefinitive) RunDefinitiveCheck();
 #ifndef SCIT_DEFINITIVE_BUILD
     else if (FrontMode()) RunFrontCheck();
@@ -4442,22 +4435,15 @@ bool ListWidgets(ListDraw& d) {
 }
 
 // Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=cast<0-4>, games<0-3>, levels<0-3> (of the third game's number in the
-// order of the banners) or start<0-4>, the one with the focus; lobby<0-2>.
+// order of the banners) or start<0-4>, the one with the focus.
 bool PlayPreview(PlayDraw& d) {
     static const std::string which = [] { char b[32]{}; GetEnvironmentVariableA("SCIT_UI_PREVIEW", b, sizeof b); return std::string(b); }();
-    if (which.rfind("cast", 0) && which.rfind("games", 0) && which.rfind("levels", 0) && which.rfind("start", 0) && which.rfind("lobby", 0)) return false;
+    if (which.rfind("cast", 0) && which.rfind("games", 0) && which.rfind("levels", 0) && which.rfind("start", 0)) return false;
     static PlayDraw s_shown;
     if (!s_shown.screen) {
         const int f = which.back() - '0', set = Cfg().chapter_levels;
         if (which[0] == 'c') { RefreshCast(); if (f >= 0 && f < kCast) g_play.cast[f].focused = true; }
         else if (which[0] == 'g') { FillGames(); for (int i = 0; i < kCards; ++i) { auto& k = g_play.card[i]; k.focused = i == f; k.here = true; k.done = 3 * i; k.line = "3 of 20 levels finished"; } }
-        else if (which[1] == 'o') {   // lobby0 alone, 1 together and leading, 2 together and waiting
-            FillLobby();
-            g_play.seat[0].name = "Nicholas";
-            if (f) { g_play.seat[1] = { "Rosalind", f == 1 ? "Ready" : "Leads: picks the level", 3, f == 2 }; g_play.seat[0].lead = f == 1; g_play.seat[0].line = f == 1 ? "You lead: you pick the level" : "Ready"; }
-            else { g_play.seat[0].line = "Ready"; g_play.seat[1] = { "Nobody yet", "Invite a friend, or let one join you", -1, false }; }
-            g_play.goText = f == 1 ? "Choose a Level" : f ? "Waiting for Rosalind" : "Invite a Friend"; g_play.goOff = f == 2; g_play.go = true;
-        }
         else if (which[0] == 'l') { FillLevels(set); g_play.level[f & 3].focused = true; g_play.level[0].done = true; g_play.level[0].line = "2:07"; }
         else {   // start0-5: the hero, his version, the settings; start9: Start
             OpenPreviewPlay();

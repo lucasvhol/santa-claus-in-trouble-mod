@@ -9,6 +9,7 @@ enum Who { kSanta2002, kSantaHD, kSantaPlus, kRosso, kRossoPlus, kWho };   // sa
 void Warm();                                     // starts reading the files
 void Expect(int who, const core::ModConfig& cfg);   // he is shown running soon: his run is made now
 // His picture as it is now (null while it is being made, or when his files are not there). `moving`: he runs; else he stands still.
-IDirect3DTexture9* Get(IDirect3DDevice9* dev, int who, bool moving, const core::ModConfig& cfg);
+// dye: a colour of the suit (anim::skin::SuitColourOf) for a second hero beside him, half a step behind; -1: the first, in his own colour.
+IDirect3DTexture9* Get(IDirect3DDevice9* dev, int who, bool moving, const core::ModConfig& cfg, int dye = -1);
 void Release();
 }

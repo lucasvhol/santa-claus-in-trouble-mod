@@ -44,7 +44,7 @@ constexpr int kCmdPage        = 0x80;   // v36: the arrows beside a page's title
 constexpr int kCmdButton      = 0x88;   // v41: + button
 // The Definitive edition's New Game, Levels and Play screens (definitive_play.inc): buttons without a text, in template units; the overlay
 // draws the banners over them. Play has the hero in one large square, his versions below it, and beside them the four settings (the page's rows 4
-// to 7, as the lobby's are) with a box for what the one looked at does; Start beside Back.
+// to 7) with a box for what the one looked at does; Start beside Back.
 constexpr int kCards = 4, kChapterRows = 6, kLevelCards = 4, kPlayRow = 4, kPlayRows = 4;
 // Characters (v98): the five heroes on cards of their own, its three settings at rows 5 to 7 below them.
 constexpr int kCast = 5, kCastRow = 5, kCastRows = 3;
@@ -60,7 +60,6 @@ constexpr float VersionEdge(int count, int i) { return i <= 0 ? 0.f : i >= count
 constexpr UnitBox OptBox(int i) { return { 400.f, 138.f + 54.f * float(i), 540.f, 46.f }; }
 constexpr float kOptValue = 640.f;   // where a setting's value begins
 constexpr UnitBox kStoryBox = { 400.f, 360.f, 540.f, 138.f };
-constexpr UnitBox SeatBox(int i) { return { 84.f + 433.f * float(i), 138.f, 423.f, 164.f }; }   // Co-op: two players
 constexpr UnitBox kGoBox = { 648.f, 560.f, 292.f, 56.f };
 // Text boxes (the tests check that every text fits them).
 constexpr uint16_t kLabelW = 378, kValueW = 430, kHelpW = 816, kHelpY = 512, kNoteW = 290, kListW = 640;

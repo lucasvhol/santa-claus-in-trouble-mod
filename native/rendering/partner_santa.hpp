@@ -37,6 +37,8 @@ const std::string& MyPose();
 // show = false hides it.
 // hero: which (gameplay/heroes; the Definitive edition), -1 = the same as mine.
 void SetPartner(bool show, const float pos[3], float yaw, const std::vector<anim::skin::Bone34>& local, int hero = -1);
+// The colour of their suit (anim::skin::SuitColourOf). They keep the one before until it is made.
+void SetSuit(int dye);
 // The partner model was drawn in the last frame (the overlay then leaves out the arrow).
 bool DrewPartner();
 

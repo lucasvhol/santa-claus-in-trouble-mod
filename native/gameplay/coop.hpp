@@ -53,6 +53,7 @@ void SteamInvite();              // opens it; whoever accepts may join for the n
 std::string MyName();            // for the lobby, in letters the game's font has
 bool PartnerHasRosso();          // the same: his old game was added there (true until it is known)
 int PartnerCast();               // the Definitive edition: who the partner plays as (rendering/portraits.hpp), -1 not known yet
+int PartnerSuit(const core::ModConfig& c);   // the colour the partner's suit is shown in: their own, or another one when it is mine as well
 bool PartnerInLevel();
 bool Local();                    // v15: two copies on this PC (no Steam)
 int SessionState();              // 0 alone, 1 inviting, 2 joining, 3 together
@@ -60,6 +61,7 @@ bool CanLeave();
 void Leave();
 bool CanGoToPartner();   // in the same level
 void GoToPartner();
+void WatchPartner(void* controller);   // from inside Santa's own move: remembers solid ground beside the partner, to be put there
 
 // For the overlay: the partner, where to draw them.
 struct View {

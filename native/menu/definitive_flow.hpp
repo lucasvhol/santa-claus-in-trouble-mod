@@ -6,7 +6,7 @@
 
 namespace scit::menu::book {
 
-enum Screen { kSettings, kGames, kLevels, kGo, kAdd, kPaused, kTravel };   // kTravel: gameplay/travel.cpp has its keys
+enum Screen { kSettings, kGames, kLevels, kGo, kAdd, kPaused, kTravel, kTogether };   // kTravel: gameplay/travel.cpp has its keys; kTogether: together.hpp has its places and its own numbers for the focus
 enum FlowId { kGame0 = 200, kChapter0 = 210, kLevel0 = 220, kChoice0 = 230, kAllDefault = 240, kStart = 241, kOld0 = 250, kPause0 = 260, kSetup = 270 };   // and kBack, kHero, kVersion
 enum PauseButton { kResume, kCheckpoint, kRestart, kPauseSettings, kLeave, kPauseButtons };
 
@@ -44,13 +44,14 @@ constexpr Box StopBox(int i, int rows) { const Box p = TravelPanel(rows); return
 
 constexpr Box PanelOf(int screen) { return screen == kPaused ? kPausePanel : kPanel; }
 
-inline bool BackShows(const View& v) { return v.screen == kGo || (v.screen != kPaused && v.screen != kTravel && !v.pad && !v.flow.closing); }
+inline bool BackShows(const View& v) { return v.screen == kGo || (v.screen != kPaused && v.screen != kTravel && v.screen != kTogether && !v.pad && !v.flow.closing); }
 inline Box BackBox(const View& v) { return v.screen == kGo ? kGoBack : kFlowBack; }
 
 // The item at a point of the page, and which part of it.
 inline int FlowAt(const View& v, float x, float y, int& part) {
     const Flow& f = v.flow;
     part = -1;
+    if (v.screen == kTogether) return together::At(v.team, x, y, part);
     if (BackShows(v) && BackBox(v).Has(x, y)) return kBack;
     switch (v.screen) {
     case kGames: for (int i = 0; i < int(f.game.size()); ++i) if (GameBox(i, int(f.game.size())).Has(x, y)) return kGame0 + i; break;
@@ -85,6 +86,7 @@ inline int FlowAt(const View& v, float x, float y, int& part) {
 
 // One step of the arrows, the d-pad or the stick. The same item comes back where there is nothing further; left and right on a choice change it.
 inline int FlowStep(const View& v, int f, int dx, int dy) {
+    if (v.screen == kTogether) return together::Step(v.team, f, dx, dy);
     const Flow& s = v.flow;
     const auto list = [&](int first, int count, int low) {   // one below the other; low: what is under them
         const int i = f - first + dy;

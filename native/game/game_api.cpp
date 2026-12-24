@@ -551,10 +551,13 @@ bool SetRespawn(const Vec3& feet, float yaw) {
            WriteF(pl + kPlayerRespawn + 8, feet.z) && WriteF(pl + kPlayerRespawnYaw, yaw);
 }
 
+// v124: what the game's call takes for his feet is a little under them: put less than 0.3 m over a floor he sank into it and fell through (measured
+// 2026-12-24, SCIT_CHECK="near": 0.30 m holds, 0.25 m does not). The rescue from a pit did that three times, and then he died.
+constexpr float kFeetUnder = 0.35f;
 bool Teleport(const Vec3& feet) {
     uint8_t* pl = Player();
     uint8_t* nx = NX();
-    return g_callsReady && pl && nx && CallTeleport(pl, nx, feet);
+    return g_callsReady && pl && nx && CallTeleport(pl, nx, Vec3{ feet.x, feet.y + kFeetUnder, feet.z });
 }
 
 bool SpawnSteadyGlow(uint8_t* type, const Vec3& pos) {

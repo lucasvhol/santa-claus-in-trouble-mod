@@ -51,7 +51,7 @@ struct FontData {
 
 struct UiRow; // defined in the .cpp
 }
-namespace scit::menu { struct ListDraw; struct PlayDraw; namespace front { struct View; } namespace book { struct View; } }
+namespace scit::menu { struct ListDraw; struct PlayDraw; namespace front { struct View; } namespace together { struct View; } namespace book { struct View; } }
 namespace scit::overlay {
 
 class OverlayRenderer {
@@ -159,6 +159,7 @@ private:
     void DrawPlay(IDirect3DDevice9* device, const menu::PlayDraw& d, const core::ModConfig& cfg);   // the Definitive edition's Play and Levels
     void DrawFront(IDirect3DDevice9* device, const menu::front::View& v, const core::ModConfig& cfg, float W, float H);   // the way into a level (menu/front.hpp)
     void DrawBook(IDirect3DDevice9* device, const menu::book::View& v, const core::ModConfig& cfg, float W, float H);   // the Definitive edition's Settings
+    void DrawTogether(IDirect3DDevice9* device, const menu::together::View& v, int focus, int part, const core::ModConfig& cfg, float u, float ox, float oy);   // co-op's page, in either's frame (menu/together.hpp)
     float play_w_ = 0.f, play_h_ = 0.f;
     void DrawMenu(core::ModConfig& cfg, float W, float H);
     void BuildRows(core::ModConfig& cfg, std::vector<UiRow>& rows);

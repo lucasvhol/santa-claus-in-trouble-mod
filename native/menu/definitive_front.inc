@@ -171,7 +171,7 @@ std::vector<BookSection>& BookSections() {
         {   // playing together has its own screen; over a level this is the way to it
             const auto together = [] { return gameplay::coop::Active() || gameplay::coop::SessionState() != 0; };
             when(head(L"Playing Together"), together);
-            when(press(L"Co-op", word(L"Open"), [] { CloseBook(true); if (Open(game::InLevel())) OpenLobby(); }, L"Your friend, going to where they are, and how you play together."), together);
+            when(press(L"Co-op", word(L"Open"), [] { OpenTogether(); }, L"Your friend, going to where they are, and how you play together."), together);
         }
 
         section(L"Characters", L"Who you play as, and how Santa and Rosso look and move.", bo::kHeroPage);

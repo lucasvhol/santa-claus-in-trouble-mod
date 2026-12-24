@@ -16,6 +16,9 @@ int g_fSet = 0, g_fChapter = 0, g_fLevel = 0;
 int g_fShown[9] = { -1, -1, -1, -1, -1, -1, -1, -1, -1 };   // by set: the chapter looked at last
 void FillSettings(fr::View& p);          // front_settings.inc
 void FillPause(fr::View& p);             // front_pause.inc
+bool g_teamPause = false;                // Play Together was opened over a paused level
+std::string g_shotMate;                  // the developer's picture: somebody is there
+bool FrontPreview();
 void LeaveSettings();
 void ChangeSetting(int focus, int dir, int part);
 void ChooseCategory(int i, bool rows);
@@ -166,8 +169,10 @@ void FillFront() {
     p.beside = fr::kNothing;
     p.about.clear();
     p.more.clear();
+    p.mate = !g_shotMate.empty() ? g_shotMate : gameplay::coop::Active() ? Capital(gameplay::coop::PartnerName().empty() ? std::string("your friend") : gameplay::coop::PartnerName()) : std::string();
+    p.mateDye = g_shotMate.empty() ? gameplay::coop::PartnerSuit(Cfg()) : 1;
     if (g_front == fr::kSets) {
-        p.title = "Which Levels?";
+        p.title = !p.mate.empty() && gameplay::coop::Leading() ? "Which Levels for Both of You?" : "Which Levels?";
         static constexpr int scene[9][2] = { { rendering::banners::kVillage, 3 }, { rendering::banners::kPeaks, 5 }, { rendering::banners::kYard, 8 }, { rendering::banners::kPines, 4 },
                                              { rendering::banners::kRoofs, 7 }, { rendering::banners::kCity, 6 }, { rendering::banners::kMeadow, 2 }, { rendering::banners::kStumps, 9 }, { rendering::banners::kPines, 15 } };
         ListFrontSets();
@@ -215,6 +220,13 @@ void FillFront() {
     }
     if (g_front == fr::kSettings) { FillSettings(p); return; }
     if (g_front == fr::kPause) { FillPause(p); return; }
+    if (g_front == fr::kTogether) {
+        p.title = "Play Together";
+        p.inLevel = g_teamPause;
+        FillTogether(p.team, p.focus, FrontPreview() ? TogetherShot() : TogetherNow());
+        if (!tg::Has(p.team, p.focus)) { p.focus = tg::First(p.team); FillTogether(p.team, p.focus, FrontPreview() ? TogetherShot() : TogetherNow()); }   // it is not there any more
+        return;
+    }
     if (g_front != fr::kGo) return;
     auto& c = Cfg();
     p.title = "Before You Go";
@@ -262,12 +274,13 @@ void FillFront() {
         p.boxTitle = "All Original";
         p.about = { { "Sets all four choices to Original, and switches off the assists: the game plays as it was released. Graphics and the camera stay as you set them.", true } };
     } else if (p.about.empty()) FillBox(g_fLevel);
-    if (Fps() && p.focus == fr::kCam) { p.beside = fr::kWeaponBeside; p.hero = shooter::math::Def(shooter::math::Gun(previewWeapon)).name; } else p.hero = "Santa";
+    if (Fps() && p.focus == fr::kCam) { p.beside = fr::kWeaponBeside; p.hero = shooter::math::Def(shooter::math::Gun(previewWeapon)).name; } else p.hero = p.mate.empty() ? "Santa" : "You and " + p.mate;
     p.who = c.plusSuit ? rendering::portraits::kSantaPlus : rendering::portraits::kSantaHD;
     FillFrontLevel(p.card, g_fSet, g_fChapter, g_fLevel);
     p.cardLine = InARow(g_fSet) ? "Classic Mode \xC2\xB7 All ten in a row" : Utf8(std::wstring(FrontSetName(g_fSet)) + L" \u00B7 " + FrontChapter(g_fSet, g_fChapter));
     p.start = "Start";
     p.startOff = !p.card.here;
+    if (together && !gameplay::coop::Leading()) { p.start = "Your Friend Picks"; p.startOff = true; }
     FillBoard(p, g_fSet);
     if (Fps()) {
         const float best = FrontMedals(g_fSet, g_fChapter, g_fLevel).best;
@@ -377,13 +390,33 @@ void ChangeOrder(int to) {               // Classic Mode: one by one, or all in 
     PlayMenuSound(0);
     FillFront();
 }
+// ---- Play Together ----
 void ResumeGame();                       // front_pause.inc
+void ShowTogether() { ShowFront(fr::kTogether, tg::First({})); FrontFocus(tg::First(g_view3.team), false); }
+void BackFromTogether() {
+    if (!g_teamPause) { CloseFront(true); return; }
+    core::PluginMain::Instance().SaveConfig();
+    g_frontAt = Now();
+    ShowFront(fr::kPause, fr::kHow);
+}
+void PressTogetherAt(int f, int part) {
+    if (f == tg::kBack) { PlayMenuSound(0); BackFromTogether(); }
+    else if (f == tg::kLeave) { PlayMenuSound(0); gameplay::coop::Leave(); if (g_teamPause) BackFromTogether(); else FillFront(); }
+    else if (f == tg::kGo) switch (PressTogether()) {
+        case TogetherGo::Choose: ListFrontSets(); if (g_fSets.size() < 2) ChooseFrontSet(g_fSets[0]); else ShowFront(fr::kSets, fr::kSet0 + (Cfg().last_chapter >= 0 ? CardOfSet(Cfg().last_set) : 0)); break;
+        case TogetherGo::Partner: case TogetherGo::Resume: if (g_teamPause) { BackFromTogether(); ResumeGame(); } else CloseFront(true); break;
+        default: FillFront();
+        }
+    else if (ChangeTogether(g_view3.team, f, 1, part)) { NormalizeMasters(Cfg()); FillFront(); }
+}
 void BackToPause();
 void PressPause(int f);
 extern bool g_setPause;
 void FrontBack() {
     PlayMenuSound(0);
     if (g_front == fr::kGo) ShowFront(fr::kLevels, fr::kLevel0 + g_fLevel);
+    else if (g_front == fr::kTogether) BackFromTogether();
+    else if (gameplay::coop::Active() && (g_front == fr::kSets || (g_front == fr::kLevels && g_fSets.size() < 2))) ShowTogether();   // back to the friend
     else if (g_front == fr::kLevels && g_fSets.size() < 2) CloseFront(true);   // there was nothing to choose from
     else if (g_front == fr::kLevels) { ListFrontSets(); ShowFront(fr::kSets, fr::kSet0 + CardOfSet(g_fSet)); }
     else if (g_front == fr::kPause) ResumeGame();
@@ -392,6 +425,7 @@ void FrontBack() {
 }
 void FrontPress(int f, int part = -1) {
     if (g_front == fr::kPause) { PressPause(f); return; }
+    if (g_front == fr::kTogether) { PressTogetherAt(f, part); return; }
     if (f >= fr::kSet0 && f < fr::kSet0 + int(g_fSets.size())) {
         const int set = g_fSets[size_t(f - fr::kSet0)];
         if (set == 6 && !FrontReady(6, 0)) { rosso::Press(); FillFront(); return; }
@@ -411,6 +445,7 @@ void FrontPress(int f, int part = -1) {
     } else if (f == fr::kGraphics || f == fr::kCam || f >= fr::kChoice0 && f < fr::kChoice0 + fr::kChoiceRows) FrontChange(f, 1, part);
     else if (f == fr::kOriginal) { if (Fps()) ch::fps::SetStandard(Cfg()); else ch::SetAllOriginal(Cfg()); NormalizeMasters(Cfg()); PlayMenuSound(0); FillFront(); }
     else if (f == fr::kOrder) ChangeOrder(part >= 0 ? part : 1 - int(Cfg().classic_row));
+    else if (f == fr::kStart && gameplay::coop::Active() && !gameplay::coop::Leading()) { PlayMenuSound(4); ShowTogether(); }   // the friend picks the levels
     else if (f == fr::kStart) FrontLaunch(g_fSet, g_fChapter, g_fLevel);
     else if (f == fr::kBack || f == fr::kFootBack) FrontBack();
     else if (f >= fr::kRow0) { ChangeSetting(f, 1, -1); fr::Reveal(g_view3, g_view3.focus - fr::kRow0); }
@@ -510,9 +545,11 @@ bool OpenFront(int screen) {
         ListFrontSets();
         if (g_fSets.size() < 2) ChooseFrontSet(g_fSets[0]);
         else ShowFront(fr::kSets, fr::kSet0 + (Cfg().last_chapter >= 0 ? CardOfSet(Cfg().last_set) : 0));
-    }
+    } else if (screen == fr::kTogether) { g_teamPause = false; ShowTogether(); }
     return true;
 }
+
+bool OpenTogether() { if (g_front == fr::kTogether) { FillFront(); return true; } if (g_front) CloseFront(true); return OpenFront(fr::kTogether); }
 
 #include "menu/front_settings.inc"
 #include "menu/front_pause.inc"
@@ -524,7 +561,8 @@ void FrontFrame() {
     if (!g_front) return;
     const bool settings = g_front == fr::kSettings;
     if (g_front == fr::kPause && !PauseShows()) { CloseFront(false); return; }
-    if (settings ? game::InLevel() != g_setPause || (g_setPause && !game::WindowVisible(game::kDeskPauseMenu)) : g_front != fr::kPause && game::InLevel()) { CloseFront(settings); return; }   // a co-op partner started one, or went on
+    if (g_front == fr::kTogether && (game::InLevel() != g_teamPause || (g_teamPause && !game::WindowVisible(game::kDeskPauseMenu)))) { CloseFront(true); return; }   // a level began or ended, or the friend went on
+    if (settings ? game::InLevel() != g_setPause || (g_setPause && !game::WindowVisible(game::kDeskPauseMenu)) : g_front != fr::kPause && g_front != fr::kTogether && game::InLevel()) { CloseFront(settings); return; }   // a co-op partner started one, or went on
     if (Now() - g_frontLive > 0.5) { g_frontLive = Now(); FillFront(); }
     TrackInput();
     g_view3.pad = g_usingPad;
@@ -600,6 +638,7 @@ void FrontFrame() {
         const int f = g_view3.focus, to = fr::Step(g_view3, f, x, y);
         if (to == f && x && (f == fr::kGraphics || f == fr::kCam || f >= fr::kChoice0 && f < fr::kChoice0 + fr::kChoiceRows)) FrontChange(f, x);
         else if (to == f && x && f == fr::kOrder) ChangeOrder(x > 0 ? 1 : 0);
+        else if (to == f && x && g_front == fr::kTogether) { if (ChangeTogether(g_view3.team, f, x, -1)) { NormalizeMasters(Cfg()); FillFront(); } }
         else if (to != f) {
             if (g_front == fr::kLevels && to >= fr::kChapter0 && to < fr::kChapter0 + fr::kChapterMost) ChooseFrontChapter(to - fr::kChapter0);
             FrontFocus(to, true);
@@ -623,7 +662,9 @@ bool FrontCommand(int cmd) {
     if (cmd == kCmdModOptionsMain || cmd == kCmdModOptionsPause) return OpenSettings();
     if (cmd == 0x44) return OpenSettings(SetControls());   // Controls in the pause menu
     if (cmd == kCmdNewGame) return OpenFront(fr::kSets);
+    if (cmd == kCmdCoopMain) return OpenFront(fr::kTogether);
     if (cmd == kCmdExtras || cmd == kCmdExtrasBack) { ShowExtras(cmd == kCmdExtras); return true; }
+    if (cmd == kCmdGoOn && gameplay::coop::Active() && !gameplay::coop::Leading()) return OpenFront(fr::kTogether);   // the friend picks the levels
     if (cmd == kCmdGoOn) {
         int set = 0, c = 0, l = 0;
         LastLevel(set, c, l);
@@ -633,7 +674,8 @@ bool FrontCommand(int cmd) {
     return false;
 }
 
-// Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=front<screen>-<focus>, "front3-301".
+// Developer preview (d3d9_harness --ui-shot): SCIT_UI_PREVIEW=front<screen>-<focus>, "front3-301"; front6-<focus>: Play Together (SCIT_UI_TOGETHER).
+// SCIT_UI_MATE: as if a friend were there.
 bool FrontPreview() {
     static const std::string which = [] { char b[32]{}; GetEnvironmentVariableA("SCIT_UI_PREVIEW", b, sizeof b); return std::string(b); }();
     static bool listed = false;
@@ -684,6 +726,7 @@ bool FrontPreview() {
     static const char* const best[4] = { "Best 1:12", "Best 2:07", "Best 2:41", "Not finished yet" };
     if (g_front == fr::kLevels) for (int i = 0; i < g_view3.levels; ++i) if (g_view3.level[i].here) { g_view3.level[i].medals = medals[i]; g_view3.level[i].line = best[i]; }
     if (g_front == fr::kPause) ShotPause();
+    if (GetEnvironmentVariableA("SCIT_UI_MATE", nullptr, 0)) { g_shotMate = ShotFriend(); FillFront(); if (g_front == fr::kPause) ShotPause(); }
     if (g_front == fr::kGo && g_view3.about.empty()) g_view3.more = Fps() ? "Still to win: all creatures and Hard or Nightmare." : "Still to win: all creatures and under 1:45.";
     return true;
 }

@@ -120,6 +120,147 @@ bool HerdSteps(double t, bool leads, int how, bool fight) {
     g_testPad = -1;
     return true;
 }
+// "coop <chapter> <level> menu" (v124): Play Together itself, by the pad. In the main menu: it opens by itself in both, the leader chooses Team and
+// switches a rule off, the partner takes another colour, the leader goes to the levels and back. In the level: Go to the friend, the page over the
+// pause menu, and the end of it. What the other one sees is told by both.
+#ifdef SCIT_DEFINITIVE_BUILD
+bool TeamPage() { return g_bookOpen && g_book.screen == bo::kTogether; }
+bool PausePage() { return g_bookOpen && g_book.screen == bo::kPaused; }
+const tg::View& TeamView() { return g_book.team; }
+void TeamFocus(int f) { BookFocus(f, false); }
+int TeamFocusNow() { return g_book.focus; }
+constexpr int kCheckHow = int(bo::kSetup), kCheckGoTo = int(bo::kPause0) + int(bo::kCheckpoint);
+bool LevelsPage() { return g_bookOpen && g_book.screen == bo::kGames; }
+#else
+bool TeamPage() { return g_front == front::kTogether; }
+bool PausePage() { return g_front == front::kPause; }
+const tg::View& TeamView() { return g_view3.team; }
+void TeamFocus(int f) { FrontFocus(f, false); }
+int TeamFocusNow() { return g_view3.focus; }
+constexpr int kCheckHow = int(front::kHow), kCheckGoTo = int(front::kPause0) + int(front::kCheckpoint);
+bool LevelsPage() { return g_front == front::kSets; }
+#endif
+bool MenuSteps(double t, bool leads, bool inLevel, int chapter, int level) {
+    namespace co = gameplay::coop;
+    static int step = 0, suit0 = -1;
+    static double at = 0;
+    const auto say = [&](const std::string& what) { Log("%s", ("check: - " + std::to_string(t) + " " + what).c_str()); };
+    const auto shot = [&](const wchar_t* what) { tour::Request((leads ? L"m1-" : L"m2-") + std::wstring(what)); };
+    const auto tell = [&](const char* when) {
+        const auto& v = TeamView();
+        std::string rules;
+        for (const auto& r : v.rule) rules += std::to_string(r.now) + " ";
+        say(std::string(when) + ": " + (TeamPage() ? "the page is there" : "THE PAGE IS NOT THERE") + ", " + v.seat[0].name + " (" + v.seat[0].line + ") and " + v.seat[1].name + " (" + v.seat[1].line + "), " + (v.styleNow ? "Team" : "Free") + ", rules " + rules
+            + (v.mine ? "(mine)" : "(theirs)") + ", they wear " + std::to_string(v.seat[1].dye) + " as " + std::to_string(v.seat[1].who) + ", I wear " + std::to_string(Cfg().suit_colour) + ", button \"" + v.go + "\"");
+    };
+    const auto tap = [&](int order, double when, int focus, WORD b, const char* what) {   // the focus there, then one press
+        if (step == order && t > when) { step = order + 1; at = t; if (focus != TeamFocusNow()) TeamFocus(focus); say(what); }
+        if (step == order + 1 && t > at + 0.25 && t < at + 0.40) g_testPad = b;
+        if (step == order + 1 && t > at + 0.55) step = order + 2;
+    };
+    g_testPad = 0;
+    if (!inLevel) {
+        if (step == 0 && t > 2.4) { step = 1; suit0 = Cfg().suit_colour; tell("at first"); shot(L"page"); }
+        if (leads) {
+            tap(1, 3.0, tg::kStyle, XINPUT_GAMEPAD_DPAD_RIGHT, "How you play, to the right");
+            tap(3, 4.0, tg::kRule0 + 4, XINPUT_GAMEPAD_A, "Shared Combo, A");
+            if (step == 5 && t > 7.4) { step = 6; tell("after the partner's colour"); shot(L"team"); }
+            tap(6, 8.0, tg::kGo, XINPUT_GAMEPAD_A, "Choose a Level, A");
+            if (step == 8 && t > 9.4) { step = 9; say(LevelsPage() ? "the levels are there" : "THE LEVELS ARE NOT THERE"); shot(L"levels"); }
+            if (step == 9 && t > 10.0) { g_testPad = t < 10.15 ? XINPUT_GAMEPAD_B : 0; if (t > 11.0) { step = 10; tell("back from the levels"); core::kDefinitive ? StartShared(chapter, level, 0) : StartLevel(chapter, level); } }
+        } else {
+            if (step == 1 && t > 5.4) { step = 2; tell("the leader has chosen"); shot(L"follows"); }
+            tap(2, 5.8, tg::kLook, XINPUT_GAMEPAD_DPAD_RIGHT, "my own colour, to the right");
+            tap(4, 8.0, tg::kStyle, XINPUT_GAMEPAD_DPAD_LEFT, "How you play is not mine: to the left");
+            if (step == 6 && t > 9.6) { step = 7; tell("before the level"); }
+        }
+        return false;
+    }
+    static bool first = true;
+    if (first) { first = false; step = 100; }
+    const auto apart = [&] {
+        game::Vec3 p{};
+        const co::View o = co::Get();
+        if (!o.show || !game::GetPos(p)) return std::string("the other one is not to be seen");
+        const float dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z;
+        char b[80];
+        std::snprintf(b, sizeof b, "%.1f m from the other one", double(std::sqrt(dx * dx + dy * dy + dz * dz)));
+        return std::string(b);
+    };
+    const auto paused = [&](double from) { if (t > from && t < from + 0.12) g_testPad = XINPUT_GAMEPAD_START; };
+    if (step == 100 && t > 2.0) {   // the leader goes a little on, to a present
+        step = 101;
+        if (leads) { int nth = 0; game::ForEachElement([&](const game::Element& e) { if (e.behaviour != game::kBehaviourPresent || (e.flags & 3) || !gameplay::pit::Quiet(e.pos) || ++nth < 6) return true; game::Teleport({ e.pos.x, e.pos.y + 0.3f, e.pos.z }); return false; }); }
+        say(leads ? "I go on to a present" : "I stay");
+    }
+    if (!leads) {
+        paused(5.0);
+        if (step == 101 && t > 6.6) { step = 102; say((PausePage() ? "paused, " : "THE PAUSE MENU IS NOT THERE, ") + apart()); shot(L"paused"); }
+        if (step == 102 && t > 7.4) { step = 103; PressPause(kCheckGoTo); say("Go to the friend"); }
+        if (step == 103 && t > 9.4) { step = 104; say(apart() + (co::TeamNow().me_down ? ", DOWN" : ", on his feet")); shot(L"went"); }
+        if (step == 104 && t > 22.0) { step = 105; say(co::Active() ? "STILL TOGETHER" : "alone again"); shot(L"alone"); }
+    } else {
+        paused(11.0);
+        if (step == 101 && t > 12.6) { step = 102; if (!PausePage()) say("THE PAUSE MENU IS NOT THERE"); PressPause(kCheckHow); }
+        if (step == 102 && t > 13.6) { step = 103; tell("over the pause menu"); shot(L"over"); }
+        if (step == 103 && t > 14.2) { g_testPad = t < 14.35 ? XINPUT_GAMEPAD_B : 0; if (t > 15.2) { step = 104; say(PausePage() ? "back in the pause menu" : "NOT BACK IN THE PAUSE MENU"); PressPause(kCheckHow); } }
+        if (step == 104 && t > 16.2) { step = 105; TeamFocus(tg::kLeave); }
+        if (step == 105 && t > 16.6) { g_testPad = t < 16.75 ? XINPUT_GAMEPAD_A : 0; if (t > 18.0) { step = 106; say(co::Active() ? "STILL TOGETHER" : "alone again"); say(PausePage() ? "in the pause menu" : "NOT IN THE PAUSE MENU"); shot(L"left"); } }
+        if (step == 106 && t > 19.0) { step = 107; PressPause(kCheckRestart - 2); }   // Resume
+        if (step == 107 && t > 21.0) { step = 108; say(PausePage() || TeamPage() ? "THE MENU IS STILL THERE" : "on with the level, alone"); }
+    }
+    if (t < 24.0) return false;
+    if (suit0 > 0) { Cfg().suit_colour = suit0; core::PluginMain::Instance().SaveConfig(); }
+    Log("%s", "check: done");
+    g_testPad = -1;
+    return true;
+}
+// "near": one copy. Santa is put 1.2 m aside at different heights over the floor, once while he stands and once while he falls: does it hold him?
+bool RunNearCheck() {
+    static int state = 0, n = 0, step = 0;
+    static double since = 0;
+    if (state == 0) { const char* all = std::getenv("SCIT_CHECK"); state = all && !std::strncmp(all, "near", 4) ? 1 : -1; since = Now(); }
+    if (state < 0) return state == -2;
+    const double t = Now() - since;
+    const auto say = [&](const std::string& what) { Log("%s", ("check: " + what).c_str()); };
+    if (state == 1) {
+        if (!game::WindowVisible(game::kDeskMainMenu) && !game::InLevel()) { g_testPad = std::fmod(Now(), 1.2) < 0.12 ? XINPUT_GAMEPAD_A : 0; return true; }
+        g_testPad = 0;
+        if (t < 3.0) return true;
+        core::kDefinitive ? StartShared(1, 3, 0) : StartLevel(1, 3);
+        state = 2; since = Now();
+        return true;
+    }
+    if (state == 2) { if (game::InLevel() && t > 5.0) { state = 3; since = Now(); } return true; }
+    static constexpr float up[] = { 1.0f, 0.8f, 0.6f, 0.5f, 0.4f, 0.3f, 0.25f, 0.2f, 0.15f, 0.1f, 0.05f };
+    constexpr int kUp = int(std::size(up));
+    if (n >= 2 * kUp && n < 2 * kUp + 3) {   // caught above a pit: back on the last safe ground, and there he is to stay
+        game::Vec3 q{};
+        game::GetPos(q);
+        static float low = 0.f, high = 0.f;
+        static int back = 0;
+        if (step == 0) { Cfg().pit_rescue = true; Cfg().gameplay_enabled = true; game::Teleport({ 0.f, 1.5f, 0.f }); step = 1; since = Now(); return true; }
+        if (step == 1) { if (t > 2.0) { game::Teleport({ -1.2f, -0.6f, 0.f }); step = 2; since = Now(); low = 0.f; high = -9.f; back = 0; } return true; }
+        if (q.y > low + 1.f && low < -1.f) { ++back; low = q.y; }
+        low = std::min(low, q.y);
+        if (t > 2.5) { char b[160]; std::snprintf(b, sizeof b, "into a pit: put back %d times, now at %.2f, %s", back, double(q.y), back == 1 && std::fabs(q.y) < 0.3f ? "he stands" : "NOT RESCUED"); say(b); ++n; step = 0; since = Now() + (std::fabs(q.y) < 0.3f ? 0.0 : 4.0); }
+        return true;
+    }
+    if (n >= 2 * kUp + 3) { say("done"); g_testPad = -1; state = -2; return true; }
+    const bool falls = n >= kUp;
+    const float h = up[n % kUp];
+    game::Vec3 p{};
+    game::GetPos(p);
+    if (step == 0) { game::Teleport({ 0.f, falls ? 6.f : 1.5f, 0.f }); step = 1; since = Now(); return true; }
+    if (step == 1) { if (t > (falls ? 0.45 : 0.9)) { game::Teleport({ -1.2f, h, 0.f }); step = 2; since = Now(); } return true; }
+    if (t > 0.45) {
+        char b[160];
+        std::snprintf(b, sizeof b, "%s, put %.2f m over the floor: at %.2f, %s", falls ? "falling" : "standing", double(h), double(p.y), p.y < -0.3f ? "HE FALLS THROUGH IT" : "he stands");
+        say(b);
+        ++n; step = 0; since = Now();
+    }
+    return true;
+}
 bool RunCoopCheck() {
     namespace co = gameplay::coop;
     namespace mv = gameplay::moving;
@@ -128,13 +269,13 @@ bool RunCoopCheck() {
     static uint32_t on = kScNone;
     static bool held = false, dead = false;
     static uint32_t runs = 0;
-    static bool late = false, fight = false;
+    static bool late = false, fight = false, menu = false;
     static int herd = -1;                 // 0 as the game made them, 1 nosy, 2 naughty
     static int found = 0;
     if (state == 0) {
         const char* all = std::getenv("SCIT_CHECK");
         state = all && !std::strncmp(all, "coop", 4) ? 1 : -1;
-        if (state > 0) sscanf_s(all + 4, "%d %d", &chapter, &level), late = std::strstr(all, "late") != nullptr, fight = std::strstr(all, "fight") != nullptr, herd = !std::strstr(all, "herd") ? -1 : std::strstr(all, "naughty") ? 2 : std::strstr(all, "nosy") ? 1 : 0;
+        if (state > 0) sscanf_s(all + 4, "%d %d", &chapter, &level), late = std::strstr(all, "late") != nullptr, fight = std::strstr(all, "fight") != nullptr, menu = std::strstr(all, "menu") != nullptr, herd = !std::strstr(all, "herd") ? -1 : std::strstr(all, "naughty") ? 2 : std::strstr(all, "nosy") ? 1 : 0;
         since = Now();
     }
     if (state < 0) return state == -2;
@@ -168,12 +309,14 @@ bool RunCoopCheck() {
         return true;
     }
     if (state == 2) {
-        if (leads && !late && t > 1.0 && step == 0) { step = 1; core::kDefinitive ? StartShared(chapter, level, 0) : StartLevel(chapter, level); }
+        if (menu && MenuSteps(t, leads, false, chapter, level)) state = -2;
+        if (leads && !late && !menu && t > 1.0 && step == 0) { step = 1; core::kDefinitive ? StartShared(chapter, level, 0) : StartLevel(chapter, level); }
         if (co::Together()) { say("both in the level"); state = 3; step = 0; since = now; runs = game::LevelRuns(); return true; }
         if (t > 50) { say("NOT BOTH IN THE LEVEL"); state = -2; Log("%s", "check: done"); }
         return true;
     }
     // Together in the level.
+    if (menu) { if (MenuSteps(t, leads, true, chapter, level)) state = -2; return true; }
     if (herd >= 0) { if (HerdSteps(t, leads, herd, fight)) state = -2; return true; }
     if (now - sample > 0.5) {
         sample = now;

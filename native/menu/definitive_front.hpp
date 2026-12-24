@@ -2,6 +2,7 @@
 // The Definitive edition's own screens in the full frame: Settings (the others are in definitive_flow.hpp). The overlay draws them whole
 // (overlay/overlay_front_definitive.inc) and menu/definitive_front.inc handles their keys, pad and mouse; the game's own menu waits behind,
 // switched off. Everything here is plain data and arithmetic, on a page of 1920 x 1080 that is scaled to the screen.
+#include "menu/together.hpp"
 #include <string>
 #include <vector>
 
@@ -56,6 +57,7 @@ struct Flow {
     int percent = -1;                  // how far the old game is, while it is made ready
     bool closing = false;              // it is: the game has to start again
     std::string button[5], setup;      // the pause menu
+    std::string setupTitle = "Your Setup", setupDo = "Change";
     bool off[5]{};
     struct Fact { std::string label, value; int icon = -1; };   // icon: 0-2 the three kinds of kind, 3 the clock
     std::vector<Fact> fact;
@@ -68,6 +70,7 @@ struct View {
     bool open = false;
     int screen = 0;                    // 0 Settings, else one of definitive_flow.hpp
     Flow flow;
+    together::View team;               // Play Together
     int focus = kNobody, part = -1;    // part: the option under the pointer
     bool pad = false, inLevel = false, peek = false;   // peek: out of the way, for a look at the paused level
     bool garden = false;               // Rosso's frame

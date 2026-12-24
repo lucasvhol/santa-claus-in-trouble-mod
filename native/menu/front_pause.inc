@@ -48,12 +48,13 @@ void BackToPause() {                     // from Settings
 bool RunHere() { int e = 0, l = 0; return game::InLevel() && game::SessionLevel(e, l) && e == 0 && Cfg().classic_row; }   // Classic Mode all in a row
 void PressPause(int f) {
     const int b = f - fr::kPause0;
+    if (f == fr::kHow && gameplay::coop::Active()) { PlayMenuSound(0); g_teamPause = true; g_frontAt = Now(); ShowTogether(); return; }
     if (f == fr::kHow) { PlayMenuSound(0); OpenSettings(0); return; }
     if (b < 0 || b >= fr::kPauseButtons || g_view3.off[b]) { PlayMenuSound(4); return; }
     PlayMenuSound(0);
     switch (b) {
     case fr::kResume: ResumeGame(); break;
-    case fr::kCheckpoint: gameplay::pit::FallNow(); ResumeGame(); break;
+    case fr::kCheckpoint: if (gameplay::coop::Active()) gameplay::coop::GoToPartner(); else gameplay::pit::FallNow(); ResumeGame(); break;
     case fr::kRestart: LeavePause(); RequestRestartLevel(); break;
     case fr::kPauseSettings: OpenSettings(); break;
     case fr::kLeave:
@@ -66,7 +67,7 @@ void PressPause(int f) {
 }
 void FillPause(fr::View& p) {
     const auto& c = Cfg();
-    const bool run = RunHere(), together = gameplay::coop::Active();
+    const bool run = RunHere(), together = !p.mate.empty();
     int set = 0, chapter = 0, level = 0;
     const bool known = LevelHere(set, chapter, level);
     p.title = "Paused";
@@ -75,7 +76,7 @@ void FillPause(fr::View& p) {
     static const char* const names[fr::kPauseButtons] = { "Resume", "Back to Checkpoint", "Restart Level", "Settings", "Leave Level" };
     for (int i = 0; i < fr::kPauseButtons; ++i) { p.button[i] = names[i]; p.off[i] = false; }
     if (g_leaveAsk) p.button[fr::kLeave] = "Press Again to Leave";
-    p.off[fr::kCheckpoint] = together;
+    if (together) { p.button[fr::kCheckpoint] = "Go to " + p.mate; p.off[fr::kCheckpoint] = g_shotMate.empty() && !gameplay::coop::CanGoToPartner(); }
     p.off[fr::kRestart] = run;       // it goes on from level to level with the same lives
 
     auto v = md::Get();
@@ -131,9 +132,17 @@ void FillPause(fr::View& p) {
     static const char* const weapons[3] = { "Detailed weapons", "Simple weapons", "Minimal weapons" };
     if (Fps()) p.how[1] = std::string(ch::fps::GetGraphics(c) ? "Blizzard graphics" : "Original graphics") + " \xC2\xB7 " + weapons[ch::fps::GetWeapons(c)];
     else p.how[1] = std::string(g == 1 ? "Rewrapped graphics" : g == 0 ? "Original graphics" : "Own graphics") + " \xC2\xB7 " + camera[CameraNow3()];
+    p.howTitle = "How You Play";
+    p.howDo = "Change";
+    if (together) {                      // the friend, and the page where the two of them are
+        const bool lead = gameplay::coop::Leading();
+        p.howTitle = "Playing Together";
+        p.how[0] = "With " + p.mate + (lead ? " \xC2\xB7 You lead" : " \xC2\xB7 They lead");
+        p.how[1] = (lead ? c.coop_style == 1 : gameplay::coop::TeamNow().rules.team != 0) ? "Team \xC2\xB7 Moves and goals for two" : "Free \xC2\xB7 The normal game, shared";
+    }
 
     const int b = p.focus - fr::kPause0;
-    p.hint = b == fr::kCheckpoint ? Fps() ? "As after a fall. What you found stays found." : "Costs a life, as a fall does." : b == fr::kRestart ? "Begins this level again." : b == fr::kLeave ? run ? "The run ends: the next one begins with the first level." : "What you found in this level is lost."
+    p.hint = b == fr::kCheckpoint && together ? "Takes you to where they are in this level." : b == fr::kRestart && together ? "Begins this level again, for both of you." : b == fr::kCheckpoint ? Fps() ? "As after a fall. What you found stays found." : "Costs a life, as a fall does." : b == fr::kRestart ? "Begins this level again." : b == fr::kLeave ? run ? "The run ends: the next one begins with the first level." : "What you found in this level is lost."
            : p.pad ? "A: choose     B: back to the game" : "Enter: choose     Esc: back to the game";
     FillBoard(p, known ? set : kClassic);
 }

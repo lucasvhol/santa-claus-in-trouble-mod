@@ -81,6 +81,8 @@ bool DangerNear(const game::Vec3& at) {
 
 } // namespace
 
+bool Quiet(const game::Vec3& at) { return !DangerNear(at); }
+
 void GroundStep(void* controller, const game::Vec3& feet) {
     if ((++g_step % 10) != 0 || !(On() || team::On()) || !game::ray::Usable() || !SameLevel()) return;
     const float dx = feet.x - g_safe.pos.x, dy = feet.y - g_safe.pos.y, dz = feet.z - g_safe.pos.z;

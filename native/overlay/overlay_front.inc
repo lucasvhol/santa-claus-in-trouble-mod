@@ -185,6 +185,7 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
     }
     const auto title = place({ panel.x + fr::kBorder, panel.y + fr::kBorder + 6.f, panel.w - 2 * fr::kBorder, 56.f });
     middle(42.f * u, title.x + title.w * 0.5f, title.y + title.h * 0.5f, v.title, kInk);
+    if (v.screen == fr::kTogether) { UseTex(atlas_); DrawTogether(device, v.team, v.focus, v.part, cfg, u, fit.x, fit.y); return; }
     if (v.screen != fr::kGo && v.screen != fr::kPause) {
         const auto h = place(fr::kHints);
         const std::string look = !v.inLevel ? "" : v.pad ? "     Y: see the level" : "     Tab: see the level";
@@ -193,6 +194,16 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
                                        : v.screen == fr::kLevels ? "Q / E: chapter     Enter: choose     Esc: back" : "Enter: choose     Esc: back";
         left(shrink(22.f * u, h.w, hint), h.x, h.y + h.h * 0.5f, hint, kSoft);
         if (v.screen == fr::kSettings) board(fr::kFootBoard, true);
+        else if (!v.mate.empty()) {   // the friend is there
+            const auto s = place(fr::kFootBoard);
+            const std::string text = "Playing with " + v.mate;
+            const float px = shrink(22.f * u, s.w - 34.f * u, text), x = s.x + s.w - wide(px, text) - (v.pad ? 0.f : 14.f * u), cy = s.y + s.h * 0.5f;
+            UseTex(atlas_);
+            Circle(x - 18.f * u, cy, 9.5f * u, 0x667f8f22);
+            Circle(x - 18.f * u, cy, 7.5f * u, 0xff7f8f22);
+            left(px, x, cy, text, kOliveDeep);
+            UseTex(atlas_);
+        }
         if (!v.pad) button(fr::kFootBackBox, "Back", v.focus == fr::kFootBack, false, false, 25.f);
     }
 
@@ -498,9 +509,9 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
             const bool on = v.focus == fr::kHow;
             if (on) edge(place(fr::kHowBox), true, 14.f * u);
             const auto b = wordBox(fr::kHowBox);
-            const float x = b.x + 24.f * u, room = b.w - 48.f * u, cy = b.y + 34.f * u, tw = wide(24.f * u, "Change"), right = b.x + b.w - 26.f * u;
-            left(27.f * u, x, cy, "How You Play", kRed);
-            left(24.f * u, right - 24.f * u - tw, cy, "Change", kRed);
+            const float x = b.x + 24.f * u, room = b.w - 48.f * u, cy = b.y + 34.f * u, tw = wide(24.f * u, v.howDo), right = b.x + b.w - 26.f * u;
+            left(27.f * u, x, cy, v.howTitle, kRed);
+            left(24.f * u, right - 24.f * u - tw, cy, v.howDo, kRed);
             UseTex(atlas_);
             Tri(right - 14.f * u, cy - 9.f * u, right, cy, right - 14.f * u, cy + 9.f * u, kRed);
             for (int i = 0; i < 2; ++i) left(shrink(22.5f * u, room, v.how[i]), x, b.y + (71.f + 32.f * float(i)) * u, v.how[i], kInk);
@@ -524,8 +535,18 @@ void OverlayRenderer::DrawFront(IDirect3DDevice9* device, const menu::front::Vie
         } else RoundRect(b.x, b.y, b.w, b.h, r, 0xff17284e, 0xff35507e);
         const float side = 398.f * u, cx = b.x + b.w * 0.5f;
         const bool weapon = v.beside == fr::kWeaponBeside;   // drawn over this frame afterwards
-        if (!weapon) RoundRect(cx - side * 0.2f, floor - 18.f * u, side * 0.4f, 16.f * u, 8.f * u, 0x50202028);
-        if (IDirect3DTexture9* p = weapon ? nullptr : rendering::portraits::Get(device, v.who, true, cfg)) {
+        if (!weapon && !v.mate.empty()) for (int i = 1; i >= 0; --i) {   // two of them: the friend a step behind
+            const float s = (i ? 330.f : 352.f) * u, x = cx + (i ? 96.f : -84.f) * u, y = floor - (i ? 10.f : 0.f) * u, low = s * 0.116f;
+            RoundRect(x - s * 0.2f, y - 18.f * u, s * 0.4f, 16.f * u, 8.f * u, 0x50202028);
+            IDirect3DTexture9* p = rendering::portraits::Get(device, v.who, true, cfg, i ? v.mateDye : -1);
+            if (!p) continue;
+            const float end = std::min(x + s * 0.5f, b.x + b.w), begin = std::max(x - s * 0.5f, b.x);   // (his picture is wider than he is)
+            UseTex(p);
+            QuadRaw(begin, y - s + low, end, y + low, (begin - x + s * 0.5f) / s, 0, (end - x + s * 0.5f) / s, 1, 0xffffffff, 0xffffffff);
+            UseTex(atlas_);
+        }
+        else if (!weapon) RoundRect(cx - side * 0.2f, floor - 18.f * u, side * 0.4f, 16.f * u, 8.f * u, 0x50202028);
+        if (IDirect3DTexture9* p = weapon || !v.mate.empty() ? nullptr : rendering::portraits::Get(device, v.who, true, cfg)) {
             UseTex(p);
             QuadRaw(cx - side * 0.5f, floor - side + 46.f * u, cx + side * 0.5f, floor + 46.f * u, 0, 0, 1, 1, 0xffffffff, 0xffffffff);
             UseTex(atlas_);

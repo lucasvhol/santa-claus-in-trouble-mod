@@ -110,15 +110,19 @@ int g_phero = -1;
 std::vector<sk::Bone34> g_plocal;
 bool g_drew = false, g_drewNext = false;
 
-// ---- the green suit ----
+// ---- the partner's suit ----
+constexpr int kOwnHue = -2;        // the settings file asks for a hue of its own
 struct Tex {
     std::atomic<int> state{ 0 };   // 0 not started, 1 loading, 2 decoded, 3 uploaded, -1 failed
-    overlay::skin::Image img;
-    uint32_t w = 0, h = 0;
-    float hue = 120.f;
+    std::vector<overlay::skin::Image> img;   // one, or the rainbow's steps
+    int dye = -1;                  // the colour in it
 };
 Tex g_tex;
-IDirect3DTexture9* g_green = nullptr;
+int g_wantDye = 1;                 // green, until it is known what they wear
+std::vector<IDirect3DTexture9*> g_suits, g_nextSuits;   // the colour they are shown in; the next one, a texture a frame
+uint64_t g_suitFrame = ~0ull;
+IDirect3DTexture9* Suit() { return g_suits.empty() ? nullptr : g_suits[g_suits.size() > 1 ? size_t(sk::DyeNow(sk::kRainbow, GetTickCount64()) - sk::kRainbowDye) % g_suits.size() : 0]; }
+void DropSuits(std::vector<IDirect3DTexture9*>& v) { for (auto* t : v) if (t) t->Release(); v.clear(); }
 
 std::wstring GameDir() {
     wchar_t exe[MAX_PATH]{};
@@ -127,7 +131,7 @@ std::wstring GameDir() {
     return d.substr(0, d.find_last_of(L"\\/"));
 }
 
-void LoadThread(float hue) {
+void LoadThread(int dye, float hue) {
     std::string dds;
     std::vector<uint8_t> rgba;
     uint32_t w = 0, h = 0;
@@ -139,31 +143,57 @@ void LoadThread(float hue) {
     }
     const auto cloth = sk::FindCloth(rgba, w, h);
     uint8_t rgb[3];
-    if (hue == 120.f) sk::DyeColour(1, rgb); else sk::HueColour(hue, rgb);
-    sk::DyeCloth(rgba, cloth, rgb, rgba);
-    g_tex.img = overlay::skin::BuildMips(rgba, w, h);
-    g_tex.w = w;
-    g_tex.h = h;
-    Log("partner suit ready: %ux%u, %zu pixels of cloth, %.0f degrees", w, h, cloth.pixels, double(hue));
+    if (dye == sk::kRainbow) {     // a quarter of the size: there are 18 of them
+        std::vector<uint8_t> one;
+        while (w > 512 && h > 512) {
+            one.resize(size_t(w / 2) * (h / 2) * 4);
+            for (uint32_t y = 0; y < h / 2; ++y) for (uint32_t x = 0; x < w / 2; ++x) for (size_t c = 0; c < 4; ++c) {
+                const size_t p = (size_t(y) * 2 * w + size_t(x) * 2) * 4 + c;
+                one[(size_t(y) * (w / 2) + x) * 4 + c] = uint8_t((rgba[p] + rgba[p + 4] + rgba[p + size_t(w) * 4] + rgba[p + size_t(w) * 4 + 4] + 2) / 4);
+            }
+            rgba.swap(one);
+            w /= 2;
+            h /= 2;
+        }
+        const auto shrunk = sk::FindCloth(rgba, w, h);
+        for (int i = 0; i < sk::kRainbowSteps; ++i) {
+            sk::DyeColour(sk::kRainbowDye + i, rgb);
+            sk::DyeCloth(rgba, shrunk, rgb, one);
+            g_tex.img.push_back(overlay::skin::BuildMips(one, w, h));
+        }
+    } else {
+        if (dye == kOwnHue) sk::HueColour(hue, rgb); else sk::DyeColour(dye, rgb);
+        if (dye) sk::DyeCloth(rgba, cloth, rgb, rgba);
+        g_tex.img.push_back(overlay::skin::BuildMips(rgba, w, h));
+    }
+    Log("partner suit ready: colour %d, %ux%u, %zu pixels of cloth", dye, w, h, cloth.pixels);
     g_tex.state = 2;
 }
 
 void UploadTexture(IDirect3DDevice9* dev) {
-    if (g_tex.state != 2 || g_green) return;
-    const auto& img = g_tex.img;
-    if (FAILED(dev->CreateTexture(img.w, img.h, UINT(img.levels.size()), 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &g_green, nullptr))) {
+    if (g_tex.state != 2 || g_suitFrame == g_frame) return;
+    g_suitFrame = g_frame;
+    const auto& img = g_tex.img[g_nextSuits.size()];
+    IDirect3DTexture9* made = nullptr;
+    if (FAILED(dev->CreateTexture(img.w, img.h, UINT(img.levels.size()), 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &made, nullptr))) {
         Log("couldn't create the partner's texture");
+        DropSuits(g_nextSuits);
+        g_tex.img.clear();
         g_tex.state = -1;
         return;
     }
     for (UINT l = 0; l < img.levels.size(); ++l) {
         D3DLOCKED_RECT lr{};
-        if (FAILED(g_green->LockRect(l, &lr, nullptr, 0))) continue;
+        if (FAILED(made->LockRect(l, &lr, nullptr, 0))) continue;
         const UINT lw = std::max(1u, img.w >> l), lh = std::max(1u, img.h >> l);
         for (UINT y = 0; y < lh; ++y)
             std::memcpy(static_cast<uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch, img.levels[l].data() + size_t(y) * lw * 4, size_t(lw) * 4);
-        g_green->UnlockRect(l);
+        made->UnlockRect(l);
     }
+    g_nextSuits.push_back(made);
+    if (g_nextSuits.size() < g_tex.img.size()) return;
+    DropSuits(g_suits);                // (until then they keep the colour they have)
+    g_suits.swap(g_nextSuits);
     g_tex.img = {};
     g_tex.state = 3;
 }
@@ -339,10 +369,11 @@ void AfterDraw(IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, INT base, UINT minI
     }
     const UINT worldCount = wr.layout == sk::Layout::R34 ? 3u : 4u;
     IDirect3DBaseTexture9* old = nullptr;
-    const bool swap = g_green && stage >= 0 && SUCCEEDED(dev->GetTexture(DWORD(stage), &old));
+    IDirect3DTexture9* suit = Suit();
+    const bool swap = suit && stage >= 0 && SUCCEEDED(dev->GetTexture(DWORD(stage), &old));
     dev->SetVertexShaderConstantF(g_big.start, regs.data(), count);
     if (!worldSpace) dev->SetVertexShaderConstantF(UINT(wr.reg), worldRegs, worldCount);
-    if (swap) dev->SetTexture(DWORD(stage), g_green);
+    if (swap) dev->SetTexture(DWORD(stage), suit);
     bool drew = true;
     if (other) drew = partner_hero::Draw(dev, g_phero, mine);
     else dev->DrawIndexedPrimitive(type, base, minIndex, numVertices, startIndex, primCount);
@@ -387,15 +418,18 @@ bool Bones(BoneBlock& out) {
 }
 
 void OnDeviceGone() {
-    if (g_green) { g_green->Release(); g_green = nullptr; }
+    DropSuits(g_suits);
+    DropSuits(g_nextSuits);
+    if (g_tex.state == 3) g_tex.state = 0;   // made again
     partner_hero::OnDeviceGone();
 }
 
 void OnFrameEnd(const core::ModConfig& cfg) {
-    if (g_tex.state == 0) {
+    const int want = cfg.coop_partner_hue != 120.f ? kOwnHue : g_wantDye;
+    if (g_tex.state == 0 || (g_tex.state == 3 && g_tex.dye != want)) {
         g_tex.state = 1;
-        g_tex.hue = cfg.coop_partner_hue;
-        std::thread(LoadThread, cfg.coop_partner_hue).detach();
+        g_tex.dye = want;
+        std::thread(LoadThread, want, cfg.coop_partner_hue).detach();
     }
     g_myPose = g_captured ? g_myPoseNext : std::string();
     g_drew = g_drewNext;
@@ -417,5 +451,6 @@ void SetPartner(bool show, const float pos[3], float yaw, const std::vector<anim
 }
 
 bool DrewPartner() { return g_drew; }
+void SetSuit(int dye) { g_wantDye = dye; }
 
 } // namespace scit::rendering::partner_santa

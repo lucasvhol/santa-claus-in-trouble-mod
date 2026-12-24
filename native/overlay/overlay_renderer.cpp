@@ -1336,6 +1336,7 @@ void OverlayRenderer::DrawList(const menu::ListDraw& d, float W, float H) {
 }
 
 #include "overlay/overlay_play.inc"
+#include "overlay/overlay_together.inc"
 #include "overlay/overlay_front.inc"
 #include "overlay/overlay_front_definitive.inc"
 #include "overlay/overlay_guides.inc"

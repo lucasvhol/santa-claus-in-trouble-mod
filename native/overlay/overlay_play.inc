@@ -130,29 +130,6 @@ void OverlayRenderer::DrawPlay(IDirect3DDevice9* device, const menu::PlayDraw& d
         middle(px, cx, cy, text, kCream);
         UseTex(atlas_);
     };
-    if (d.screen == 5) {   // Co-op's lobby: two places
-        for (int i = 0; i < 2; ++i) {
-            const auto& k = d.seat[i];
-            const auto b = place(menu::SeatBox(i));
-            const bool here = k.who >= 0, garden = k.who >= 3;
-            banner(b, garden ? rendering::banners::kMeadow : i ? rendering::banners::kWoods : rendering::banners::kVillage, 5 + i, garden, false, here, 12.f * u);
-            const float hx = b.x + 14.f * u, side = 156.f * u, floor = b.y + b.h - 8.f * u;
-            if (here) hero({ hx, b.y, 150.f * u, b.h }, k.who, floor, side, false, true);
-            else {   // an empty place
-                Circle(hx + 75.f * u, b.y + b.h * 0.5f, 46.f * u, 0x90ffffff);
-                Circle(hx + 75.f * u, b.y + b.h * 0.5f, 43.f * u, 0xff2a3550);
-                middle(58.f * u, hx + 75.f * u, b.y + b.h * 0.5f, "?", 0xffcfdcf2);
-            }
-            const float x = b.x + 172.f * u, room = b.x + b.w - 14.f * u - x;
-            words(fit(30.f * u, room, k.name), x, b.y + b.h * 0.40f, k.name, here ? kCream : 0xffcfdcf2);
-            words(fit(18.f * u, room, k.line), x, b.y + b.h * 0.62f, k.line, here ? 0xffcfdcf2 : 0xffb4c0d6);
-            if (k.lead) SkinSpriteH(skin::kHolly, x, b.y + 12.f * u, 30.f * u);
-            else if (here) SkinSpriteH(skin::kCheck, b.x + b.w - 40.f * u, b.y + 12.f * u, 26.f * u);
-            UseTex(atlas_);
-        }
-        button(d.goText, d.go, d.goOff);
-        return;
-    }
     if (d.screen == 4) {   // Play: the hero in one square, his versions below, the settings and a box of words beside him
         const auto& l = d.level[0];
         const auto& h = d.hero;

@@ -44,8 +44,8 @@ Wish g_wish[kWho];
 std::shared_ptr<const Frame> g_still[kWho];
 std::shared_ptr<const Loop> g_loop[kWho];
 std::atomic<bool> g_started{ false };
-IDirect3DTexture9* g_tex[kWho]{};
-struct Shown { std::shared_ptr<const Frame> still; std::shared_ptr<const Loop> loop; int n = -1, dye = 0; } g_shown[kWho];
+IDirect3DTexture9* g_texs[2][kWho]{};     // [1]: the friend beside him
+struct Shown { std::shared_ptr<const Frame> still; std::shared_ptr<const Loop> loop; int n = -1, dye = 0; } g_showns[2][kWho];
 
 double Clock() {
     static const double tick = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return 1.0 / double(f.QuadPart); }();
@@ -171,7 +171,8 @@ void Work() {
                 if (x.key != -1) { x = Actor{}; m = Making{}; }
                 if (ago > 60000 && made[i] != -1) {
                     std::lock_guard<std::mutex> l(g_lock);
-                    g_still[i].reset(); g_loop[i].reset(); g_shown[i].still.reset(); g_shown[i].loop.reset(); g_shown[i].n = -1;
+                    g_still[i].reset(); g_loop[i].reset();
+                    for (auto& seat : g_showns) { seat[i].still.reset(); seat[i].loop.reset(); seat[i].n = -1; }
                     made[i] = -1;
                 }
                 continue;
@@ -247,11 +248,14 @@ void Expect(int who, const core::ModConfig& c) {
     g_wish[who] = { true, c.santa_anims, GetTickCount64() };
 }
 
-IDirect3DTexture9* Get(IDirect3DDevice9* dev, int who, bool moving, const core::ModConfig& c) {
+IDirect3DTexture9* Get(IDirect3DDevice9* dev, int who, bool moving, const core::ModConfig& c, int other) {
     if (who < 0 || who >= kWho) return nullptr;
+    const bool second = other >= 0;
+    auto& g_tex = g_texs[second];
+    auto& g_shown = g_showns[second];
     Warm();
     const ULONGLONG now = GetTickCount64();
-    const int dye = who != kSantaHD && who != kSantaPlus ? 0 : anim::skin::DyeNow(c.suit_colour, now);
+    const int dye = who != kSantaHD && who != kSantaPlus ? 0 : anim::skin::DyeNow(second ? other : c.suit_colour, now);
     Shown next;
     {
         std::lock_guard<std::mutex> l(g_lock);
@@ -260,7 +264,7 @@ IDirect3DTexture9* Get(IDirect3DDevice9* dev, int who, bool moving, const core::
         if (!next.still) return g_shown[who].still ? g_tex[who] : nullptr;
     }
     if (next.loop) {
-        const double n = double(next.loop->frame.size()), t = Clock() / double(next.loop->seconds);
+        const double n = double(next.loop->frame.size()), t = Clock() / double(next.loop->seconds) + (second ? 0.5 : 0.0);
         next.n = std::min(int((t - std::floor(t)) * n), int(n) - 1);
     }
     if (!g_tex[who] && FAILED(dev->CreateTexture(kSize, kSize, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &g_tex[who], nullptr))) return nullptr;
@@ -278,7 +282,7 @@ IDirect3DTexture9* Get(IDirect3DDevice9* dev, int who, bool moving, const core::
 
 void Release() {
     std::lock_guard<std::mutex> l(g_lock);
-    for (int i = 0; i < kWho; ++i) if (g_tex[i]) { g_tex[i]->Release(); g_tex[i] = nullptr; g_shown[i] = {}; }
+    for (int s = 0; s < 2; ++s) for (int i = 0; i < kWho; ++i) if (g_texs[s][i]) { g_texs[s][i]->Release(); g_texs[s][i] = nullptr; g_showns[s][i] = {}; }
 }
 
 } // namespace scit::rendering::portraits

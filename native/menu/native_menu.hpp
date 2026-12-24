@@ -61,7 +61,6 @@ struct PlayDraw {
     bool go = false;   // the focus is on Start
     std::string goText = "Start";
     bool goOff = false;   // it says what is waited for
-    struct Seat { std::string name, line; int who = -1; bool lead = false; } seat[2];   // Co-op's lobby (screen 5): you, and your friend (who -1: nobody yet)
 };
 bool PlayScreen(PlayDraw& out);
 // v66 Blizzard: the open page is one of Blizzard's while a level is behind it: 1 the weapon stays up and shows every

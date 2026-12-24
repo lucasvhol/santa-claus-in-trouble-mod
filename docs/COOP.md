@@ -111,10 +111,10 @@ Tried with two copies on one PC (`SCIT_CHECK="coop <chapter> <level>"`, `native/
 - v14: the partner is drawn as a second Santa (`rendering/partner_santa`), not built through the game's
   character code. Every Santa draw (`DrawIndexedPrimitive` of 8426 vertices / 14796 triangles or 202 / 360,
   in every pass) is issued once more with the partner's bones over the bone register block (the frame's last
-  upload of 120 or more registers; layout from `santa_skin::DetectLayout`) and the green suit at the stage
+  upload of 120 or more registers; layout from `santa_skin::DetectLayout`) and a suit of another colour at the stage
   holding the 2048 x 2048 colour texture. Afterwards the registers and the texture are put back from a mirror
   of the vertex shader constants. World-space bones are placed by a rigid move (feet + yaw). For
-  model-space bones, the world matrix beside them is moved instead. Presence carries the pose
+  model-space bones, the world matrix beside them is moved instead. (The colour: see *Play Together, the page*.) Presence carries the pose
   (`santa_skin::EncodePose`, 770 bytes); the core's trail keeps it with yaw, and the two samples around
   the draw time are blended.
 
@@ -211,3 +211,21 @@ unless the 1 MB receive buffer overflows.
 - The pose travels outside levels as well; in the Definitive edition it is then one byte, 100 + the hero as `portraits::Who` counts, which
   the core hands back as `partner_tag`. The packets are the same as before (protocol 5).
 - `CoopTick()` (native_menu.cpp) opens the lobby in the main menu when a connection is made.
+
+## Play Together, the page (2026-12-24, v124)
+The lobby is a page of its own now, in the frame of the other screens of Rewrapped and of Deluxe (the lists Co-op / Co-op style / Together are only
+left for the joined edition).
+- `menu/together.hpp`: places, focus ids from 600 on, `At` and `Step`; plain data, tested by `TestTogether`. `menu/together.inc`: `TogetherNow()` (where things
+  stand), `FillTogether`, `ChangeTogether`, `PressTogether`. `overlay/overlay_together.inc` draws it.
+- The screens: `front::kTogether` (Rewrapped) and `book::kTogether` (Deluxe). Both hand `At` / `Step` on to together.hpp. It is opened from the main menu's
+  Co-op button, by `CoopTick()`, and by the box *Playing Together* of the pause menu; Back leads to where it was opened.
+- The leader's button is *Choose a Level*: the level screens as always, with the friend on Before You Go. The follower waits there; their own Start and
+  Continue lead back to the page. While together the pause menu has *Go to <friend>* in the place of *Back to Checkpoint*.
+- **The suit's colour travels** in the pose's last byte: 10 x the colour, in Deluxe plus the hero, and 100 more in the menus.
+  `PartnerSuit()` gives another colour when both wear the same one. `partner_santa.cpp` paints the partner in it (`SetSuit`).
+- `GoToPartner()`: `WatchPartner()` looks from inside Santa's own move (rays) for solid ground beside the partner (or under their bubble) and keeps
+  the last twelve places; he is put at the newest with nothing dangerous near it (`pit::Quiet`). On a moving piece it is still where they are, and with
+  their bubble over a pit he stays: it comes to him. (`game::Teleport` itself put him through a floor when the place was less than 0.3 m above it:
+  `SCIT_CHECK="near"` measures that and the rescue from a pit.)
+- Pictures without the game: `SCIT_UI_PREVIEW=front6-612` (Deluxe `flow7-612`) with `SCIT_UI_TOGETHER=<0 alone, 1 invited, 2 leading, 3 following, 4 in a
+  level, 5 no Steam>[t for Team]`; `SCIT_UI_MATE=1` puts the friend on the other screens. In the game with two copies: `SCIT_CHECK="coop 1 3 menu"`.

@@ -9,6 +9,7 @@ namespace scit::gameplay::pit {
 
 void GroundStep(void* controller, const game::Vec3& feet);   // a physics step standing on the ground, no board
 bool Frame(bool airborne);                                   // game thread, while playing: true = just rescued
+bool Quiet(const game::Vec3& at);                             // v124: nothing that hurts stands near this place
 bool LastSafe(game::Vec3& at, float& yaw);                   // v18: the last safe ground in this level
 // The pause menu's Back to Checkpoint: the game itself lets Santa fall, as into a pit: a life, and back to its last checkpoint.
 void FallNow();

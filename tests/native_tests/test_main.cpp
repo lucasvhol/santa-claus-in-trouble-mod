@@ -8670,6 +8670,62 @@ static int TestFlow() {
     }
     return 0;
 }
+// Play Together: whatever is on the page can be reached by the arrows and found by the pointer, nothing overlaps, and it is all inside the frame.
+static int TestTogether() {
+    namespace tg = scit::menu::together;
+    const auto page = [](const tg::Box& b) { return b.x >= 262.f && b.y >= 142.f && b.x + b.w <= 262.f + 1396.f && b.y + b.h <= 142.f + 796.f; };
+    for (int k = 0; k < 64; ++k) {
+        tg::View v;
+        v.openShows = k & 1; v.leaveShows = k & 2; v.goOff = k & 4; v.rules = k & 8; v.mine = k & 16;
+        if (k & 32) v.looks = { "Default", "Santa", "Rosso" }; else v.colours.assign(9, 1u);
+        v.style = { "Free", "Team" };
+        v.rule[0].names = { "Off", "3 a Level", "Always" };
+        std::vector<std::pair<int, tg::Box>> items{ { tg::kLook, tg::LookBox(v) }, { tg::kStyle, tg::kStyleBox }, { tg::kBack, tg::kBackBox } };
+        std::vector<tg::Box> all{ tg::SeatBox(v, 0), tg::SeatBox(v, 1), tg::LookBox(v), tg::kStyleBox, tg::kRulesBox, tg::kSharedBox, tg::kStory, tg::kBackBox, tg::kGoBox };
+        if (v.openShows) { items.push_back({ tg::kOpen, tg::kOpenBox }); all.push_back(tg::kOpenBox); }
+        if (v.leaveShows) { items.push_back({ tg::kLeave, tg::kLeaveBox }); all.push_back(tg::kLeaveBox); all.push_back(tg::kBoard); }
+        if (!v.goOff) items.push_back({ tg::kGo, tg::kGoBox });
+        if (v.rules) for (int i = 0; i < tg::kRules; ++i) items.push_back({ tg::kRule0 + i, tg::RuleBox(i) });
+        for (size_t a = 0; a < all.size(); ++a) {
+            CHECK(page(all[a]));
+            for (size_t b = a + 1; b < all.size(); ++b) CHECK(all[a].x + all[a].w <= all[b].x || all[b].x + all[b].w <= all[a].x || all[a].y + all[a].h <= all[b].y || all[b].y + all[b].h <= all[a].y);
+        }
+        for (int i = 0; i < tg::kRules; ++i) {   // the rows of the rules: one below the other, in their box, each with room for what sets it
+            const auto b = tg::RuleBox(i), q = tg::RuleValue(v, i);
+            CHECK(b.x > tg::kRulesBox.x && b.x + b.w < tg::kRulesBox.x + tg::kRulesBox.w && b.y + b.h < tg::kRulesBox.y + tg::kRulesBox.h && (i == 0 || b.y >= tg::RuleBox(i - 1).y + tg::RuleBox(i - 1).h));
+            CHECK(q.x > b.x + 200.f && q.x + q.w <= b.x + b.w);
+        }
+        CHECK(tg::Has(v, tg::First(v)));
+        int part = 0;
+        std::set<int> seen{ tg::First(v) };
+        for (std::vector<int> todo{ tg::First(v) }; !todo.empty();) {
+            const int f = todo.back();
+            todo.pop_back();
+            for (const auto& [dx, dy] : { std::pair{ 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) { const int to = tg::Step(v, f, dx, dy); CHECK(tg::Has(v, to)); if (seen.insert(to).second) todo.push_back(to); }
+        }
+        CHECK(seen.size() == items.size());
+        for (const auto& [id, b] : items) CHECK(seen.contains(id) && tg::At(v, b.x + b.w * 0.5f, b.y + b.h * 0.5f, part) == id);
+        CHECK(tg::Step(v, tg::kLook, 1, 0) == tg::kLook && tg::Step(v, tg::kStyle, -1, 0) == tg::kStyle);   // left and right change these
+        CHECK(tg::Has(v, tg::Step(v, tg::kNobody, 0, 1)));
+        for (int n = int(v.colours.empty() ? v.looks.size() : v.colours.size()), o = 0; o < n; ++o) {   // every colour (or hero) under the pointer
+            const auto b = tg::Part(tg::LookValue(v), n, o);
+            CHECK(b.w >= 36.f && tg::At(v, b.x + b.w * 0.5f, b.y + b.h * 0.5f, part) == tg::kLook && part == o);
+        }
+        for (int o = 0; o < 2; ++o) { const auto b = tg::Part(tg::kStyleBox, 2, o); CHECK(tg::At(v, b.x + 9.f, b.y + 9.f, part) == tg::kStyle && part == o); }
+        if (v.rules) for (int o = 0; o < 3; ++o) { const auto b = tg::Part(tg::RuleValue(v, 0), 3, o); CHECK(tg::At(v, b.x + 9.f, b.y + 9.f, part) == tg::kRule0 && part == o); }
+        // The screens round it hand their questions on.
+        scit::menu::front::View fv;
+        fv.screen = scit::menu::front::kTogether; fv.team = v;
+        scit::menu::book::View bv;
+        bv.screen = scit::menu::book::kTogether; bv.team = v;
+        for (const auto& [id, b] : items) {
+            CHECK(scit::menu::front::At(fv, b.x + 9.f, b.y + 9.f, part) == id && scit::menu::book::FlowAt(bv, b.x + 9.f, b.y + 9.f, part) == id);
+            CHECK(scit::menu::front::Step(fv, id, 0, 1) == tg::Step(v, id, 0, 1) && scit::menu::book::FlowStep(bv, id, 0, -1) == tg::Step(v, id, 0, -1));
+        }
+    }
+    return 0;
+}
+
 static int TestBook() {
     namespace bo = scit::menu::book;
     namespace ga = scit::overlay::garden;
@@ -8788,7 +8844,7 @@ int main(int argc, char** argv) {
         GROUP(TestGameFont),
         GROUP(TestKeyHold),
         GROUP(TestMenuV17),
-        GROUP(TestBook), GROUP(TestSettingsKept), GROUP(TestFlow),
+        GROUP(TestBook), GROUP(TestSettingsKept), GROUP(TestFlow), GROUP(TestTogether),
         GROUP(TestAdventureV171),
         GROUP(TestLockOn),
         GROUP(TestCameraV192),

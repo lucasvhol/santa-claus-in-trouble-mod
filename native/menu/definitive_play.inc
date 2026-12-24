@@ -78,10 +78,7 @@ PlayDraw g_play;                           // what the overlay draws; the words 
 
 bool PlayPage() { return core::kDefinitive && g_view == View::Page && g_cat == kNewGameGroup; }   // the last step: who, how, Start
 bool CastPage() { return core::kDefinitive && g_view == View::Page && g_cat == 0; }
-bool g_lobbyFromMain = false;              // Back closes it (else: the list of Settings)
-constexpr int kLobbyGroup = 5;
-bool LobbyPage() { return core::kDefinitive && g_view == View::Page && g_cat == kLobbyGroup && !wcscmp(Pages()[size_t(g_page)].name, L"Co-op"); }
-bool PlayViews() { return PlayPage() || CastPage() || LobbyPage() || g_view == View::Levels || g_view == View::Games; }
+bool PlayViews() { return PlayPage() || CastPage() || g_view == View::Levels || g_view == View::Games; }
 
 void FillGames() {
     g_play = PlayDraw{};
@@ -221,65 +218,7 @@ void PressCast(int i) {
     PlayMenuSound(0);
     Refresh();
 }
-// Co-op's lobby: who is here, and one button that says what comes next.
-enum class LobbyGo { Invite, Cancel, Choose, Wait, Partner, Resume, Nothing };
-LobbyGo LobbyNow() {
-    namespace co = gameplay::coop;
-    if (!co::Available()) return LobbyGo::Nothing;
-    if (co::Active()) return game::InLevel() ? co::CanGoToPartner() ? LobbyGo::Partner : LobbyGo::Resume : co::Leading() ? LobbyGo::Choose : LobbyGo::Wait;
-    return co::SessionState() ? LobbyGo::Cancel : co::CanSteamInvite() ? LobbyGo::Invite : LobbyGo::Nothing;
-}
-void FillLobby() {
-    namespace co = gameplay::coop;
-    g_play = PlayDraw{};
-    g_play.screen = 5;
-    const int state = co::SessionState();
-    const bool on = co::Active(), lead = on && co::Leading();
-    const std::string them = co::PartnerName().empty() ? std::string("your friend") : co::PartnerName();
-    auto& me = g_play.seat[0];
-    auto& you = g_play.seat[1];
-    me.name = co::MyName();
-    me.who = PickNow();
-    me.lead = lead;
-    me.line = lead ? "You lead: you pick the level" : "Ready";
-    if (on) {
-        you.name = them;
-        you.who = std::max(0, co::PartnerCast() < 0 ? 1 : co::PartnerCast());
-        you.lead = !lead;
-        you.line = co::PartnerInLevel() ? "In a level" : lead ? "Ready" : "Leads: picks the level";
-    } else {
-        you.name = state ? them : "Nobody yet";
-        you.line = state == 1 ? "Connecting..." : state == 2 ? "Joining their game..." : !co::Available() ? "Steam is not available" : "Invite a friend, or let one join you";
-    }
-    switch (LobbyNow()) {
-    case LobbyGo::Invite: g_play.goText = "Invite a Friend"; break;
-    case LobbyGo::Cancel: g_play.goText = "Cancel"; break;
-    case LobbyGo::Choose: g_play.goText = "Choose a Level"; break;
-    case LobbyGo::Wait: g_play.goText = "Waiting for " + them; g_play.goOff = true; break;
-    case LobbyGo::Partner: g_play.goText = "Go to " + them; break;
-    case LobbyGo::Resume: g_play.goText = "Back to the Game"; break;
-    default: g_play.goText = "Invite a Friend"; g_play.goOff = true;
-    }
-}
-void PressLobby() {
-    namespace co = gameplay::coop;
-    const LobbyGo what = LobbyNow();
-    PlayMenuSound(what == LobbyGo::Wait || what == LobbyGo::Nothing ? 4 : 0);
-    switch (what) {
-    case LobbyGo::Invite: co::SteamInvite(); break;
-    case LobbyGo::Cancel: co::Leave(); Refresh(); break;
-    case LobbyGo::Choose: CoopChoose(); break;
-    case LobbyGo::Partner: co::GoToPartner(); Close(true); break;
-    case LobbyGo::Resume: Close(true); break;
-    default: break;
-    }
-}
 void FocusOn(int elem);
-void OpenLobby() {
-    g_lobbyFromMain = true;
-    OpenGroup(kLobbyGroup);
-    FocusOn(kGo);
-}
 // What both screens of banners show round them.
 void OwnScreen(std::vector<int>& order, const std::wstring& title) {
     order.push_back(kBack);
@@ -389,7 +328,6 @@ bool StartOld(int n) {
 }
 void PressGo() {
     namespace rc = gameplay::random_chapter;
-    if (LobbyPage()) { PressLobby(); return; }
     const int set = Cfg().chapter_levels, l = g_level;
     if (!PlayPage() || l < 0 || l >= LevelsOf(set, g_chosen)) return;
     const int id = scit::random::kRosso + 1 + g_chosen;
@@ -426,13 +364,6 @@ int PlayStep(int f, int dx, int dy) {
     if (PlayPage()) {   // one line down: the hero, his version, the settings, then Back and Start. Left and right change what one is on.
         if (f == kGo || f == kBack) return dy < 0 ? kGo - 1 : dx < 0 ? kBack : dx > 0 ? kGo : f;
         return f < kPick0 || f > kGo ? kGo : dx ? f : std::max(f + dy, kPick0);
-    }
-    if (LobbyPage()) {   // the rows that show (not always the same), then Back and the button
-        const int r0 = kValue0 + kPlayRow, last = r0 + std::max(1, int(g_shown.size())) - 1;
-        if (f == kGo || f == kBack) return dy < 0 ? last : dx < 0 ? kBack : dx > 0 ? kGo : f;
-        if (dx) return f;
-        if (f >= r0 && f < kValue0 + kNativeRows) return dy > 0 ? (f >= last ? kGo : f + 1) : std::max(r0, f - 1);
-        return kGo;
     }
     if (CastPage()) {
         const int r0 = kValue0 + kCastRow, last = r0 + kCastRows - 1;
@@ -472,7 +403,7 @@ void PlayKeys() {
     else if ((x || y) && Now() >= repeatAt) { fire = true; repeatAt = Now() + 0.14; }
     if (!fire || !g_open || !PlayViews() || Now() - g_openedAt < 0.15) return;
     int f = FocusedElem();
-    if (f < 0) f = g_view == View::Games ? kCard0 : PlayPage() || LobbyPage() ? kGo : CastPage() ? kCast0 : kChap0 + g_chosen;
+    if (f < 0) f = g_view == View::Games ? kCard0 : PlayPage() ? kGo : CastPage() ? kCast0 : kChap0 + g_chosen;
     const int to = PlayStep(f, x, y);
     if (to == f) return;
     if (g_view == View::Levels && to >= kChap0 && to < kChap0 + kChapterRows && to - kChap0 != g_chosen) PickChapter(to - kChap0);
@@ -486,17 +417,6 @@ std::wstring PlayHelp(int f) {
     if (g_view == View::Games && f >= kCard0 && f < kCard0 + kCards) {
         const int s = kGameSets[f - kCard0];
         return GameHere(s) ? std::wstring(SetInfo(s)) : L"Not here yet: Extras, Add Your Old Games.";
-    }
-    if (LobbyPage()) {
-        switch (LobbyNow()) {
-        case LobbyGo::Invite: return L"Opens Steam's friends list. Your friend accepts, and their game starts and joins you here.";
-        case LobbyGo::Cancel: return L"Stops waiting for your friend.";
-        case LobbyGo::Choose: return L"Everyone here? Pick the game and the level. When you press Start, your friend's game goes there too.";
-        case LobbyGo::Wait: return L"Nothing to do now: when they start a level, your game goes there too.";
-        case LobbyGo::Partner: return L"To where your friend is in this level.";
-        case LobbyGo::Resume: return L"You are playing together.";
-        default: return gameplay::coop::Available() ? L"The Steam overlay is off. Turn it on to invite, or your friend picks Join Game on you in Steam." : L"Co-op needs Steam running.";
-        }
     }
     if (CastPage() && f >= kCast0 && f < kCast0 + kCast) {
         const int i = f - kCast0;

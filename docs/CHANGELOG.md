@@ -13,6 +13,11 @@
     your friend, and its attacks and snowballs are there for both. How they behave, how fast and how strong they are is the leader's choice; until now they
     kept to their paths when you played together. When one of you falls they walk back instead of vanishing.
   - **Nothing found gets lost**: who comes into a level later gets what the other one had already found, and their checkpoint.
+  - **A new page, Play Together** (main menu: Co-op), like the other new menus: both of you side by side, who leads, *Free* or *Team* with its rules, and
+    one button that says what comes next. Your friend stands beside you on *Before You Go*, and the pause menu has *Go to* your friend.
+  - **Go to your friend puts you beside them, on solid ground**, also when they are in the air or in a bubble over a pit. You used to land inside them, or fall.
+  - **Your friend sees the colour of your suit**, and you see theirs. If you both wear the same one, each sees the other in another colour.
+- **The rescue from a pit works.** Santa was put back a hand above the ground, sank through it and fell again, three times, and then lost the life after all.
 - **Wall jumps look right** (Moves: Reindeer). Santa slides down a wall with a pose of his own, turns away from it in one smooth movement when he
   jumps off, and stays turned: the stick, which still points at the wall, used to turn him back in the next picture. Running along a wall he keeps his
   own run and leans off it, once for each wall until he lands. Climbing up a ledge no longer ends with a landing.
