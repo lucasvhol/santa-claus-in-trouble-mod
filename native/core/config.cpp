@@ -230,6 +230,14 @@ bool LaterKey(const std::string& key, const std::string& val, ModConfig& cfg, bo
 } // namespace
 
 // The four choices and Continue. Of its own: the list of keys below is as long as the compiler lets it be.
+static bool ReadDuo(ModConfig& c, const std::string& key, const std::string& val, bool& ok) {   // v125
+    if (key == "coop_ice") c.coop_ice = ParseBool(val, &ok);
+    else if (key == "coop_thaw") c.coop_thaw = std::clamp(ParseInt(val, &ok), 0, 2);
+    else if (key == "coop_tough") c.coop_tough = ParseBool(val, &ok);
+    else if (key == "coop_share") c.coop_share = ParseBool(val, &ok);
+    else return false;
+    return true;
+}
 static bool ReadChoice(ModConfig& c, const std::string& key, const std::string& val, bool& ok) {
     if (key == "bells") c.bells = std::clamp(ParseInt(val, &ok), 0, 2);
     else if (key == "choices_made") c.choices_made = ParseBool(val, &ok);
@@ -446,7 +454,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             else if (key == "move_anims") ParseBool(val, &ok);   // gone in v21: the moves always have their animations
             else if (key == "exp_sack_attack") { old.exp_sack_attack = ParseBool(val, &ok); old.seen = true; }
             else if (key == "game_mode") res.config.game_mode = std::clamp(ParseInt(val, &ok), 0, 5);
-            else if (ReadChoice(res.config, key, val, ok)) {}
+            else if (ReadChoice(res.config, key, val, ok) || ReadDuo(res.config, key, val, ok)) {}
             else if (key == "santa_anims") { res.config.santa_anims = uval == "true" ? 1 : uval == "false" ? 0 : std::clamp(ParseInt(val, &ok), 0, 3); if (res.config.santa_anims == 2) res.config.santa_anims = 1; sawAnims = true; }   // 2: the earlier Enhanced, gone from the menus
             else if (key == "feet_ground") { res.config.feet_ground = ParseBool(val, &ok); sawFeet = true; }
             else if (key == "suit_colour") res.config.suit_colour = std::clamp(ParseInt(val, &ok), 0, 8);
@@ -749,6 +757,8 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "coop_exit = " << (cfg.coop_exit ? "true" : "false") << "\n";
     out << "coop_combo = " << (cfg.coop_combo ? "true" : "false") << "\n";
     out << "coop_rank = " << (cfg.coop_rank ? "true" : "false") << "\n";
+    if (HasBlizzard(cfg)) out << "coop_ice = " << (cfg.coop_ice ? "true" : "false") << "\ncoop_thaw = " << cfg.coop_thaw << "\ncoop_tough = " << (cfg.coop_tough ? "true" : "false")
+                              << "\ncoop_share = " << (cfg.coop_share ? "true" : "false") << "\n";
     if (cfg.coop_local) out << "coop_local = true\n";
     if (cfg.menu_tour) out << "menu_tour = true\n";
     if (cfg.coop_partner_hue != 120.f) out << "coop_partner_hue = " << cfg.coop_partner_hue << "\n";

@@ -178,9 +178,9 @@ void OverlayRenderer::DrawTogether(IDirect3DDevice9* device, const menu::togethe
         const float cy = b.y + 25.f * u;
         left(25.f * u, b.x + 22.f * u, cy, v.head, v.rules ? kRed : kPale);
         if (!v.headTag.empty()) { const float px = shrink(20.f * u, b.w * 0.6f, v.headTag); left(px, b.x + b.w - 20.f * u - wide(px, v.headTag), cy, v.headTag, v.rules ? kOliveDeep : kSoft); }
-        for (int i = 0; i < tg::kRules; ++i) {
+        for (int i = 0; i < v.ruleCount; ++i) {
             const auto& k = v.rule[i];
-            const auto q = place(tg::RuleBox(i));
+            const auto q = place(tg::RuleBox(v, i));
             const bool on = focus == tg::kRule0 + i, live = v.rules && v.mine;
             const float my = q.y + q.h * 0.5f;
             if (on) rowOn(q);

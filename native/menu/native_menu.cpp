@@ -21,6 +21,7 @@
 #include "menu/native_menu.hpp"
 #include "gameplay/camera_control.hpp"
 #include "night/night.hpp"
+#include "shooter/duo_math.hpp"
 #include "shooter/shooter.hpp"
 #include "menu/menu_files.hpp"
 #include "menu/focus_grid.hpp"
@@ -1813,9 +1814,7 @@ std::vector<Page> BuildPages() {
         Page pg{ L"Co-op style", {}, true };
         namespace co = gameplay::coop;
         auto rules = [&c] {
-            return co::Leading() ? ScRules{ uint8_t(c.coop_style == 1), uint8_t(c.coop_bubble), uint8_t(c.coop_bubble_limit), uint8_t(c.coop_bounce),
-                                            uint8_t(c.coop_twins), uint8_t(c.coop_exit), uint8_t(c.coop_combo), uint8_t(c.coop_rank) }
-                                 : co::TeamNow().rules;
+            return co::Leading() ? co::MyRules(c) : co::TeamNow().rules;
         };
         auto help = [](Row r, const wchar_t* text) {
             std::wstring t = text;
@@ -3493,7 +3492,6 @@ void AddButtonToFocusOrder() {
     if(Combined())sites[0].own={"Blizzard"};
     if (!core::HasBlizzard(Cfg()) && sites[0].own.size() == 2) sites[0].own.pop_back();   // v64: no such button
     if (FrontMode()) sites[0].own = { "Coop", "GoOn", "GoOnInfo", "Extras", "ExtrasBack" };
-    if (Cfg().fpsShell) sites[0].own.erase(sites[0].own.begin());   // Blizzard is played alone
     if (core::kDefinitive) sites[0].own = { "ModOptions", "Coop", "GoOn", "GoOnInfo", "Extras", "ExtrasBack", "AddGames", "ExtrasHead" };
     for (size_t i = 0; i < sites.size(); ++i) {
         const Site& s = sites[i];
@@ -4702,6 +4700,18 @@ bool StartShared(int episode, int level, int extra) {
         UseLevels(6);
     } else if (Cfg().chapter_levels != 8 || episode == 1 || episode == 4) UseLevels(0);
     return StartLevel(episode, level);
+}
+bool StartSharedBlizzard(int episode, int level, int hard) {
+    namespace rc = gameplay::random_chapter;
+    int as = 0;
+    if (!game::Desk()) return false;
+    if (episode == rc::kEpisode) {
+        if (!rc::StartHard(hard)) return false;
+        as = std::clamp(scit::random::HardChapterOf(hard), 1, 5);
+    }
+    if (shooter::On()) return StartLevel(episode, level);       // on from one level to the next: the mode goes on
+    shooter::Begin(episode, level, as);
+    return shooter::On();
 }
 int OldPlaying() { return OldLevelNow(); }
 int CastNow() { return core::kDefinitive ? PickNow() : 0; }

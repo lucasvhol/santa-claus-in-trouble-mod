@@ -168,7 +168,7 @@ arms::Pose UnderPose();   // v64
 void Build(math::Gun g, const Anim& a, const Look& look, Drawn& out);
 // v62: things lying in the world, in view space like everything here. A weapon without his arms, or a box of ammo, with
 // its middle at `at` (which also turns and sizes it); added to `out` (cleared by the caller), with a soft glow behind it.
-void BuildLoose(math::Gun g, const M34& at, Drawn& out);
+void BuildLoose(math::Gun g, const M34& at, Drawn& out, bool held = false);   // v125 held: round its grip, not its middle
 void BuildBox(math::Ammo kind, const M34& at, Drawn& out);
 // v72: a thing of a fight (shooter.hpp Item::fx), 1 m large before `at` sizes it; `t` s it has been there.
 constexpr int kFxKinds = 23;   // v78: 17 the glint of a weak spot, 18 coals; v79: 19 a star sparkle

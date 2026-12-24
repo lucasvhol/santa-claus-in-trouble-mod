@@ -3,6 +3,7 @@
 
 #include "anim/anim_data.hpp"
 #include "anim/foot_fit_math.hpp"
+#include "anim/hold_math.hpp"
 #include "anim/life.hpp"
 #include "core/plugin_main.hpp"
 #include "diagnostics/logger.hpp"
@@ -44,6 +45,7 @@ struct Part { UINT vertices = 0, triangles = 0; };
 std::vector<Part> g_parts;                 // his draws
 li::Body g_body;                           // what hangs on a Deluxe hero, his eyes
 li::State g_life;
+scit::anim::hold::Arms g_arms;              // v125
 std::string g_beard;                       // Santa's weights and bones (8 bytes a point) with the beard on its own
 std::string g_beardWas;                    // the first of the game's, to be sure they are these
 IDirect3DVertexBuffer9* g_beardBuffer = nullptr;
@@ -61,6 +63,7 @@ void ReadLife(const std::string& crf, const std::vector<std::array<float, 16>>& 
     std::vector<std::string> names;
     std::vector<int> parents;
     for (const auto& b : bones) { names.push_back(b.name); parents.push_back(b.parent); }
+    g_arms = scit::anim::hold::Know(names, parents);
     g_body = li::Know(names, parents, inverse);
     if (!g_body || g_body.rabbit) return;
     std::vector<sk::SkinPart> parts;
@@ -310,6 +313,13 @@ void Step(void* controller, const game::Vec3& feet, float speed, bool on, bool l
 }
 
 void OnFrameEnd() { g_picture = true; }
+bool HoldWeapon(std::vector<sk::Bone34>& pose, float grip[3]) {
+    if (core::kDefinitive || !Ready() || !g_arms.ok || pose.size() < ff::kBones) return false;
+    const float turn = -g_facing / 57.29578f;
+    const ff::V at = scit::anim::hold::Hold(pose, g_bind, g_arms, { std::sin(turn), 0.f, std::cos(turn) });
+    for (size_t i = 0; i < 3; ++i) grip[i] = at[i];
+    return true;
+}
 void OnDeviceGone() { Drop(g_beardBuffer); Drop(g_eyeTex); }
 
 void BeforeDraw(IDirect3DDevice9* dev, INT base, UINT numVertices, UINT primCount) {

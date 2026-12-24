@@ -520,7 +520,7 @@ MenuFilesResult BuildMenuFiles(const std::string& ctx_in, const std::string& cui
             const bool both=core::kDefinitive && edition==4;
             // The mod's own main menu: Continue with the last level under it, then the others (Rewrapped's 64 apart, the Definitive edition's
             // six 57 apart); Extras has a page of its own in the same place.
-            const bool front=edition==6 || edition==7, together=edition==6;   // Blizzard (7) has no Co-op
+            const bool front=edition==6 || edition==7, together=front;   // (v125: Blizzard, 7, has Co-op too)
             const auto id=U32(ctx,8)-(front?4:both?7:0);
             const int down=both?56:0;
             if(!patch("MainMenu","NewGame",front?279:both?268:164,both?id+3:front?0:id-1,0) ||

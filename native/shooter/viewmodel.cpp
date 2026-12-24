@@ -580,6 +580,11 @@ void Draw(IDirect3DDevice9* dev) {
             vm::BuildFx(it.fx, vm::Mul(vm::Move(it.at.x, it.at.y, it.at.z), vm::Mul((it.fx==13 || it.fx==14) ? vm::M34{} : upright, vm::Scale(size, size, size))), it.age, world, it.turn, it.ground);
             continue;
         }
+        if (it.held) {   // v125: the friend's weapon
+            const float s = size / 2.4f;
+            vm::BuildLoose(it.gun, vm::Mul(vm::Move(it.at.x, it.at.y, it.at.z), vm::Mul(upright, vm::Mul(vm::RotY(it.face), vm::Scale(s, s, s)))), world, true);
+            continue;
+        }
         const float pulse = 0.75f + 0.25f * std::sin(it.age * 3.f);
         const int g8 = int((gun ? 110.f : 70.f) * pulse);
         const float centre[3] = { it.at.x, it.at.y + bob * 0.5f, it.at.z + 0.3f };

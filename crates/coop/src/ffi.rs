@@ -200,6 +200,8 @@ pub struct ScRules {
     pub rank: u8,
     /// v123: how the creatures are (the proxy's own coding).
     pub beasts: [u8; 16],
+    /// v125: frozen instead of in a bubble; tenths of a second to thaw.
+    pub ice: u8,
 }
 
 /// v18: the Team style now.
@@ -214,6 +216,7 @@ pub struct ScTeam {
     pub left: u8,
     pub falls: u8,
     pub hold: f32,
+    pub thaw: f32,
     pub bubble: ScVec3,
     pub twin: [u32; TWINS],
     pub twin_state: [u8; TWINS],
@@ -389,6 +392,7 @@ pub extern "C" fn scit_coop_set_rules(h: *mut Handle, r: ScRules) {
         combo: r.combo != 0,
         rank: r.rank != 0,
         beasts: r.beasts,
+        ice: r.ice.min(100),
     };
     with(h, (), |h| h.core.set_rules(rules));
 }
@@ -422,6 +426,7 @@ pub unsafe extern "C" fn scit_coop_team(h: *mut Handle, out: *mut ScTeam) -> i32
             combo: r.combo as u8,
             rank: r.rank as u8,
             beasts: r.beasts,
+            ice: r.ice,
         },
         partner_here: t.partner_here as u8,
         me_down: t.me_down as u8,
@@ -431,6 +436,7 @@ pub unsafe extern "C" fn scit_coop_team(h: *mut Handle, out: *mut ScTeam) -> i32
         left: t.left,
         falls: t.falls,
         hold: t.hold,
+        thaw: t.thaw,
         bubble: sv(t.bubble),
         twin: t.twins.map(|x| x.0),
         twin_state: t.twins.map(|x| x.1 as u8),

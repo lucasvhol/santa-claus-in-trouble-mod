@@ -6,6 +6,8 @@
 //! - **Head bounce**: the proxy does it; here it's only allowed or not, and told to the partner.
 //! - **Twin presents**: up to three per level that only open while both are near.
 //! - **Exit**: closed until both are near it.
+//! - **Ice** (v125, Blizzard; in place of the bubble): who has no health left freezes where they stand, or on the last solid ground
+//!   after a fall. The partner thaws them by standing beside them for a while. Both frozen: back to the checkpoint, as with bubbles.
 //!
 //! Whoever leads sets the rules for both. Without a partner in the same level nothing is locked.
 
@@ -29,6 +31,8 @@ const BUBBLE_RISE_SECS: f64 = 1.0;
 const TOUCH: f32 = 1.3;
 const TOUCH_HEIGHT: f32 = 2.2;
 const TOUCH_AFTER: f64 = 1.2;
+/// Ice: this near they thaw; what has thawed freezes again at half that pace when the partner steps away.
+pub const THAW_NEAR: f32 = 2.6;
 pub const GIVE_UP_SECS: f64 = 2.0;
 /// No word from the partner this long: they can't help (the session itself ends later).
 const HERE_SECS: f64 = 4.0;
@@ -48,11 +52,13 @@ pub struct Rules {
     pub rank: bool,
     /// v123: how the creatures are (native/gameplay/herd_math.hpp; all 0: as the game made them).
     pub beasts: [u8; 16],
+    /// v125 Blizzard: frozen instead of in a bubble, and thawed in so many tenths of a second. 0: bubbles.
+    pub ice: u8,
 }
 
 impl Default for Rules {
     fn default() -> Self {
-        Rules { team: false, bubble: 1, limit: 3, bounce: true, twins: true, exit: true, combo: true, rank: true, beasts: [0; 16] }
+        Rules { team: false, bubble: 1, limit: 3, bounce: true, twins: true, exit: true, combo: true, rank: true, beasts: [0; 16], ice: 0 }
     }
 }
 
@@ -76,9 +82,11 @@ impl Rules {
             combo: bits & 16 != 0,
             rank: bits & 32 != 0,
             beasts: [0; 16],
+            ice: 0,
         })
     }
     pub fn with_beasts(self, beasts: [u8; 16]) -> Rules { Rules { beasts, ..self } }
+    pub fn with_ice(self, ice: u8) -> Rules { Rules { ice: ice.min(100), ..self } }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -116,6 +124,8 @@ pub struct TeamView {
     pub falls: u8,
     /// Holding jump to give up, 0..1.
     pub hold: f32,
+    /// Ice: how far the frozen one is thawed, 0..1 (whichever of us that is).
+    pub thaw: f32,
     pub bubble: [f32; 3],
     pub twins: [(u32, TwinState); TWINS],
 }
@@ -132,6 +142,8 @@ pub struct Team {
     /// I freed the partner: their presence may say "down" for a moment longer.
     freed_at: Option<f64>,
     partner_down_since: Option<f64>,
+    thaw: f32,
+    ticked: f64,
     was_dying: bool,
     /// The death under way was asked for by the rules: it isn't a new event.
     die_asked: bool,
@@ -187,6 +199,11 @@ pub fn float(at: [f32; 3], partner: [f32; 3], age: f64, dt: f32) -> [f32; 3] {
     out
 }
 
+/// Near enough to thaw somebody.
+fn beside(a: [f32; 3], b: [f32; 3]) -> bool {
+    ((a[0] - b[0]).powi(2) + (a[2] - b[2]).powi(2)).sqrt() < THAW_NEAR && (a[1] - b[1]).abs() < TOUCH_HEIGHT
+}
+
 impl Team {
     /// A new session, or none: nobody's rules but mine.
     pub fn new_session(&mut self) {
@@ -199,6 +216,7 @@ impl Team {
         self.bubble = None;
         self.used = 0;
         self.falls = 0;
+        self.thaw = 0.0;
         self.was_dying = false;
         self.die_asked = false;
         self.twins_paid = false;
@@ -257,10 +275,12 @@ impl Core {
         }
         let now = self.inp.now;
         self.team.used = self.team.used.saturating_add(1);
-        self.team.bubble = Some(Bubble { pos: [safe[0], safe[1] + 0.5, safe[2]], safe, since: now, last: now, held_since: None });
+        self.team.thaw = 0.0;
+        let up = if r.ice > 0 { 0.0 } else { 0.5 };
+        self.team.bubble = Some(Bubble { pos: [safe[0], safe[1] + up, safe[2]], safe, since: now, last: now, held_since: None });
         self.last_presence = -10.0; // tell the partner at once
         let left = self.bubbles_left(&r);
-        self.log(format!("in a bubble ({})", if left == 255 { "no limit".into() } else { format!("{left} left") }));
+        self.log(format!("{} ({})", if r.ice > 0 { "frozen" } else { "in a bubble" }, if left == 255 { "no limit".into() } else { format!("{left} left") }));
         true
     }
 
@@ -302,6 +322,7 @@ impl Core {
                 .bubble
                 .and_then(|b| b.held_since)
                 .map_or(0.0, |t| ((self.inp.now - t) / GIVE_UP_SECS).clamp(0.0, 1.0) as f32),
+            thaw: if self.team.down() || pdown { self.team.thaw } else { 0.0 },
             bubble: self.team.bubble.map_or([0.0; 3], |b| b.pos),
             twins,
         }
@@ -310,6 +331,9 @@ impl Core {
     /// Once a frame, after the messages were handled (also when not connected: a bubble must end).
     pub(crate) fn team_tick(&mut self) {
         let now = self.inp.now;
+        let dt = (now - self.team.ticked).clamp(0.0, 0.1) as f32;
+        self.team.ticked = now;
+        let ice = self.rules().ice;
         if self.state == State::Connected && self.leader && self.team.sent != Some(self.team.mine) {
             let r = self.team.mine;
             self.team.sent = Some(r);
@@ -328,7 +352,8 @@ impl Core {
         } else if self.team.partner_down_since.is_none() {
             self.team.partner_down_since = Some(now);
             let n = self.name.clone();
-            self.notify(format!("{n} is in a bubble - go and touch it!"), 4.0);
+            self.team.thaw = 0.0;
+            self.notify(if ice > 0 { format!("{n} is frozen - go and stand beside them!") } else { format!("{n} is in a bubble - go and touch it!") }, 4.0);
         }
 
         // My own death, seen from the game: with the partner in a bubble that was the team's last one standing.
@@ -369,7 +394,14 @@ impl Core {
             } else {
                 b.held_since = if self.inp.jump_held && age > 0.5 { b.held_since.or(Some(now)) } else { None };
                 let them = self.partner_last.as_ref().map_or(b.pos, |p| p.pos);
-                b.pos = float(b.pos, them, age, dt);
+                if ice > 0 {
+                    // (Their own game decides; this is what I see of it.)
+                    let near = self.partner_last.as_ref().is_some_and(|p| !p.airborne) && beside(b.pos, them);
+                    self.thaw(near, ice, dt);
+                    self.team.thaw = self.team.thaw.min(0.99);
+                } else {
+                    b.pos = float(b.pos, them, age, dt);
+                }
                 self.team.bubble = Some(b);
                 if b.held_since.is_some_and(|t| now - t >= GIVE_UP_SECS) {
                     self.team.bubble = None;
@@ -381,6 +413,13 @@ impl Core {
                     self.out.push_back(Cmd::Unbubble { pos: b.safe, yaw: self.inp.yaw });
                 }
             }
+        } else if pdown && !dying && ice > 0 {
+            let them = self.partner_last.as_ref().map_or([f32::MAX; 3], |p| p.pos);
+            let near = !self.inp.airborne && beside(them, self.inp.feet);
+            self.thaw(near, ice, dt);
+            if self.team.thaw >= 1.0 {
+                self.free_partner(them);
+            }
         } else if pdown && !dying && !self.inp.airborne {
             // Touching the partner's bubble, as I see it.
             let long = self.team.partner_down_since.is_some_and(|t| now - t >= TOUCH_AFTER);
@@ -388,12 +427,7 @@ impl Core {
                 let me = self.inp.feet;
                 let h = ((p[0] - me[0]).powi(2) + (p[2] - me[2]).powi(2)).sqrt();
                 if h < TOUCH && (p[1] - me[1]).abs() < TOUCH_HEIGHT {
-                    self.team.freed_at = Some(now);
-                    let (at, yaw) = (self.inp.at, self.inp.yaw);
-                    self.send(Body::Free { at, pos: me, yaw });
-                    self.out.push_back(Cmd::Sound { name: "Player_Respawn", pos: p });
-                    let n = self.name.clone();
-                    self.log(format!("freed {n}"));
+                    self.free_partner(p);
                 }
             }
         }
@@ -416,6 +450,22 @@ impl Core {
         }
     }
 
+    fn thaw(&mut self, near: bool, ice: u8, dt: f32) {
+        let step = dt * 10.0 / f32::from(ice.max(1));
+        self.team.thaw = (self.team.thaw + if near { step } else { -0.5 * step }).clamp(0.0, 1.0);
+    }
+
+    /// I got the partner out (`p`: where they are).
+    fn free_partner(&mut self, p: [f32; 3]) {
+        self.team.freed_at = Some(self.inp.now);
+        self.team.thaw = 0.0;
+        let (at, yaw, pos) = (self.inp.at, self.inp.yaw, self.inp.feet);
+        self.send(Body::Free { at, pos, yaw });
+        self.out.push_back(Cmd::Sound { name: "Player_Respawn", pos: p });
+        let n = self.name.clone();
+        self.log(format!("freed {n}"));
+    }
+
     fn both_down(&mut self) {
         self.team.falls = self.team.falls.saturating_add(1);
         self.notify("Both down - back to the checkpoint".into(), 4.0);
@@ -435,8 +485,11 @@ impl Core {
                 }
             }
             Body::Free { pos, yaw, .. } => {
-                if self.team.bubble.take().is_some() {
-                    self.out.push_back(Cmd::Unbubble { pos, yaw });
+                if let Some(b) = self.team.bubble.take() {
+                    // Out of a bubble where the partner stands; out of the ice where I froze, looking where I looked.
+                    let ice = self.rules().ice > 0;
+                    self.team.thaw = 0.0;
+                    self.out.push_back(if ice { Cmd::Unbubble { pos: b.pos, yaw: self.inp.yaw } } else { Cmd::Unbubble { pos, yaw } });
                     let n = self.name.clone();
                     self.notify(format!("{n} got you out!"), 3.0);
                 }

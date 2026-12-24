@@ -232,6 +232,10 @@ struct ModConfig {
     int coop_bubble_limit = 3;     // limited: per level, both together (file only)
     bool coop_bounce = true, coop_twins = true, coop_exit = true, coop_combo = true, coop_rank = true;
     void ResetTeamRules() { coop_bubble = 1; coop_bubble_limit = 3; coop_bounce = coop_twins = coop_exit = coop_combo = coop_rank = true; }
+    // v125 Blizzard for two (the leader's count for both): out of health he freezes until the friend thaws him, in so long (0 quick, 1, 2 slow);
+    // the creatures take more; a weapon one finds is both's.
+    bool coop_ice = true, coop_tough = true, coop_share = true;
+    int coop_thaw = 1;
     bool coop_local = false;       // v15: co-op between two copies of the game on this PC (developer test)
     float coop_partner_hue = 120.f; // v14: the partner Santa's suit, degrees from red (120 green, 240 blue)
     bool ta_ghost = true;          // v10: Time Attack shows the level's best run as a ghost marker
@@ -352,6 +356,7 @@ inline bool BlizzardOnly(const ModConfig& c) { return c.edition == 2; }
 inline bool HasBlizzard(const ModConfig& c) { return c.edition != 1; }
 // v65: Blizzard's own settings, which it keeps in a file of its own.
 inline void CopyBlizzard(ModConfig& to, const ModConfig& from) {
+    to.coop_ice = from.coop_ice; to.coop_tough = from.coop_tough; to.coop_share = from.coop_share; to.coop_thaw = from.coop_thaw;
     to.hudSize=from.hudSize; to.hudAlpha=from.hudAlpha; to.barTime=from.barTime;
     to.swayAmount=from.swayAmount; to.damageArrows=from.damageArrows; to.hitMarkers=from.hitMarkers;
     to.blizzard_balance = from.blizzard_balance;

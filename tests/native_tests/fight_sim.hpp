@@ -52,7 +52,7 @@ struct Kind3 { scit::shooter::enemy::Role role; uint32_t id; float reach, walk; 
 static const Kind3 kReal[6] = {
     { scit::shooter::enemy::Role::Rusher, 366, 1.9f, 1.9f, "troll" }, { scit::shooter::enemy::Role::Leaper, 20, 1.6f, 1.2f, "little yeti" }, { scit::shooter::enemy::Role::Leaper, 11, 1.9f, 1.9f, "penguin" },
     { scit::shooter::enemy::Role::Brute, 400, 1.9f, 6.0f, "bear" }, { scit::shooter::enemy::Role::Roller, 1, 1.6f, 1.2f, "hedgehog" }, { scit::shooter::enemy::Role::Thrower, 368, 1.9f, 2.5f, "snowman" } };
-static Fight3 FightThree(int level, int style, int before, int fights, Kind3 kind = { scit::shooter::enemy::Role::Rusher, 366, 1.9f, 1.9f }, scit::shooter::math::Gun gun = scit::shooter::math::Gun::Pistol, int count = 3, int chapter = 1) {
+static Fight3 FightThree(int level, int style, int before, int fights, Kind3 kind = { scit::shooter::enemy::Role::Rusher, 366, 1.9f, 1.9f }, scit::shooter::math::Gun gun = scit::shooter::math::Gun::Pistol, int count = 3, int chapter = 1, float tough = 1.f) {
     namespace br = scit::gameplay::brain;
     namespace gd = scit::shooter::guard;
     namespace en = scit::shooter::enemy;
@@ -77,7 +77,7 @@ static Fight3 FightThree(int level, int style, int before, int fights, Kind3 kin
             f.way[0] = { -4.f - 5.f * float(i), 0.f, 0.f }; f.way[1] = { -5.f * float(i), 0.f, 0.f };
             f.pos = { f.way[0].x + 4.f * roll(), 0.f, 0.f }; f.prev = f.way[0]; f.target = f.way[1]; f.walk = f.speed = kind.walk * (1.f + 0.125f * float(kQuick[level]));
             f.b.combo = br::ComboOf(kind.id); f.b.side = i % 2 ? 1.f : -1.f;
-            f.hp = en::HealthAt(role, chapter, level);
+            f.hp = int(float(en::HealthAt(role, chapter, level)) * tough + 0.5f);   // v125 tough: for two (duo_math.hpp)
             f.down = i >= count;
         }
         std::vector<Ball> balls;
@@ -279,4 +279,19 @@ static void FightTable(int fights) {   // each kind and level on a thread of its
         for (int level = 1; level < 4; ++level)
             for (const int old : { 3, 0 }) { const Fight3 f = FightThree(level, 0, old, fights, kKinds[0], sm::Gun::Pistol); std::printf("  why, trolls level %d %s: %.2f wound up, %.2f charges (%.2f met him), %.2f strikes from close by (%.2f met him)\n", level, old ? "v117" : "now ", f.windups, f.charges, f.chargeTouches, f.strikes - f.charges, f.touches - f.chargeTouches); }
     for (const auto& kind : line) for (const auto& l : kind) std::puts(l.c_str());
+}
+// v125: a fight for two against the same one alone. The creatures divide themselves, so each of the two has half of them on him, and those can take more.
+// How long it lasts, how much each is hurt (over the two ways to play that show it: he backs off, he stands), as a share of alone.
+struct Duo2 { double time = 0, hurt = 0; };
+static Duo2 FightForTwo(int level, float tough, int fights) {
+    namespace en = scit::shooter::enemy;
+    namespace sm = scit::shooter::math;
+    double t1 = 0, t2 = 0, d1 = 0, d2 = 0;
+    for (const Kind3& k : kReal) for (int style = 0; style < 2; ++style) {
+        const bool big = k.role == en::Role::Brute;
+        const sm::Gun gun = big ? sm::Gun::Rifle : k.role == en::Role::Roller || k.role == en::Role::Thrower ? sm::Gun::Smg : sm::Gun::Pistol;
+        const Fight3 one = FightThree(level, style, 0, fights, k, gun, 2, big ? 3 : 1), two = FightThree(level, style, 0, fights, k, gun, 1, big ? 3 : 1, tough);
+        t1 += one.seconds; t2 += two.seconds; d1 += one.damage; d2 += two.damage;
+    }
+    return { t2 / t1, d1 > 0.0 ? d2 / d1 : 1.0 };
 }

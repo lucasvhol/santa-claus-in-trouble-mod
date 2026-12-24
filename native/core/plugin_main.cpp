@@ -99,7 +99,6 @@ void PluginMain::EnsureInitialized(HMODULE self_module) {
         config_.world_enabled=previous.world_enabled;   // v90: shared
         config_.edition=2;
         config_.fpsShell=true;
-        config_.coop_local=false;
     }
     file_window_mode_ = config_.window_mode;
     if (config_.coop_local) config_.window_mode = WindowMode::Windowed;   // two windows side by side
@@ -257,7 +256,7 @@ void PluginMain::SetShooterMode(bool on) {
         shooter_config_.creature_where = 1;
         shooter_config_.creature_reach = 3;
         shooter_config_.creature_sight = 2;
-        const int level = std::clamp(config_.blizzard_level, 0, 2);
+        const int level = std::clamp(duo_level_ >= 0 ? duo_level_ : config_.blizzard_level, 0, 2);
         shooter_config_.creature_attackers = level == 0 ? 2 : 0;
         shooter_config_.creature_quick = level;
         shooter_config_.creature_rush = level;
@@ -269,6 +268,16 @@ void PluginMain::SetShooterMode(bool on) {
     }
     shooter_ = on;
     night_ = false;
+    if (on && duo_level_ >= 0) SyncBlizzard();
+}
+
+void PluginMain::SetDuo(int level, int balance, bool paths) {
+    level = std::clamp(level, -1, 3);
+    if (level == duo_level_ && balance == duo_balance_ && paths == duo_paths_) return;
+    duo_level_ = level;
+    duo_balance_ = balance;
+    duo_paths_ = paths;
+    SyncBlizzard();
 }
 
 void PluginMain::SyncBlizzard() {
@@ -278,7 +287,14 @@ void PluginMain::SyncBlizzard() {
     shooter_config_.controls_enabled = true;
     if (night_) return;   // v90: Long Night keeps its own creatures (below are Blizzard's)
     CopyBlizzard(shooter_config_, config_);
-    const int level = std::clamp(config_.blizzard_level, 0, 2);
+    if (duo_level_ >= 0) {
+        shooter_config_.blizzard_level = duo_level_;
+        shooter_config_.blizzard_balance = duo_balance_;
+        shooter_config_.blizzard_paths = duo_paths_;
+        shooter_config_.blizzard_returns = false;   // the two games would each bring them back at a moment of their own
+        shooter_config_.blizzard_extra = 0;
+    }
+    const int level = std::clamp(shooter_config_.blizzard_level, 0, 2);
     shooter_config_.creature_attackers = level == 0 ? 2 : 0;
     shooter_config_.creature_quick = level;
     shooter_config_.creature_rush = level;

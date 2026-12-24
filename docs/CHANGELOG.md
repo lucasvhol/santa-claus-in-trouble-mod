@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0-beta.3: Blizzard, co-op
+
+- **Blizzard for two** (main menu: Co-op; beta; both need this version). The levels, presents, checkpoints, lives and creatures are shared; each of you has your
+  own health, weapons and score, and you cannot hurt each other.
+  - **Frozen, not dead** (*Team*): out of health, or after a fall, you are frozen in ice and no life is lost. Your friend stands beside you and thaws you. Both
+    frozen: back to the checkpoint, and it costs a life. In *Free* it costs a life, as alone.
+  - **The creatures divide themselves**: each one fights whoever is nearer, and leaves somebody in ice alone. Both of you see it, its shots and what it loses.
+  - **The leader chooses** the level, the difficulty and four rules: how long thawing takes, whether you leave the level together, tougher creatures (they
+    can take half as much again, for two take them down twice as fast), and whether a weapon one of you finds is for both.
+  - You see your friend with the weapon they hold, its shots, their health above yours, and at the end what each of you did.
+- **The count at the end of a level is there again**, below *Level Completed*: creatures, hits, time and best time. It had been hidden by the window.
+
 ## 1.0.0-beta.7: Rewrapped
 
 - **Restart works again** (pause menu). It had done nothing for a long time: the game undid the start of the level at once. The level time starts
@@ -16,6 +28,7 @@
   - **A new page, Play Together** (main menu: Co-op), like the other new menus: both of you side by side, who leads, *Free* or *Team* with its rules, and
     one button that says what comes next. Your friend stands beside you on *Before You Go*, and the pause menu has *Go to* your friend.
   - **Go to your friend puts you beside them, on solid ground**, also when they are in the air or in a bubble over a pit. You used to land inside them, or fall.
+  - **At the start of a level your friend is there in one piece.** Around the place where a level begins they were drawn torn, and where you stood.
   - **Your friend sees the colour of your suit**, and you see theirs. If you both wear the same one, each sees the other in another colour.
 - **The rescue from a pit works.** Santa was put back a hand above the ground, sank through it and fell again, three times, and then lost the life after all.
 - **Wall jumps look right** (Moves: Reindeer). Santa slides down a wall with a pose of his own, turns away from it in one smooth movement when he

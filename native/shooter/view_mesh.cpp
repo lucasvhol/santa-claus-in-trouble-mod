@@ -2313,11 +2313,13 @@ const Model& BoxModel(math::Ammo kind) {
     return g_boxes[i];
 }
 }
-void BuildLoose(math::Gun g, const M34& at, Drawn& out) {
+void BuildLoose(math::Gun g, const M34& at, Drawn& out, bool held) {
     const Model& mo = Weapon(g);
     const Anim rest;
     // Around its own middle (between the grip and the mouth), so it turns in place.
-    const M34 m = Mul(at, Move(-mo.muzzle[0] * 0.5f, -0.03f, -mo.muzzle[2] * 0.45f));
+    // Held by a Santa two metres tall (v125): so large that it is seen in his mittens, the short ones most of all (0.5 to 1.4 m).
+    const float k = mo.muzzle[2] < 0.15f ? 2.f : std::clamp(0.32f / mo.muzzle[2] + 1.3f, 1.7f, 2.7f);
+    const M34 m = held ? Mul(at, Scale(k, k, k)) : Mul(at, Move(-mo.muzzle[0] * 0.5f, -0.03f, -mo.muzzle[2] * 0.45f));
     for (const Part& p : mo.parts) {
         if (p.arm || p.glow || p.id == kFlash) continue;   // not his arms, and no flash
         AddPart(p, Mul(m, Slimmed(g, p.id, PartMove(g, p.id, rest))), out);

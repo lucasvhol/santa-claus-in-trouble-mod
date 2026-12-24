@@ -312,6 +312,7 @@ void Definitive(ModConfig& c) {
     c.coop_open = was.coop_open; c.coop_local = was.coop_local; c.coop_loopback = was.coop_loopback;
     c.coop_style = was.coop_style; c.coop_bubble = was.coop_bubble; c.coop_bubble_limit = was.coop_bubble_limit;
     c.coop_bounce = was.coop_bounce; c.coop_twins = was.coop_twins; c.coop_exit = was.coop_exit; c.coop_combo = was.coop_combo; c.coop_rank = was.coop_rank;
+    c.coop_ice = was.coop_ice; c.coop_thaw = was.coop_thaw; c.coop_tough = was.coop_tough; c.coop_share = was.coop_share;
     if (c.window_mode == WindowMode::Vanilla) c.window_mode = WindowMode::Borderless;   // nothing chosen yet: the game's own fullscreen gave trouble
     if (c.chapter_levels < 6 || c.chapter_levels > 8) c.chapter_levels = 0;
     NormalizeMasters(c);

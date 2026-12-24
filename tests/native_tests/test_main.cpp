@@ -21,6 +21,7 @@
 #include "shooter/surface.hpp"
 #include "shooter/sfx.hpp"
 #include "shooter/sfx_ceiling.hpp"
+#include "shooter/duo_math.hpp"
 #include "shooter/enemy_brain.hpp"
 #include "shooter/fights.hpp"
 #include "fight_sim.hpp"
@@ -51,6 +52,7 @@
 #include "overlay/game_font.hpp"
 #include "gameplay/exp_math.hpp"
 #include "anim/foot_fit_math.hpp"
+#include "anim/hold_math.hpp"
 #include "anim/life.hpp"
 #include "anim/loco_state.hpp"
 #include "anim/anim_data.hpp"
@@ -695,18 +697,17 @@ int TestMenuFiles() {
             const std::string word("C\0o\0n\0t\0i\0n\0u\0e\0", 16);
             CHECK(c3.find(word)!=std::string::npos);
             CHECK(front["IngameMenu"].size()==windows(u3)["IngameMenu"].size() && !front["IngameMenu"].empty());
-            // Blizzard alone: the same without Co-op, the others closed up.
+            // Blizzard alone: the same six (v125: Co-op is there too).
             std::string c7,u7;
             CHECK(scit::menu::BuildMenuFiles(ctx,cui,c7,u7,7).ok);
             std::vector<El> own;
             auto lone=windows(u7);
             for(const auto& e:lone["MainMenu"]) if(e.name!="TitleLogo" && e.name!="GoOnInfo" && std::find(more.begin(),more.end(),e.name)==more.end()) own.push_back(e);
             std::sort(own.begin(),own.end(),[](const El& a,const El& b){return a.y<b.y;});
-            const std::vector<std::string> alone={"GoOn","NewGame","Options","Extras","QuitGame"};
-            if(own.size()!=alone.size()) for(const auto& e:own) std::printf("  Blizzard's main menu: %s at %d\n",e.name.c_str(),int(e.y));
-            CHECK(own.size()==alone.size());
-            for(size_t k=0;k<own.size() && k<alone.size();++k) CHECK(own[k].name==alone[k] && (!k || own[k].y==rows[k].y) && own[k].x==rows[0].x);
-            CHECK(windows(u7)["MainMenu"].size()+1==all.size() && windows(u7)["IngameMenu"].size()==front["IngameMenu"].size() && c7==c3);
+            if(own.size()!=order.size()) for(const auto& e:own) std::printf("  Blizzard's main menu: %s at %d\n",e.name.c_str(),int(e.y));
+            CHECK(own.size()==order.size());
+            for(size_t k=0;k<own.size() && k<order.size();++k) CHECK(own[k].name==order[k] && own[k].y==rows[k].y && own[k].x==rows[0].x);
+            CHECK(windows(u7)["MainMenu"].size()==all.size() && windows(u7)["IngameMenu"].size()==front["IngameMenu"].size() && c7==c3);
         }
         CHECK(fps["MainMenu"].size()==6);
         for(const auto& e:fps["MainMenu"]){
@@ -8674,8 +8675,9 @@ static int TestFlow() {
 static int TestTogether() {
     namespace tg = scit::menu::together;
     const auto page = [](const tg::Box& b) { return b.x >= 262.f && b.y >= 142.f && b.x + b.w <= 262.f + 1396.f && b.y + b.h <= 142.f + 796.f; };
-    for (int k = 0; k < 64; ++k) {
+    for (int k = 0; k < 128; ++k) {
         tg::View v;
+        if (k & 64) v.ruleCount = 4;   // v125: Blizzard
         v.openShows = k & 1; v.leaveShows = k & 2; v.goOff = k & 4; v.rules = k & 8; v.mine = k & 16;
         if (k & 32) v.looks = { "Default", "Santa", "Rosso" }; else v.colours.assign(9, 1u);
         v.style = { "Free", "Team" };
@@ -8685,14 +8687,14 @@ static int TestTogether() {
         if (v.openShows) { items.push_back({ tg::kOpen, tg::kOpenBox }); all.push_back(tg::kOpenBox); }
         if (v.leaveShows) { items.push_back({ tg::kLeave, tg::kLeaveBox }); all.push_back(tg::kLeaveBox); all.push_back(tg::kBoard); }
         if (!v.goOff) items.push_back({ tg::kGo, tg::kGoBox });
-        if (v.rules) for (int i = 0; i < tg::kRules; ++i) items.push_back({ tg::kRule0 + i, tg::RuleBox(i) });
+        if (v.rules) for (int i = 0; i < v.ruleCount; ++i) items.push_back({ tg::kRule0 + i, tg::RuleBox(v, i) });
         for (size_t a = 0; a < all.size(); ++a) {
             CHECK(page(all[a]));
             for (size_t b = a + 1; b < all.size(); ++b) CHECK(all[a].x + all[a].w <= all[b].x || all[b].x + all[b].w <= all[a].x || all[a].y + all[a].h <= all[b].y || all[b].y + all[b].h <= all[a].y);
         }
-        for (int i = 0; i < tg::kRules; ++i) {   // the rows of the rules: one below the other, in their box, each with room for what sets it
-            const auto b = tg::RuleBox(i), q = tg::RuleValue(v, i);
-            CHECK(b.x > tg::kRulesBox.x && b.x + b.w < tg::kRulesBox.x + tg::kRulesBox.w && b.y + b.h < tg::kRulesBox.y + tg::kRulesBox.h && (i == 0 || b.y >= tg::RuleBox(i - 1).y + tg::RuleBox(i - 1).h));
+        for (int i = 0; i < v.ruleCount; ++i) {   // the rows of the rules: one below the other, in their box, each with room for what sets it
+            const auto b = tg::RuleBox(v, i), q = tg::RuleValue(v, i);
+            CHECK(b.x > tg::kRulesBox.x && b.x + b.w < tg::kRulesBox.x + tg::kRulesBox.w && b.y + b.h < tg::kRulesBox.y + tg::kRulesBox.h && (i == 0 || b.y >= tg::RuleBox(v, i - 1).y + tg::RuleBox(v, i - 1).h));
             CHECK(q.x > b.x + 200.f && q.x + q.w <= b.x + b.w);
         }
         CHECK(tg::Has(v, tg::First(v)));
@@ -8722,6 +8724,113 @@ static int TestTogether() {
             CHECK(scit::menu::front::At(fv, b.x + 9.f, b.y + 9.f, part) == id && scit::menu::book::FlowAt(bv, b.x + 9.f, b.y + 9.f, part) == id);
             CHECK(scit::menu::front::Step(fv, id, 0, 1) == tg::Step(v, id, 0, 1) && scit::menu::book::FlowStep(bv, id, 0, -1) == tg::Step(v, id, 0, -1));
         }
+    }
+    return 0;
+}
+
+// v125: Blizzard for two. What both games must agree on, what goes over the wire and comes back, the friend's arms on their weapon, and what the settings keep.
+static int TestDuo() {
+    namespace d = scit::shooter::duo;
+    // The leader's rules, in the bytes the platform game has its creatures in.
+    for (int k = 0; k < 64; ++k) {
+        const d::Rules a{ k & 3, k >> 2 & 1, (k & 8) != 0, (k & 16) != 0, (k & 32) != 0 };
+        uint8_t raw[16];
+        d::Rules b;
+        d::Pack(a, raw);
+        CHECK(d::Unpack(raw, b) && b.level == a.level && b.balance == a.balance && b.paths == a.paths && b.tough == a.tough && b.share == a.share);
+    }
+    d::Rules kept{ 3, 1, false, false, false };
+    const uint8_t other[16] = { 7, 9, 9, 9 };
+    CHECK(!d::Unpack(other, kept) && kept.level == 3);
+    // Whom a creature fights: both games say the same, whichever of them asks, and it is the nearer one as soon as that is clear.
+    int leaders = 0;
+    for (uint32_t i = 0; i < 400; ++i) {
+        const float a = float(i * 37 % 211) * 0.13f, b = float(i * 91 % 197) * 0.13f;
+        const bool leads = d::Theirs(a, b, i, true), follows = d::Theirs(b, a, i, false);
+        CHECK(leads != follows);
+        if (std::fabs(a - b) > d::kAsNear) CHECK(leads == (b < a)); else leaders += !d::Theirs(a, b, i, true);
+    }
+    int near2 = 0;
+    for (uint32_t i = 0; i < 40; ++i) near2 += !d::Theirs(5.f, 5.f, i, true);
+    CHECK(near2 == 20 && leaders > 0);                  // side by side: half of them each
+    // Health for two: more, never twice as much, and as it was without the rule.
+    for (int level = 0; level < 4; ++level) {
+        CHECK(d::Health(100, level, false) == 100 && d::Health(100, level, true) > 100 && d::Health(100, level, true) < 200 && d::Health(1, level, true) >= 1);
+        CHECK(d::kThawed[level] > 0 && d::kThawed[level] < scit::shooter::math::kHealth && (level == 0 || d::kThawed[level] <= d::kThawed[level - 1]));
+    }
+    // Where the friend's figure is: at the level's zero point, where every level begins, too.
+    {
+        using namespace scit::anim::skin;
+        CHECK(SpaceOf(0.7f, 0.4f, true) == Space::Model && SpaceOf(16.7f, 0.39f, true) == Space::Model && SpaceOf(16.7f, 0.39f, false) == Space::Model);
+        CHECK(SpaceOf(0.7f, 0.9f, false) == Space::World && SpaceOf(0.7f, 60.f, true) == Space::World && SpaceOf(9.f, 60.f, false) == Space::None);
+    }
+    // ... and that is worth it: whole fights, two against one alone. Neither longer nor harder for each of them, and no walk either.
+    std::vector<std::thread> fights;
+    Duo2 two[4];
+    for (int level = 0; level < 4; ++level) fights.emplace_back([&two, level] { two[level] = FightForTwo(level, float(d::kToughFor[level]) / 100.f, 80); });
+    for (auto& f : fights) f.join();
+    for (int level = 0; level < 4; ++level) {
+        if (two[level].time > 0.95 || two[level].time < 0.6 || two[level].hurt > 1.1 || two[level].hurt < 0.55) std::printf("  level %d for two: %.2f as long, %.2f as much hurt\n", level, two[level].time, two[level].hurt);
+        CHECK(two[level].time < 0.95 && two[level].time > 0.6 && two[level].hurt < 1.1 && two[level].hurt > 0.55);
+    }
+    // Both hit the same one at once: what was hit here lately stands; quiet for a while: theirs does.
+    CHECK(d::Left(30, 45, 0.2) == 30 && d::Left(30, 45, 1.5) == 45 && d::Left(-5, 45, 0.2) == -5);
+    // Something thrown comes over whole.
+    for (int k = 0; k < 256; ++k) {
+        const d::Throw a{ k % 5, k * 4 % 1000, (k & 1) != 0, (k & 2) != 0, (k & 4) != 0, float(k % 40) * 0.5f, 0.05f + float(k % 30) * 0.05f, float(k % 13) * 0.4f, uint32_t(k * 257 & 0xFFFF) };
+        const float raw[3] = { d::Pack0(a), d::Pack1(a), d::Pack2(a) };
+        const d::Throw b = d::Unthrow(raw);
+        CHECK(a.kind == b.kind && a.damage == b.damage && a.roll == b.roll && a.quill == b.quill && a.back == b.back && a.id == b.id);
+        CHECK(std::fabs(a.grav - b.grav) < 0.03f && std::fabs(a.radius - b.radius) < 0.006f && std::fabs(a.burst - b.burst) < 0.06f);
+    }
+    const float bad[3] = { std::numeric_limits<float>::quiet_NaN(), -4.f, 1e30f };
+    CHECK(d::Unthrow(bad).id == 0 && d::Unthrow(bad).damage == 0 && d::Unthrow(bad).radius > 0.f);
+
+    // The arms: Santa's own measures (shoulders 0.44 apart, two bones of 0.155). The hands come together before him, no bone gets longer, and
+    // what does not hang on them stays: his head. The sack, whose bone hangs on his right hand, goes over his shoulder.
+    namespace h = scit::anim::hold;
+    using scit::anim::skin::Bone34;
+    const std::vector<std::string> names{ "Bip01Spine1", "Bip01Head", "Bip01RUpperArm", "Bip01RForearm", "Bip01RHand", "Bip01RFinger1", "Box25", "Bip01LUpperArm", "Bip01LForearm", "Bip01LHand" };
+    const std::vector<int> parents{ -1, 0, 0, 2, 3, 4, 4, 0, 7, 8 };
+    const h::Bind bind{ { 0.f, 0.61f, 0.01f }, { 0.f, 0.84f, 0.05f }, { -0.22f, 0.74f, 0.05f }, { -0.35f, 0.68f, 0.f }, { -0.33f, 0.77f, -0.12f }, { -0.2f, 0.84f, -0.15f }, { -0.22f, 0.76f, -0.15f },
+                        { 0.22f, 0.73f, 0.01f }, { 0.23f, 0.65f, 0.14f }, { 0.28f, 0.53f, 0.12f } };
+    const h::Arms arms = h::Know(names, parents);
+    CHECK(arms.ok && !h::Know({ "Bip01Head" }, { -1 }).ok);
+    Bone34 still{};
+    for (int i = 0; i < 3; ++i) still.r[i][i] = 1.f;
+    for (int turn = 0; turn < 8; ++turn) {
+        const float a = float(turn) * 0.785398f;
+        Bone34 spun{};                                  // the model may face any way: so does he
+        spun.r[0][0] = std::cos(a); spun.r[0][2] = std::sin(a); spun.r[1][1] = 1.f; spun.r[2][0] = -std::sin(a); spun.r[2][2] = std::cos(a);
+        std::vector<Bone34> m(names.size(), turn ? spun : still);
+        const h::V ahead{ turn ? -std::sin(a) : 0.f, 0.f, turn ? -std::cos(a) : -1.f };
+        const auto was = m;
+        const h::V grip = h::Hold(m, bind, arms, ahead);
+        namespace ff = scit::anim::footfit;
+        const auto at = [&](const std::vector<Bone34>& q, size_t bone, size_t joint) { return ff::At(q[bone], bind[joint]); };
+        for (const auto& [up, fore, hand] : { std::array<size_t, 3>{ 2, 3, 4 }, std::array<size_t, 3>{ 7, 8, 9 } }) {
+            CHECK(ff::Len(at(m, up, up) - at(was, up, up)) < 1e-3f);                                              // the shoulder stays
+            CHECK(ff::Len(at(m, up, fore) - at(m, fore, fore)) < 1e-3f && ff::Len(at(m, fore, hand) - at(m, hand, hand)) < 1e-3f);   // and the joints meet
+            CHECK(ff::Dot(at(m, hand, hand) - at(was, 0, 0), ahead) > 0.12f);                                     // the hand is before him
+        }
+        CHECK(ff::Len(at(m, 4, 4) - grip) < 0.02f && ff::Len(at(m, 9, 9) - at(m, 4, 4)) < 0.26f);
+        {   // the sack: over the right shoulder, its neck above it and no longer before his chest
+            const h::V neck = at(m, 6, 6) - (at(was, 2, 2) + at(was, 7, 7)) * 0.5f, right = ff::Cross({ 0, 1, 0 }, ahead);
+            CHECK(std::fabs(ff::Dot(neck, ahead) - h::kNeck[2]) < 1e-3f && std::fabs(ff::Dot(neck, right) - h::kNeck[0]) < 1e-3f && std::fabs(neck[1] - h::kNeck[1]) < 1e-3f);
+        }
+        for (const size_t same : { size_t(0), size_t(1) }) CHECK(ff::Len(at(m, same, same) - at(was, same, same)) < 1e-6f);
+        CHECK(ff::Len(at(m, 5, 5) - at(m, 4, 4)) < 0.2f);                                                        // the fingers go with the hand
+    }
+    std::vector<Bone34> few(3, still);
+    h::Hold(few, bind, arms, { 0, 0, -1 });                                                                       // (too few bones: nothing happens)
+
+    // The settings: kept in the file with Blizzard, and no preset takes them away.
+    scit::core::ModConfig c;
+    CHECK(c.coop_ice && c.coop_tough && c.coop_share && c.coop_thaw == 1);
+    if (scit::core::HasBlizzard(c)) {
+        c.coop_ice = false; c.coop_thaw = 2; c.coop_tough = false; c.coop_share = false;
+        const auto back = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(c)).config;
+        CHECK(!back.coop_ice && back.coop_thaw == 2 && !back.coop_tough && !back.coop_share);
     }
     return 0;
 }
@@ -8844,7 +8953,7 @@ int main(int argc, char** argv) {
         GROUP(TestGameFont),
         GROUP(TestKeyHold),
         GROUP(TestMenuV17),
-        GROUP(TestBook), GROUP(TestSettingsKept), GROUP(TestFlow), GROUP(TestTogether),
+        GROUP(TestBook), GROUP(TestSettingsKept), GROUP(TestFlow), GROUP(TestTogether), GROUP(TestDuo),
         GROUP(TestAdventureV171),
         GROUP(TestLockOn),
         GROUP(TestCameraV192),

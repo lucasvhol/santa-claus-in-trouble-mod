@@ -42,6 +42,14 @@ bool DecodePose(const std::string& blob, std::vector<Bone34>& local);
 bool BlendPoses(const std::vector<Bone34>& a, const std::vector<Bone34>& b, float f, std::vector<Bone34>& out);
 
 // ---- the shader's register layouts ----
+// v125: where a figure's bones are. `feet`, `origin`: how far their middle is from his feet and from the level's zero point, m; matrix: a world matrix with
+// his size stands at his feet. Levels begin at that very point: there both are near, and only the matrix can tell. (Before v125 it was taken for the
+// world there, and the friend was drawn in pieces, in the place of the one who looks.)
+enum class Space { None, World, Model };
+inline Space SpaceOf(float feet, float origin, bool matrix) {
+    if (origin < 2.5f && (matrix || feet >= 3.f)) return Space::Model;
+    return feet < 3.f ? Space::World : Space::None;
+}
 enum class Layout { None, R34, R44T, R44 };   // 3 regs (columns), 4 regs (columns + 0001), 4 regs (rows)
 int RegsPerBone(Layout l);
 const char* LayoutName(Layout l);

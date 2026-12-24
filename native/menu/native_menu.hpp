@@ -122,4 +122,6 @@ void UiSound(int id);
 // The Definitive edition: the level of 2002 being played (1-10, else 0), and a co-op partner's level started here too.
 int OldPlaying();
 bool StartShared(int episode, int level, int extra);
+// v125 Blizzard: a co-op partner's level (hard: the number of one of the mod's own chapters in the sixth place).
+bool StartSharedBlizzard(int episode, int level, int hard);
 } // namespace scit::menu

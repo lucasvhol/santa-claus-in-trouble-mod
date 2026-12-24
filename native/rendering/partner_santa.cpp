@@ -98,7 +98,7 @@ bool IsSanta(UINT numVertices, UINT primCount) {
 
 // ---- my Santa ----
 bool g_haveMe = false, g_facingKnown = false;
-float g_facing = 180.f;
+float g_facing = 180.f, g_size = 1.5f;
 float g_feet[3] = {}, g_yaw = 0.f;
 bool g_captured = false;
 std::string g_myPose, g_myPoseNext;
@@ -232,11 +232,13 @@ int SuitStage(IDirect3DDevice9* dev) {
 // A world matrix for model-space bones: three or four registers outside the bone block whose translation is
 // Santa's feet (within 1.5 m). Register index and layout, or -1.
 struct WorldReg { int reg = -1; sk::Layout layout = sk::Layout::None; };
-WorldReg FindWorld(UINT blockStart, UINT blockCount) {
+// `only`: the one found before; sized: not one of size 1 (near the level's zero point any matrix that does nothing would do).
+WorldReg FindWorld(UINT blockStart, UINT blockCount, WorldReg only = {}, bool sized = false) {
     WorldReg best;
     float bestD = 1.5f;
     for (UINT r = 0; r + 4 <= kRegs; ++r) {
         if (r + 4 > blockStart && r < blockStart + blockCount) continue;
+        if (only.reg >= 0 && r != UINT(only.reg)) continue;
         const float* v = g_vs + size_t(r) * 4;
         for (sk::Layout l : { sk::Layout::R34, sk::Layout::R44 }) {
             sk::Bone34 b{};
@@ -244,6 +246,7 @@ WorldReg FindWorld(UINT blockStart, UINT blockCount) {
             float n0 = 0, n1 = 0;
             for (int i = 0; i < 3; ++i) { n0 += b.r[i][0] * b.r[i][0]; n1 += b.r[i][1] * b.r[i][1]; }
             if (n0 < 0.25f || n0 > 16.f || std::fabs(n0 - n1) > 0.05f * n0) continue;   // not a rotation x scale
+            if (sized && std::fabs(n0 - 1.f) < 0.1f) continue;
             if (l == sk::Layout::R44 && std::fabs(v[15] - 1.f) > 1e-3f) continue;
             const float d = std::sqrt((b.r[0][3] - g_feet[0]) * (b.r[0][3] - g_feet[0]) + (b.r[1][3] - g_feet[1]) * (b.r[1][3] - g_feet[1]) +
                                       (b.r[2][3] - g_feet[2]) * (b.r[2][3] - g_feet[2]));
@@ -306,14 +309,17 @@ void AfterDraw(IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, INT base, UINT minI
     }
     const float dFeet = std::sqrt((c[0] - g_feet[0]) * (c[0] - g_feet[0]) + (c[1] - g_feet[1]) * (c[1] - g_feet[1]) + (c[2] - g_feet[2]) * (c[2] - g_feet[2]));
     const float dOrigin = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
-    const bool worldSpace = dFeet < 3.f;
-    const bool modelSpace = !worldSpace && dOrigin < 2.5f;
+    static WorldReg known;
     WorldReg wr;
-    if (modelSpace) wr = FindWorld(g_big.start, g_big.count);
+    if (dOrigin < 2.5f) wr = dFeet >= 3.f ? FindWorld(g_big.start, g_big.count) : FindWorld(g_big.start, g_big.count, known, true);
+    if (dFeet >= 3.f && wr.reg >= 0) known = wr;
+    const sk::Space space = sk::SpaceOf(dFeet, dOrigin, wr.reg >= 0);
+    const bool worldSpace = space == sk::Space::World, modelSpace = space == sk::Space::Model;
     if (wr.reg >= 0) {   // v22.1
         sk::Bone34 w{};
         sk::ReadBone(wr.layout, g_vs + size_t(wr.reg) * 4, w);
         const float turn = std::atan2(w.r[0][2], w.r[2][2]) * 57.29578f - g_yaw;
+        if (const float size = std::sqrt(w.r[0][0] * w.r[0][0] + w.r[1][0] * w.r[1][0] + w.r[2][0] * w.r[2][0]); size > 0.2f && size < 6.f) g_size = size;
         if (std::fabs(w.r[0][0] - w.r[2][2]) < 0.05f) { g_facing = turn - 360.f * std::floor(turn / 360.f); g_facingKnown = true; }
     }
     if (!g_loggedSpace) {
@@ -450,6 +456,8 @@ void SetPartner(bool show, const float pos[3], float yaw, const std::vector<anim
     g_plocal = local;
 }
 
+float Facing() { return g_facing; }
+float Size() { return g_size; }
 bool DrewPartner() { return g_drew; }
 void SetSuit(int dye) { g_wantDye = dye; }
 

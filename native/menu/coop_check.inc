@@ -3,6 +3,7 @@
 // the PC's own clock, so that the two logs can be laid side by side (build/coop_log.py); 6 s the leader pauses, 13 s the partner starts the level
 // again by the pause menu, 24 s the leader and 31 s the partner is put on a platform, 40 s the partner falls, 46 s the leader starts it again.
 // "coop <chapter> <level> late": the leader plays first, finds three presents, and only then invites; the partner comes into the middle of it.
+bool CheckStart(int chapter, int level) { return core::kDefinitive ? StartShared(chapter, level, 0) : Cfg().fpsShell ? StartSharedBlizzard(chapter, level, 0) : StartLevel(chapter, level); }
 #ifdef SCIT_DEFINITIVE_BUILD
 constexpr int kCheckRestart = int(book::kPause0) + int(book::kRestart);
 #else
@@ -162,12 +163,12 @@ bool MenuSteps(double t, bool leads, bool inLevel, int chapter, int level) {
     if (!inLevel) {
         if (step == 0 && t > 2.4) { step = 1; suit0 = Cfg().suit_colour; tell("at first"); shot(L"page"); }
         if (leads) {
-            tap(1, 3.0, tg::kStyle, XINPUT_GAMEPAD_DPAD_RIGHT, "How you play, to the right");
-            tap(3, 4.0, tg::kRule0 + 4, XINPUT_GAMEPAD_A, "Shared Combo, A");
+            if (Cfg().fpsShell) tap(1, 3.0, tg::kRule0, XINPUT_GAMEPAD_DPAD_RIGHT, "Thaw Time, to the right"); else tap(1, 3.0, tg::kStyle, XINPUT_GAMEPAD_DPAD_RIGHT, "How you play, to the right");
+            tap(3, 4.0, tg::kRule0 + (Cfg().fpsShell ? 3 : 4), XINPUT_GAMEPAD_A, Cfg().fpsShell ? "Weapons for Both, A" : "Shared Combo, A");
             if (step == 5 && t > 7.4) { step = 6; tell("after the partner's colour"); shot(L"team"); }
             tap(6, 8.0, tg::kGo, XINPUT_GAMEPAD_A, "Choose a Level, A");
             if (step == 8 && t > 9.4) { step = 9; say(LevelsPage() ? "the levels are there" : "THE LEVELS ARE NOT THERE"); shot(L"levels"); }
-            if (step == 9 && t > 10.0) { g_testPad = t < 10.15 ? XINPUT_GAMEPAD_B : 0; if (t > 11.0) { step = 10; tell("back from the levels"); core::kDefinitive ? StartShared(chapter, level, 0) : StartLevel(chapter, level); } }
+            if (step == 9 && t > 10.0) { g_testPad = t < 10.15 ? XINPUT_GAMEPAD_B : 0; if (t > 11.0) { step = 10; tell("back from the levels"); CheckStart(chapter, level); } }
         } else {
             if (step == 1 && t > 5.4) { step = 2; tell("the leader has chosen"); shot(L"follows"); }
             tap(2, 5.8, tg::kLook, XINPUT_GAMEPAD_DPAD_RIGHT, "my own colour, to the right");
@@ -213,6 +214,91 @@ bool MenuSteps(double t, bool leads, bool inLevel, int chapter, int level) {
     if (suit0 > 0) { Cfg().suit_colour = suit0; core::PluginMain::Instance().SaveConfig(); }
     Log("%s", "check: done");
     g_testPad = -1;
+    return true;
+}
+// "coop <chapter> <level> blizzard" (v125): Blizzard for two. By the time since both are in the level: 2 s they stand before each other, the partner shoots at
+// the leader (no harm), 7 s the leader shoots a creature and 14 s the partner another one, 21 s the partner is out of health and the leader thaws them, 31 s
+// both are (back to the checkpoint), 37 s the leader finds the level's weapon, 40 s the leader stands near the exit (it waits) and 43 s the partner too, 46 s the leader goes in. Both logs say every
+// half second how things stand.
+bool DuoSteps(double t, bool leads) {
+    static int step = 0, pic = 0;
+    static double sample = 0, bySide = 0;
+    static uint32_t runs = 0;
+    const auto say = [&](const std::string& what) { char b[80]; std::snprintf(b, sizeof b, "check: %s %.3f ", leads ? "LEADER " : "PARTNER", Now()); Log("%s", (b + what).c_str()); };
+    if (step == 0) { runs = game::LevelRuns(); if (uint8_t* s = game::Session()) game::WriteI32(s + game::kSessLives, 40); step = 1; }
+    if (Now() - sample > 0.5) { sample = Now(); say(shooter::CheckDuo()); }
+    if (runs != game::LevelRuns()) { runs = game::LevelRuns(); say("the level began again"); }
+    // Two presents near each other on floor that holds still, the same two in both games; with a creature: near the nth of them.
+    const auto places = [&](int nth, game::Vec3 (&at)[2]) {
+        std::vector<game::Vec3> gifts, beasts;
+        std::vector<std::pair<uint32_t, game::Vec3>> order;
+        game::ForEachElement([&](const game::Element& e) {
+            if (e.behaviour == game::kBehaviourPresent && gameplay::pit::Quiet(e.pos)) gifts.push_back(e.pos);
+            else if (game::IsCreatureType(e.type) && !(e.flags & 3u)) if (const uint32_t i = gameplay::herd::IndexOf(e.elem); i != kScNone) order.push_back({ i, e.pos });
+            return true;
+        });
+        std::sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& o : order) beasts.push_back(o.second);
+        const auto far1 = [](const game::Vec3& a, const game::Vec3& b) { return std::fabs(a.y - b.y) > 2.5f ? 1e9f : std::hypot(a.x - b.x, a.z - b.z); };
+        if (nth < 0) {
+            for (const auto& a : gifts) for (const auto& b : gifts) if (const float d = far1(a, b); d > 3.2f && d < 5.5f) { at[0] = a; at[1] = b; return true; }
+            return false;
+        }
+        for (const auto& c : beasts) {
+            const game::Vec3* one = nullptr;
+            const game::Vec3* two = nullptr;
+            for (const auto& g : gifts) if (const float d = far1(c, g); d > 4.f && d < 13.f) { if (!one) one = &g; else if (!two && far1(*one, g) > 1.2f) two = &g; }
+            if (one && two && nth-- == 0) { at[0] = *one; at[1] = *two; return true; }
+        }
+        return false;
+    };
+    const auto go = [&](int nth, const char* what) {
+        game::Vec3 at[2];
+        if (!places(nth, at)) { say(std::string(what) + ": NO SUCH PLACE"); return; }
+        const game::Vec3 to = at[leads ? 0 : 1];
+        say(std::string(what) + (game::Teleport({ to.x, to.y + 0.35f, to.z }) ? ": there" : ": COULD NOT GO THERE"));
+    };
+    const auto next = [&](double at) { if (t <= at) return false; ++step; return true; };
+    using shooter::CheckDuoDo;
+    switch (step) {
+    case 1: if (next(2.0)) { go(-1, "before each other"); CheckDuoDo(5); } break;
+    case 2: if (next(4.2)) { if (!leads) { say("I shoot at the friend"); CheckDuoDo(3); } } break;
+    case 3: if (next(5.6)) CheckDuoDo(4); break;
+    case 4: if (next(7.0)) { CheckDuoDo(6); go(0, "near a creature"); } break;
+    case 5: if (next(8.0)) { if (leads) { say("I shoot it"); CheckDuoDo(1); } } break;
+    case 6: if (next(14.0)) { CheckDuoDo(4); CheckDuoDo(6); go(1, "near another"); } break;
+    case 7: if (next(15.0)) { if (!leads) { say("I shoot it"); CheckDuoDo(1); } } break;
+    case 8: if (next(21.0)) { CheckDuoDo(4); go(-1, "before each other"); CheckDuoDo(5); } break;
+    case 9: if (next(22.5)) { if (!leads) { say("out of health"); CheckDuoDo(0); } } break;
+    case 10: if (next(26.0)) { const gameplay::coop::View o = gameplay::coop::Get(); if (leads && o.show) { say("I go to the friend"); gameplay::coop::GoToPartner(); } } break;
+    case 11: if (next(31.0)) { say("both out of health"); CheckDuoDo(0); } break;
+    case 12: if (next(37.0)) { game::Vec3 at{}; if (leads) { if (shooter::CheckPick(at)) { say("to the level's weapon"); game::Teleport({ at.x, at.y + 0.35f, at.z }); } else say("no weapon lies here"); } } break;
+    case 13: if (next(leads ? 40.0 : 43.0)) {                  // near the exit: it is closed till both are there
+        game::Vec3 p{}, at{}, best{};
+        float r = 0.f, d = 1e9f;
+        CheckDuoDo(6);
+        void* self = game::SantaController();
+        if (self && game::GetPos(p) && gameplay::modes::NearestExit(p, at, r)) for (int k = 0; k < 64 && d > 1e8f; ++k) {
+            const float a = 0.392699f * float((k % 16 + (leads ? 0 : 8)) % 16), out = 9.5f - 0.7f * float(k / 16), x = at.x + out * std::cos(a), z = at.z + out * std::sin(a);
+            game::ray::Hit hit;
+            if (out < r + 0.6f || game::ray::Cast(self, x, at.y + 3.f, z, 0.f, -1.f, 0.f, 8.f, hit) != 1 || hit.ny < 0.9f) continue;
+            d = out;
+            best = { x, at.y + 3.f - hit.dist, z };
+        }
+        if (d < 1e8f) { say("near the exit (" + std::to_string(r) + " m wide), " + std::to_string(d) + " m from it"); game::Teleport({ best.x, best.y + 0.35f, best.z }); } else say("NO PLACE NEAR THE EXIT");
+        } break;
+    case 14: if (next(46.0) && leads) {
+        game::Vec3 p{}, at{};
+        float r = 0.f;
+        if (game::GetPos(p) && gameplay::modes::NearestExit(p, at, r)) { say("to the exit"); game::Teleport({ at.x, at.y + 0.35f, at.z }); } else say("NO EXIT");
+        } break;
+    default: break;
+    }
+    static constexpr struct { double at; const wchar_t* what; } kPics[] = { { 3.6, L"friend" }, { 4.9, L"shoots" }, { 9.0, L"creature" }, { 16.0, L"another" }, { 24.6, L"ice" }, { 27.0, L"thaw" }, { 34.0, L"checkpoint" }, { 38.0, L"weapon" }, { 42.0, L"waits" }, { 48.5, L"exit" }, { 54.0, L"end" } };
+    if (pic < int(std::size(kPics)) && t > kPics[pic].at) tour::Request((leads ? L"d1-" : L"d2-") + std::wstring(kPics[pic++].what));
+    (void)bySide;
+    if (t < 56.0) return false;
+    Log("%s", "check: done");
     return true;
 }
 // "near": one copy. Santa is put 1.2 m aside at different heights over the floor, once while he stands and once while he falls: does it hold him?
@@ -269,13 +355,13 @@ bool RunCoopCheck() {
     static uint32_t on = kScNone;
     static bool held = false, dead = false;
     static uint32_t runs = 0;
-    static bool late = false, fight = false, menu = false;
+    static bool late = false, fight = false, menu = false, duo = false;
     static int herd = -1;                 // 0 as the game made them, 1 nosy, 2 naughty
     static int found = 0;
     if (state == 0) {
         const char* all = std::getenv("SCIT_CHECK");
         state = all && !std::strncmp(all, "coop", 4) ? 1 : -1;
-        if (state > 0) sscanf_s(all + 4, "%d %d", &chapter, &level), late = std::strstr(all, "late") != nullptr, fight = std::strstr(all, "fight") != nullptr, menu = std::strstr(all, "menu") != nullptr, herd = !std::strstr(all, "herd") ? -1 : std::strstr(all, "naughty") ? 2 : std::strstr(all, "nosy") ? 1 : 0;
+        if (state > 0) sscanf_s(all + 4, "%d %d", &chapter, &level), late = std::strstr(all, "late") != nullptr, fight = std::strstr(all, "fight") != nullptr, menu = std::strstr(all, "menu") != nullptr, duo = std::strstr(all, "blizzard") != nullptr, herd = !std::strstr(all, "herd") ? -1 : std::strstr(all, "naughty") ? 2 : std::strstr(all, "nosy") ? 1 : 0;
         since = Now();
     }
     if (state < 0) return state == -2;
@@ -290,7 +376,7 @@ bool RunCoopCheck() {
         g_testPad = 0;
         const auto count = [&](const char* when) { int all = 0, got = 0; game::CountPresents(all, got); say(std::string(when) + ": " + std::to_string(got) + " of " + std::to_string(all) + " presents"); };
         if (late && leads && found < 5) {
-            if (step == 0 && t > 2.0) { step = 1; core::kDefinitive ? StartShared(chapter, level, 0) : StartLevel(chapter, level); }
+            if (step == 0 && t > 2.0) { step = 1; CheckStart(chapter, level); }
             if (game::InLevel() && now - sample > 1.5) {
                 sample = now;
                 if (++found > 4) { count("before anyone joins"); step = 0; since = now - 4.0; return true; }
@@ -310,13 +396,14 @@ bool RunCoopCheck() {
     }
     if (state == 2) {
         if (menu && MenuSteps(t, leads, false, chapter, level)) state = -2;
-        if (leads && !late && !menu && t > 1.0 && step == 0) { step = 1; core::kDefinitive ? StartShared(chapter, level, 0) : StartLevel(chapter, level); }
+        if (leads && !late && !menu && t > 1.0 && step == 0) { step = 1; CheckStart(chapter, level); }
         if (co::Together()) { say("both in the level"); state = 3; step = 0; since = now; runs = game::LevelRuns(); return true; }
         if (t > 50) { say("NOT BOTH IN THE LEVEL"); state = -2; Log("%s", "check: done"); }
         return true;
     }
     // Together in the level.
     if (menu) { if (MenuSteps(t, leads, true, chapter, level)) state = -2; return true; }
+    if (duo) { if (DuoSteps(t, leads)) state = -2; return true; }
     if (herd >= 0) { if (HerdSteps(t, leads, herd, fight)) state = -2; return true; }
     if (now - sample > 0.5) {
         sample = now;

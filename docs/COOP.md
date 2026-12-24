@@ -221,6 +221,8 @@ left for the joined edition).
   Co-op button, by `CoopTick()`, and by the box *Playing Together* of the pause menu; Back leads to where it was opened.
 - The leader's button is *Choose a Level*: the level screens as always, with the friend on Before You Go. The follower waits there; their own Start and
   Continue lead back to the page. While together the pause menu has *Go to <friend>* in the place of *Back to Checkpoint*.
+- **Where the friend's figure is** (v125, all editions): `skin::SpaceOf`. The bones are the model's own, placed by the matrix at c0; near the level's zero point,
+  where every level begins, they had been taken for places in the world, and the friend was drawn in pieces in the place of the one who looks.
 - **The suit's colour travels** in the pose's last byte: 10 x the colour, in Deluxe plus the hero, and 100 more in the menus.
   `PartnerSuit()` gives another colour when both wear the same one. `partner_santa.cpp` paints the partner in it (`SetSuit`).
 - `GoToPartner()`: `WatchPartner()` looks from inside Santa's own move (rays) for solid ground beside the partner (or under their bubble) and keeps
@@ -229,3 +231,29 @@ left for the joined edition).
   `SCIT_CHECK="near"` measures that and the rescue from a pit.)
 - Pictures without the game: `SCIT_UI_PREVIEW=front6-612` (Deluxe `flow7-612`) with `SCIT_UI_TOGETHER=<0 alone, 1 invited, 2 leading, 3 following, 4 in a
   level, 5 no Steam>[t for Team]`; `SCIT_UI_MATE=1` puts the friend on the other screens. In the game with two copies: `SCIT_CHECK="coop 1 3 menu"`.
+
+## Blizzard for two (2026-12-24, v125)
+The shooter with a friend. The level, the presents, the checkpoints, the lives, the moving pieces and the creatures are shared as in the platform game;
+the rest is in `shooter/duo_math.hpp` (the numbers and the messages, tested by `TestDuo`), `shooter/duo.inc` (included by shooter.cpp) and `team.rs`.
+- **Each game plays its own player**: what he shoots, what hits him, his weapons, his health. The partner is told: `ScTell` kinds 32 to 41 (`duo::Told`).
+  Both games count what a creature loses; whoever shoots it down tells it, and it goes down in both. What a creature throws at one of them, what it lays
+  on the ground and what a shot looks like is seen by both. The friend cannot be hurt. A kill refills the one who made it; what a fight or a box pays is paid in both.
+- **Whom a creature fights** (`duo::Theirs`): the nearer one; about as near to both (2 m): every second one is the leader's, so both games say the same.
+  Nobody attacks one who is in ice. Once it is after somebody it belongs to that game (herd.*), until it lets go.
+- **Ice** (`Rules.ice`, tenths of a second; 0: the bubbles of the platform game): out of health he is frozen on the last ground that held still, looks round and
+  can hold jump to give up. The friend within 2.6 m thaws him (it freezes again at half that pace); then he has 75 / 60 / 50 / 40 health by difficulty and nothing
+  hurts him for 2 s. Both frozen: the checkpoint, and a life. A fall into a pit freezes him at its edge (`pit::Step`, as it gives a bubble in Rewrapped).
+- **The leader's choices** travel in the 16 bytes that are the creatures' in the platform game (`duo::Pack`, the first byte says whose they are): difficulty,
+  creatures on their path, tougher creatures, weapons for both. They are laid over the player's own settings while the two are together (`PluginMain::SetDuo`).
+  Extra creatures and creatures that come back are off. No best times. An edition that is not the same one is told by the fingerprint (`0x0B1122A2`).
+- **Tougher creatures** (`kToughFor`): measured with whole fights (`scit_fight_lab two`: two creatures against one player, against one creature each for two).
+  As they are, a fight would last 54 to 57 % as long and each would be hurt 25 to 44 % as much; with twice the health 93 to 96 % and 102 to 120 %.
+  With 150 % on Easy and 160 % on the others: 74 to 83 % as long, 73 to 89 % as much hurt. Being thawed comes on top of that.
+- **What is seen of the friend**: the second Santa (`partner_santa`, also when his own body is not drawn), both arms on the weapon they have
+  (`anim/hold_math.hpp`: two bones each, whatever the pose they sent does; the sack hangs over their shoulder), its shots and their name; over his own health
+  theirs. He looks out of his own eyes: a friend who stands in the same place is not drawn, and where both begin or come back on one spot the one who
+  follows is put beside the other (`StepAside`). In ice: crystals round them (`afx::Is::Ice`), "Thaw <friend>" over them, a bar that fills. For him: a frosted picture.
+- The page: `FillTogether` with `ruleCount = 4`; *Free* is `coop_ice = false` (a life, as alone), *Team* the ice. Main menu, Before You Go and the pause menu as in Rewrapped.
+- Pictures without the game: `SCIT_UI_PREVIEW=blizzard2 SCIT_FRIEND=<1 beside him, 2 in ice, 3 he is>`, `blizzardend` for the count of the level; `HOLD=1 scit_anim_view .. sheet`
+  for the arms. With two copies on this PC: `SCIT_CHECK="coop <chapter> <level> blizzard"` (shots at the friend, a creature each, ice, thawing, both, the
+  level's weapon, the exit that waits, the count). Seen there on 2026-12-24; never tried between two PCs.

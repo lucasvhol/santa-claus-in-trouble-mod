@@ -72,7 +72,7 @@ bool Fell(const game::Vec3& safe, bool jump, const char* why) {
     const game::Vec3 at{ safe.x, safe.y + 1.f, safe.z };
     game::PlaySound("Player_Hurt", &at, 0.8f);
     game::SpawnPresentSparkle(at, 1);
-    Log("%s: into a bubble at (%.1f %.1f %.1f)", why, double(safe.x), double(safe.y), double(safe.z));
+    Log(coop::TeamNow().rules.ice ? "%s: frozen at (%.1f %.1f %.1f)" : "%s: into a bubble at (%.1f %.1f %.1f)", why, double(safe.x), double(safe.y), double(safe.z));
     return true;
 }
 

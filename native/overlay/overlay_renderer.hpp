@@ -51,6 +51,7 @@ struct FontData {
 
 struct UiRow; // defined in the .cpp
 }
+namespace scit::shooter { struct Hud; }
 namespace scit::menu { struct ListDraw; struct PlayDraw; namespace front { struct View; } namespace together { struct View; } namespace book { struct View; } }
 namespace scit::overlay {
 
@@ -116,7 +117,9 @@ private:
     float GameH(float px) const;
     FontId GameFallback(float px) const;
     void DrawModeHud(float W, float H);
-    void DrawShooter(float W, float H);   // v54 Blizzard
+    void DrawShooter(float W, float H);
+    void DrawFrost(float W, float H, float k);      // v125: the picture of one who is frozen: k 0 .. 1
+    void DrawMate(const shooter::Hud& h, float W, float H, float hk);   // v125: the friend in Blizzard   // v54 Blizzard
     void DrawNight(float W, float H);     // v60 Long Night
     void DrawNightBag(float W, float H, const struct NightHudRef& ref);
     float ModeHudBottom() const;       // v8 game modes: creatures left / Time Attack timer

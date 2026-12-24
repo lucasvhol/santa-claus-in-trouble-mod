@@ -13,10 +13,16 @@
 //  - his own body is not drawn (d3d9 wrapper), the weapon is (viewmodel.cpp).
 // Everything on the game thread, which is also the render thread.
 #include <cstdint>
+#include <vector>
 
 #include "shooter/attack_fx.hpp"
 #include "shooter/shooter_math.hpp"
 #include "shooter/view_mesh.hpp"
+
+struct ScBeast;
+struct ScTell;
+namespace scit::game { struct Vec3; }
+namespace scit::gameplay::herd { struct Path; }
 
 namespace scit::shooter {
 
@@ -42,6 +48,11 @@ void Begin(int episode = 1, int level = 1, int countsAs = 0);
 // v77 (developer check, SCIT_CHECK): 0 writes what stands near him into the log; 1 shows a warp before him; 2 one of
 // every attack on the ground and both marks (they do no harm); 3 and 4: Extra creatures (see Demo).
 void CheckView(float yaw, float pitch);
+// v125: two copies on this PC. State: how things stand between the two, in one line. Do: 0 he has no health left, 1 the nearest creature is aimed at and shot
+// (2: and all the others after it), 3 shots at nothing, straight on, 4 the trigger is let go, 5 he looks at the friend (and goes on doing so), 6 no more.
+std::string CheckDuo();
+void CheckDuoDo(int what);
+bool CheckPick(game::Vec3& at);                       // where the level's weapon lies
 void Demo(int what);   // v68: in any level. v75: countsAs = the chapter (1..5) a chapter of the mod stands for
 //                // the main menu's button: starts the first level in this mode
 void Frame(double dt);        // once a picture, after Present
@@ -62,6 +73,22 @@ void StepAfter(float doneX, float doneY, float doneZ, float dt, bool blocked, bo
 void Camera(uint8_t* camera); // after the game's camera update
 // The game's hit test said something that hurts touches him. 1: he lives (health paid), 0: the game takes a life.
 int Touch(uint8_t* type, const float* pos);
+
+// v125: two players (duo.inc; co-op itself is gameplay/coop.*). Alone all of these say nothing.
+bool JumpHeld();
+bool Frozen();                                        // out of health: in ice until the friend has thawed him
+void Freed(const game::Vec3& at, bool checkpoint);    // thawed at `at`, or both were down and are back at the checkpoint
+bool Theirs(const uint8_t* elem, const float* at);    // nearer to the partner: it begins nothing against this player
+bool Dives(const uint8_t* elem);                      // a raven off its path, after this player
+bool GoesDown(const uint8_t* elem);                   // beaten, on its way to the ground
+void Mine(std::vector<ScBeast>& out);
+bool LetGo(uint8_t* elem, gameplay::herd::Path& path);
+void Hear(const ScTell& t, uint8_t* elem);
+void TellPush(const uint8_t* elem, float seconds, float metres);   // one of the partner's was pushed here (0: it only flinched)
+bool PuppetActs(const uint8_t* elem, uint32_t what, int& act, float& t, float& len, bool& goes);
+// The friend's weapon, to be drawn in their hands, and the ice round whoever is frozen.
+struct Friend { bool show = false, frozen = false, holds = false; math::V3 at{}, grip{}; float yaw = 0.f; math::Gun gun = math::Gun::Pistol; };
+Friend GetFriend();
 
 // For the pictures.
 struct Tracer { math::V3 from, to; float age = 0.f; math::Gun gun = math::Gun::Count; int seed = 0; };
@@ -133,6 +160,15 @@ struct Hud {
     char note[48] = {};       // what was just found
     float noteAge = 10.f;
     bool noteBig = false;     // a new weapon
+    // v125: two players
+    bool two = false;         // the friend is in this level
+    char mate[24] = {};
+    int mateHealth = 0, mateArmour = 0;
+    bool frozen = false, mateFrozen = false;
+    float thaw = 0.f;         // how far whoever is frozen is thawed
+    float giveUp = 0.f;       // the jump key held while frozen: 1 gives up
+    float mateDist = 0.f;
+    bool exitWaits = false;
 };
 Hud GetHud();
 // The end of a level: shown while the game's own summary is up.
@@ -143,6 +179,9 @@ struct Summary {
     int presents = 0, presentsAll = 0;
     float time = 0.f, best = 0.f;    // s played; the best before this one (0: none)
     bool record = false;
+    bool two = false;                // v125: played with a friend: `down` is what both shot
+    char name[24] = {};
+    int mine = 0, theirs = 0, theirAccuracy = 0;
 };
 Summary GetSummary();
 // What is known of a level (scit-blizzard.ini). key: the game's chapter (1-5), or 100 + the number of one of the mod's.
@@ -168,6 +207,8 @@ struct Item {
     float size = 1.f, turn = 0.f;
     const float* ground = nullptr;
     vm::LauncherFx launcher{};
+    bool held = false;        // v125: in the friend's hands, pointing where they look
+    float face = 0.f;
 };
 void WorldFailed();   // the world's things can't be drawn on this device: the flat signs are drawn instead
 int Items(Item* out, int most);

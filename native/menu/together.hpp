@@ -31,6 +31,7 @@ struct View {
     bool mine = true;                  // these are my choices; else the friend leads and they are theirs
     std::string head, headTag;         // over the rules; on the right: whose they are
     struct Rule { std::string label; std::vector<std::string> names; int now = 0; } rule[kRules];   // no names: on or off
+    int ruleCount = kRules;            // Blizzard has four (they stand a little further apart)
     bool rules = false;                // they are in force
     std::string both, own;             // what counts for both, and what stays each player's own
     std::string boxTitle, boxTag, box, more;
@@ -46,17 +47,18 @@ inline Box SeatBox(const View& v, int i) { return In(28.f + 332.f * float(i), 78
 inline Box LookBox(const View& v) { return In(28, 90.f + SeatH(v), 648, 50); }
 constexpr Box kOpenBox = In(28, 534, 648, 50);
 constexpr Box kStyleBox = In(708, 78, 660, 82), kRulesBox = In(708, 174, 660, 338), kSharedBox = In(708, 526, 660, 58), kStory = In(28, 598, 1340, 108);
-constexpr Box RuleBox(int i) { return In(716, 218.f + 48.f * float(i), 644, 46); }
+inline float RuleStep(const View& v) { return v.ruleCount < 5 ? 70.f : 48.f; }
+inline Box RuleBox(const View& v, int i) { return In(716, 218.f + RuleStep(v) * float(i), 644, RuleStep(v) - 2.f); }
 constexpr Box kBackBox = In(28, 722, 190, 66), kLeaveBox = In(234, 722, 316, 66), kGoBox = In(968, 718, 400, 72), kBoard = In(566, 722, 386, 64);
 constexpr Box Part(const Box& b, int count, int i) { const float w = (b.w - 8.f) / float(count); return { b.x + 4.f + w * float(i), b.y + 4.f, w, b.h - 8.f }; }
 // The part of a row that sets it.
 inline Box LookValue(const View& v) { const Box b = LookBox(v); const float w = v.colours.empty() ? 420.f : float(v.colours.size()) * 44.f + 8.f; return { b.x + b.w - 10.f - w, b.y + 3.f, w, b.h - 6.f }; }
-inline Box RuleValue(const View& v, int i) { const Box b = RuleBox(i); const float w = v.rule[i].names.empty() ? 78.f : 400.f; return { b.x + b.w - 10.f - w, b.y + 2.f, w, b.h - 4.f }; }
+inline Box RuleValue(const View& v, int i) { const Box b = RuleBox(v, i); const float w = v.rule[i].names.empty() ? 78.f : 400.f; return { b.x + b.w - 10.f - w, b.y + b.h * 0.5f - 21.f, w, 42.f }; }
 
 inline bool RulesReach(const View& v) { return v.rules; }   // (they can be looked at when the friend leads too: what they do is told below)
 inline int First(const View& v) { return v.goOff ? int(kLook) : int(kGo); }
 inline bool Has(const View& v, int f) {
-    return f == kLook || f == kStyle || f == kBack || (f == kOpen && v.openShows) || (f >= kRule0 && f < kRule0 + kRules && RulesReach(v)) || (f == kLeave && v.leaveShows) || (f == kGo && !v.goOff);
+    return f == kLook || f == kStyle || f == kBack || (f == kOpen && v.openShows) || (f >= kRule0 && f < kRule0 + v.ruleCount && RulesReach(v)) || (f == kLeave && v.leaveShows) || (f == kGo && !v.goOff);
 }
 
 inline int At(const View& v, float x, float y, int& part) {
@@ -65,7 +67,7 @@ inline int At(const View& v, float x, float y, int& part) {
     if (LookBox(v).Has(x, y)) { in(LookValue(v), int(v.colours.empty() ? v.looks.size() : v.colours.size())); return kLook; }
     if (v.openShows && kOpenBox.Has(x, y)) { part = 0; return kOpen; }
     if (kStyleBox.Has(x, y)) { in(kStyleBox, int(v.style.size())); return kStyle; }
-    if (RulesReach(v)) for (int i = 0; i < kRules; ++i) if (RuleBox(i).Has(x, y)) { if (v.rule[i].names.empty()) part = 0; else in(RuleValue(v, i), int(v.rule[i].names.size())); return kRule0 + i; }
+    if (RulesReach(v)) for (int i = 0; i < v.ruleCount; ++i) if (RuleBox(v, i).Has(x, y)) { if (v.rule[i].names.empty()) part = 0; else in(RuleValue(v, i), int(v.rule[i].names.size())); return kRule0 + i; }
     return kBackBox.Has(x, y) ? int(kBack) : v.leaveShows && kLeaveBox.Has(x, y) ? int(kLeave) : !v.goOff && kGoBox.Has(x, y) ? int(kGo) : int(kNobody);
 }
 
@@ -76,7 +78,7 @@ inline int Step(const View& v, int f, int dx, int dy) {
     static constexpr int row[3] = { kBack, kLeave, kGo };
     for (int i = 0; i < 3; ++i) {
         if (f != row[i]) continue;
-        if (dy < 0) return RulesReach(v) ? int(kRule0) + kRules - 1 : int(kStyle);
+        if (dy < 0) return RulesReach(v) ? int(kRule0) + v.ruleCount - 1 : int(kStyle);
         for (int k = i + dx; dx && k >= 0 && k < 3; k += dx) if (Has(v, row[k])) return row[k];
         return f;
     }

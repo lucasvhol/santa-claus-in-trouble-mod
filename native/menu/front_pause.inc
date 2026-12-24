@@ -138,7 +138,7 @@ void FillPause(fr::View& p) {
         const bool lead = gameplay::coop::Leading();
         p.howTitle = "Playing Together";
         p.how[0] = "With " + p.mate + (lead ? " \xC2\xB7 You lead" : " \xC2\xB7 They lead");
-        p.how[1] = (lead ? c.coop_style == 1 : gameplay::coop::TeamNow().rules.team != 0) ? "Team \xC2\xB7 Moves and goals for two" : "Free \xC2\xB7 The normal game, shared";
+        p.how[1] = (lead ? gameplay::coop::MyRules(c).team : gameplay::coop::TeamNow().rules.team) ? Fps() ? "Team \xC2\xB7 Thaw each other" : "Team \xC2\xB7 Moves and goals for two" : "Free \xC2\xB7 The normal game, shared";
     }
 
     const int b = p.focus - fr::kPause0;

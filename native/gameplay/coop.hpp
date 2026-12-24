@@ -15,7 +15,7 @@
 //    comes later, and keep the platforms in step (gameplay/moving.*, crates/coop/src/together.rs).
 //  - v123: the creatures are both's: each belongs to the player it is after, the other game shows it (gameplay/herd.*,
 //    crates/coop/src/herd.rs), and how they behave is the leader's choice.
-//  - Blizzard has no co-op yet: nothing of this runs there, and Steam offers no "Join Game".
+//  - v125: Blizzard for two (shooter/duo.inc): the same, with rules of its own; out of health is frozen until the friend thaws him.
 //  - Story mode only while connected (no ranks or records).
 //
 // coop_loopback = true (scit-enhanced.toml) plays with yourself: what you send comes back a second later,
@@ -32,7 +32,7 @@ namespace scit::gameplay::coop {
 // The Definitive edition: a level of 2002 travels as chapter 1-3, level 1-4 and 200 + its number in the place of the extra chapter.
 constexpr int kOldMark = 200;
 
-void Frame(const core::ModConfig& c, double now);
+void Frame(const core::ModConfig& at, double now);
 
 bool Available();        // Steam co-op works here (or loopback)
 bool Active();           // playing with someone now
@@ -70,12 +70,16 @@ struct View {
     float x = 0, y = 0, z = 0;
     std::string name;
     float distance = 0;
+    float yaw = 0;        // v125: which way they look
+    bool holds = false;   // both hands on a weapon, and where that is
+    float grip[3] = {};
 };
 View Get();
 // v18 the Team style (gameplay/team.*).
 void TellPartner(const ScTell& t);                 // v123: herd.cpp
 const ScTeam& TeamNow();                    // the rules in force and where things stand
 bool Leading();                             // my settings count (alone, or leading)
+ScRules MyRules(const core::ModConfig& own); // v125: how two play as my settings have it, in this edition
 bool Fell(const game::Vec3& safe);          // true: a bubble takes Santa
 void Bounced();
 uint8_t* ElementAt(uint32_t index);         // a shared element of this level (null: none)

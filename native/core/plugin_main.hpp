@@ -29,6 +29,8 @@ public:
     // v67: while Blizzard's own pages are open over a level the mode stays on, and its working copy takes every change
     // of the player's Blizzard rows at once (the world's field of view, the creatures' level, the weapon, the crosshair).
     void SyncBlizzard();
+    // v125: Blizzard for two: how the creatures fight is the leader's (level -1: the player's own again). In the working copy only.
+    void SetDuo(int level, int balance, bool paths);
     bool ShooterMode() const { return shooter_; }
     void SetNightMode(bool on);   // v60 Long Night: the same for the loot mode (the two never run together)
     const BuildInfo& GetBuildInfo() const { return build_info_; }
@@ -52,6 +54,8 @@ private:
     std::wstring blizzard_path_;       // v65: scit-blizzard.toml, Blizzard's own settings
     bool blizzard_file_ = false;       // ... which are kept there (its installer was run)
     bool shooter_ = false;
+    int duo_level_ = -1, duo_balance_ = 0;
+    bool duo_paths_ = true;
     bool night_ = false;          // v90: the working copy is Long Night's (SyncBlizzard leaves its creatures)
     WindowMode file_window_mode_ = WindowMode::Vanilla;   // v15: as in the toml (coop_local forces Windowed)
     BuildInfo build_info_;

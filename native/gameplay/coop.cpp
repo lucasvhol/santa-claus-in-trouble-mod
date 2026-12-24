@@ -2,6 +2,7 @@
 // reads the game for it, moves bytes between it and Steam, and carries out what it asks.
 #include "gameplay/coop.hpp"
 #include "core/config.hpp"
+#include "core/plugin_main.hpp"
 #include "core/version_detect.hpp"
 #include "diagnostics/logger.hpp"
 #include "game/game_api.hpp"
@@ -22,7 +23,10 @@
 #include "net/local_link.hpp"
 #include "net/steam_link.hpp"
 #include "random/hard_version.hpp"
+#include "rendering/foot_fit.hpp"
 #include "rendering/partner_santa.hpp"
+#include "shooter/duo_math.hpp"
+#include "shooter/shooter.hpp"
 
 #include <windows.h>
 
@@ -59,6 +63,8 @@ double g_now = 0;
 bool g_loopback = false;
 bool g_available = false;
 bool g_linkTried = false;
+// v125 Blizzard: both begin on the very same spot, and come back on it. The one who follows is put beside the other, once, if there is ground.
+double g_asideUntil = -1.0, g_sameSince = -1.0;
 bool g_local = false;   // v15: two copies on this PC instead of Steam (coop_local)
 
 // v15: where the bytes go: Steam, or the local link (the same calls).
@@ -216,6 +222,11 @@ void Execute(const ScCmd& c) {
             Log("starting your partner's level %d-%d (%d): %s", at.episode, at.level, at.hard, ok ? "started" : "not possible here");
             break;
         }
+        if (core::PluginMain::Instance().UserConfig().fpsShell) {   // v125
+            const bool ok = menu::StartSharedBlizzard(at.episode, at.level, at.hard);
+            Log("starting your partner's Blizzard level %d-%d (%d): %s", at.episode, at.level, at.hard, ok ? "started" : "not possible here");
+            break;
+        }
         if (at.episode == random_chapter::kEpisode && !random_chapter::StartHard(at.hard)) {
             Log("Hard chapter %d not ready here yet", at.hard);
             break;
@@ -241,9 +252,11 @@ void Execute(const ScCmd& c) {
         break;
     case kScLog: Log("%s", Text(c).c_str()); break;
     case kScWhoIs: scit_coop_set_name(g_core, c.peer, wire::NameOf(c.peer).c_str()); break;   // v16: joined through Steam
-    case kScUnbubble: team::OnUnbubble({ c.pos.x, c.pos.y, c.pos.z }, c.yaw); break;   // v18
+    case kScUnbubble:                                       // v18
+        if (shooter::On()) shooter::Freed({ c.pos.x, c.pos.y, c.pos.z }, false); else team::OnUnbubble({ c.pos.x, c.pos.y, c.pos.z }, c.yaw);
+        break;
     case kScDie: team::OnDie(); break;
-    case kScRespawn: team::OnRespawn(); break;
+    case kScRespawn: team::OnRespawn(); if (shooter::On()) { shooter::Freed({}, true); g_asideUntil = g_now + 6.0; } break;
     case kScBounced: team::OnBounced(); break;
     case kScRestart: menu::RestartForPartner(); break;   // v122
     case kScReadMoving: {
@@ -297,6 +310,9 @@ void PlacePartner(ScVec3& pos, uint32_t board, const ScVec3& onIt) {
     g_shown.on = { onIt.x, onIt.y, onIt.z };
     pos = { float(g_shown.at.x), float(g_shown.at.y), float(g_shown.at.z) };
 }
+bool g_holds = false;       // v125
+void StepAside(float flat);
+float g_grip[3] = {};
 void UpdatePartnerModel() {
     ScPartner p{};
     if (!g_core || !scit_coop_partner(g_core, &p)) return;
@@ -310,6 +326,21 @@ void UpdatePartnerModel() {
     else if (a.ok) mixed = a.bones;
     else return;
     const float pos[3] = { p.pos.x, p.pos.y, p.pos.z };
+    g_holds = false;
+    // v125 Blizzard: he looks out of his own eyes, and where both stand in one place (at a start, at a checkpoint) he would see the friend from inside.
+    static bool inside = false;
+    game::Vec3 me{};
+    const float flat = shooter::Active() && game::GetPos(me) && std::fabs(me.y - pos[1]) < 1.9f ? std::hypot(me.x - pos[0], me.z - pos[2]) : 99.f;
+    inside = flat < (inside ? 1.05f : 0.95f);
+    StepAside(flat);
+    if (inside) return;                       // (not drawn: SetPartner(false) at the beginning of the picture)
+    if (float at[3]; shooter::Active() && !g_team.partner_down && rendering::foot_fit::HoldWeapon(mixed, at)) {   // v125
+        const float turn = (p.yaw + rendering::partner_santa::Facing()) / 57.29578f, m = rendering::partner_santa::Size(), s = m * std::sin(turn), k = m * std::cos(turn);
+        g_holds = true;
+        g_grip[0] = pos[0] + at[0] * k + at[2] * s;
+        g_grip[1] = pos[1] + at[1] * m;
+        g_grip[2] = pos[2] - at[0] * s + at[2] * k;
+    }
     rendering::partner_santa::SetPartner(true, pos, p.yaw, mixed, hero);
 }
 
@@ -320,20 +351,40 @@ void Drain() {
     if (!scit_coop_team(g_core, &g_team)) g_team = ScTeam{};
 }
 
+// v125: the leader's rules in Blizzard. Frozen and thawed instead of the bubbles; the platform game's own ideas (twin presents, off the other's
+// head, one combo and rank) have no place in it.
+ScRules BlizzardRules(const core::ModConfig& c) {
+    ScRules r{};
+    r.team = uint8_t(c.coop_ice);
+    r.bubble = 2;
+    r.exit = uint8_t(c.coop_exit);
+    r.ice = shooter::duo::kThawTenths[std::clamp(c.coop_thaw, 0, 2)];
+    shooter::duo::Pack({ c.blizzard_level, c.blizzard_balance, c.blizzard_paths, c.coop_ice && c.coop_tough, c.coop_ice && c.coop_share }, r.beasts);
+    return r;
+}
+
 } // namespace
 
-void Frame(const core::ModConfig& c, double now) {
+ScRules MyRules(const core::ModConfig& c) {
+    if (c.fpsShell) return BlizzardRules(c);
+    return { uint8_t(c.coop_style == 1), uint8_t(c.coop_bubble), uint8_t(c.coop_bubble_limit), uint8_t(c.coop_bounce),
+             uint8_t(c.coop_twins), uint8_t(c.coop_exit), uint8_t(c.coop_combo), uint8_t(c.coop_rank) };
+}
+
+void Frame(const core::ModConfig& at, double now) {
+    // v125: Blizzard plays on a copy of the settings with the original game's rules; who may join and the rules for two are in the player's own.
+    const core::ModConfig& own = core::PluginMain::Instance().UserConfig();
+    const bool blizzard = own.fpsShell;
+    const core::ModConfig& c = blizzard ? own : at;
     g_now = now;
     static const std::vector<anim::skin::Bone34> kNone;
     rendering::partner_santa::SetPartner(false, nullptr, 0.f, kNone);   // drawn again below while there is a partner
     if (Active()) rendering::partner_santa::SetSuit(PartnerSuit(c));
     if (!Together()) game::SetHeld(false);
-    if (c.fpsShell) return;   // v122: Blizzard has no co-op yet, so nobody is told they could join
     if (!game::CallsReady() || !Core()) return;
     g_loopback = c.coop_loopback;
-    ScRules rules{ uint8_t(c.coop_style == 1), uint8_t(c.coop_bubble), uint8_t(c.coop_bubble_limit), uint8_t(c.coop_bounce),
-                   uint8_t(c.coop_twins), uint8_t(c.coop_exit), uint8_t(c.coop_combo), uint8_t(c.coop_rank) };
-    herd::Pack(core::CreaturesForTwo(c), c.creature_attacks != 0, rules.beasts);   // v123: the leader's creatures are both's
+    ScRules rules = MyRules(c);
+    if (!blizzard) herd::Pack(core::CreaturesForTwo(c), c.creature_attacks != 0, rules.beasts);   // v123: the leader's creatures are both's
     scit_coop_set_rules(g_core, rules);
     if (!g_loopback && c.coop_local != g_local && g_status.state == 0) {   // switched between Steam and local
         g_local = c.coop_local;
@@ -415,7 +466,7 @@ void Frame(const core::ModConfig& c, double now) {
         float death = -1.f;
         in.dying = uint8_t(inLevel && game::ReadF(pl + game::kPlayerDeath, death) && death >= 0.f);
     }
-    in.jump_held = uint8_t(moves::JumpHeld() && !game::Held());
+    in.jump_held = uint8_t((shooter::On() ? shooter::JumpHeld() : moves::JumpHeld()) && !game::Held());
     in.paused = uint8_t(inLevel && (game::PauseWindow() || menu::IsOpen() || travel::ListOpen()));   // (never because this game waits: both would for ever)
     in.board = kScNone;
     void* actor = nullptr;
@@ -435,7 +486,7 @@ void Frame(const core::ModConfig& c, double now) {
         if (havePos && modes::AtExitNow(f, ex)) { in.at_exit = 1; in.exit_pos = { ex[0], ex[1], ex[2] }; }
     }
     in.game_stamp = core::kKnownTimestamp_20230706;
-    in.hard_version = scit::random::HardFingerprint() ^ (core::kDefinitive ? 0x5A17A055u : 0u);   // the two mods don't play together
+    in.hard_version = scit::random::HardFingerprint() ^ (core::kDefinitive ? 0x5A17A055u : blizzard ? 0x0B1122A2u : 0u);   // the three mods don't play together
     in.loopback = uint8_t(g_loopback);
     std::string pose = rendering::partner_santa::MyPose();
     const int colour = kColourStep * std::clamp(c.suit_colour, 0, anim::skin::kSuitColours - 1);
@@ -449,6 +500,11 @@ void Frame(const core::ModConfig& c, double now) {
     }
     scit_coop_frame(g_core, &in, g_flags.data(), uint32_t(g_flags.size()));
     Drain();
+    if (blizzard) {                                        // v125: how the creatures fight is the leader's
+        shooter::duo::Rules r;
+        const bool with = Active() && shooter::duo::Unpack(g_team.rules.beasts, r);
+        core::PluginMain::Instance().SetDuo(with ? r.level : -1, r.balance, r.paths);
+    }
     if (g_haveLevel) {
         ScBeast theirs[kScMostBeasts];
         herd::Show(theirs, Together() ? scit_coop_puppets(g_core, theirs, kScMostBeasts) : 0u);
@@ -682,6 +738,23 @@ void GoToPartner() {
         double(to.x), double(to.y), double(to.z), double(g_status.partner_pos.x), double(g_status.partner_pos.y), double(g_status.partner_pos.z), g_team.partner_down ? ", in a bubble" : "", game::Teleport(to) ? "done" : "failed");
 }
 
+namespace {
+void StepAside(float flat) {
+    static bool together = false;
+    static uint32_t runs = 0;
+    if (Together() && (!together || runs != game::LevelRuns())) g_asideUntil = g_now + 6.0;
+    together = Together();
+    runs = game::LevelRuns();
+    if (!together || g_now > g_asideUntil || Leading() || flat > 0.5f || !shooter::Playing() || g_team.me_down || g_team.partner_down) { g_sameSince = -1.0; return; }
+    if (g_sameSince < 0.0) g_sameSince = g_now;
+    if (g_now - g_sameSince < 0.4 || !BesideNow() || g_beside.at.empty()) return;
+    const game::Vec3& to = g_beside.at.back();
+    if (std::hypot(to.x - g_status.partner_pos.x, to.z - g_status.partner_pos.z) < 1.f) return;   // no room there: he is not drawn to the other, that has to do
+    g_asideUntil = -1.0;
+    GoToPartner();
+}
+} // namespace
+
 View Get() {
     View v;
     ScVec3 p{};
@@ -691,6 +764,9 @@ View Get() {
     if (g_shown.have && g_now - g_shown.t < 0.1) p = { float(g_shown.at.x), float(g_shown.at.y), float(g_shown.at.z) };   // v122: as drawn
     v.x = p.x; v.y = p.y; v.z = p.z;
     v.name = g_status.name;
+    if (ScPartner full{}; scit_coop_partner(g_core, &full)) v.yaw = full.yaw;
+    v.holds = g_holds && v.model;
+    std::copy_n(g_grip, 3, v.grip);
     game::Vec3 me{};
     if (game::GetPos(me)) {
         const float dx = me.x - p.x, dy = me.y - p.y, dz = me.z - p.z;

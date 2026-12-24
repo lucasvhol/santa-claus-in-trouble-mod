@@ -123,6 +123,56 @@ fn the_limit_is_shared_and_then_a_fall_costs_a_life() {
     assert_eq!(lives(&s), (4, 4));
 }
 
+/// v125, Blizzard: frozen on the spot, thawed by a partner who stays beside them for 2 s.
+#[test]
+fn ice_is_thawed_by_standing_beside_it() {
+    let ice = || Rules { bubble: 2, ice: 20, twins: false, bounce: false, ..team() };
+    for (cfg, who) in [(NetCfg::default(), 0), (NetCfg::default(), 1), (bad_net(), 0), (bad_net(), 1)] {
+        let mut s = play(cfg, ice());
+        s.p[who].feet = [35.0, -4.0, 0.0];
+        assert!(s.p[who].fall());
+        let at = s.p[who].core.team_view().bubble;
+        s.run(6.0);
+        assert!(down(&s, who), "nobody came");
+        assert_eq!(s.p[who].core.team_view().bubble, at, "ice stays where it is");
+        // Beside them for a second only: not yet, and it freezes again.
+        s.p[1 - who].feet = [at[0] + 1.5, at[1], at[2]];
+        s.run(1.2);
+        let (mine, theirs) = (s.p[1 - who].core.team_view().thaw, s.p[who].core.team_view().thaw);
+        assert!(mine > 0.4 && mine < 0.7 && theirs > 0.2 && theirs < 0.7, "both see it: {mine} {theirs}");
+        s.p[1 - who].feet = [at[0] + 12.0, at[1], at[2]];
+        s.run(3.0);
+        assert!(down(&s, who) && s.p[1 - who].core.team_view().thaw == 0.0);
+        // In the air beside them: nothing.
+        s.p[1 - who].feet = [at[0] + 1.5, at[1], at[2]];
+        s.p[1 - who].airborne = true;
+        s.run(3.0);
+        assert!(down(&s, who));
+        s.p[1 - who].airborne = false;
+        s.run(1.7);
+        assert!(down(&s, who), "2 s are not over");
+        s.run(1.5);
+        assert!(!down(&s, who), "thawed");
+        let f = s.p[who].feet;
+        assert!((f[0] - at[0]).abs() < 0.1 && (f[2] - at[2]).abs() < 0.1, "where they froze: {f:?} {at:?}");
+        assert_eq!(lives(&s), (5, 5));
+        assert!(!s.p[1 - who].core.team_view().partner_down);
+    }
+}
+
+#[test]
+fn both_frozen_go_back_once() {
+    for first in [0, 1] {
+        let mut s = play(bad_net(), Rules { bubble: 2, ice: 20, ..team() });
+        assert!(s.p[first].fall());
+        s.run(1.0);
+        assert!(!s.p[1 - first].fall(), "the last one standing really dies");
+        s.run(4.0);
+        assert!(!down(&s, first) && !down(&s, 1 - first));
+        assert_eq!(lives(&s), (4, 4), "one for both");
+    }
+}
+
 #[test]
 fn both_down_costs_one_life() {
     for (first, cfg) in [(0, NetCfg::default()), (1, NetCfg::default()), (0, bad_net()), (1, bad_net())] {

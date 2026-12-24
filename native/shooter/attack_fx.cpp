@@ -427,9 +427,9 @@ void Icicles(const Stage& s, const Shot& q) {
 // ground. The rime goes at once: there is no danger any more. k: 0 .. 1 of what is seen of it; spin: how high up they
 // were struck apart (0: on the ground).
 // A splinter of it: four sides, a long point and a short one, no two edges alike. About 1 m long, round its middle.
-const vm::Part& Splinter(int kind) {
-    static vm::Part made[2];
-    vm::Part& p = made[kind & 1];
+const vm::Part& Splinter(int kind, bool pale = false) {   // v125 pale: as thick ice is, for the friend
+    static vm::Part made[4];
+    vm::Part& p = made[(kind & 1) + (pale ? 2 : 0)];
     if (!p.ix.empty()) return p;
     const int ice = art::Find("ice");
     p.mat = ice < 0 ? int(paint::kIce) : ice;
@@ -443,12 +443,12 @@ const vm::Part& Splinter(int kind) {
             V3 n = Norm(math::Cross(b - a, c - a));
             if (math::Dot(n, a + b) < 0.f) n = n * -1.f;
             const float l = kTone[i] * (half ? .72f : 1.f) * 127.f;
-            const uint32_t col = 0xA8000000u | uint32_t(l * .72f) << 16 | uint32_t(l * 1.08f) << 8 | uint32_t(l * 1.50f);   // (alpha: it glows a little of itself, as the icicles do)
+            const uint32_t col = pale ? 0xB8000000u | uint32_t(l * 1.12f) << 16 | uint32_t(l * 1.52f) << 8 | uint32_t(l * 1.86f) : 0xA8000000u | uint32_t(l * .72f) << 16 | uint32_t(l * 1.08f) << 8 | uint32_t(l * 1.50f);   // (alpha: it glows a little of itself, as the icicles do)
             const auto first = uint16_t(p.v.size());
             const float u = .25f * float(i);
             p.v.push_back({ { a.x, a.y, a.z }, { n.x, n.y, n.z }, col, u, .5f });
             p.v.push_back({ { b.x, b.y, b.z }, { n.x, n.y, n.z }, col, u + .25f, .5f });
-            p.v.push_back({ { c.x, c.y, c.z }, { n.x, n.y, n.z }, 0xA890B4C8u, u + .12f, half ? 1.f : 0.f });
+            p.v.push_back({ { c.x, c.y, c.z }, { n.x, n.y, n.z }, pale ? 0xB8D8F0FFu : 0xA890B4C8u, u + .12f, half ? 1.f : 0.f });
             p.ix.insert(p.ix.end(), { first, uint16_t(first + 1), uint16_t(first + 2) });
         }
     return p;
@@ -482,6 +482,36 @@ void Shatter(const Stage& s, const Shot& q) {
     for (int j = 0; j < puffs; ++j) {                 // powder, out along the ground and up where they struck
         const float a = float(j) * 2.4f, run = std::min(1.f, t / .50f), ease = 1.f - (1.f - run) * (1.f - run), out = q.size * (.15f + .75f * ease * H(j, 27, .7f, 1.1f));
         s.Card(q.at + V3{ std::cos(a) * out, up * (1.f - .7f * run) + .18f + .30f * ease * H(j, 28), std::sin(a) * out }, (.22f + .34f * ease) * s.thin, Stage::Burst(j), kPuff, .85f * (1.f - run), 1.f, { .turn = float(j) * 53.f });
+    }
+}
+
+// v125: someone out of health, frozen until the friend has thawed them: crystals round them up to the chest, frost over all of it, their
+// head free. As they thaw the crystals sink, and it drips.
+void Ice(const Stage& s, const Shot& q) {
+    const float left = 1.f - .72f * std::clamp(q.k, 0.f, 1.f), in = Sm(0.f, .16f, q.age), grown = in * (1.f + .10f * std::exp(-q.age * 7.f) * std::sin(q.age * 34.f));
+    s.Flat(q.at, 1.55f, Of(Pic::Shade), kNight, .55f * in, 1.f, 0.f, .02f, q.ground);
+    s.Flat(q.at, 1.75f, Of(Pic::Soft), { .42f, .76f, 1.f }, .50f * in * (.85f + .15f * std::sin(q.age * 2.1f)), 0.f, 0.f, .05f, q.ground);
+    for (int j = 0; j < 15; ++j) {                    // two rings, the outer one lower and leaning out
+        const bool outer = j >= 8;
+        const float a = float(j) * (outer ? kTurn / 7.f : kTurn / 8.f) + (outer ? .35f : 0.f) + H(j, 41) * .35f, far1 = outer ? H(j, 42, .64f, .80f) : H(j, 42, .40f, .50f);
+        const float tall = (outer ? H(j, 43, .70f, 1.25f) : H(j, 43, 1.45f, 2.15f)) * grown * left, wide = (outer ? 1.7f : 1.9f) * (.55f + .45f * left) * in;
+        const float lean = outer ? H(j, 44, 14.f, 26.f) : H(j, 44, 2.f, 9.f);
+        const V3 p = q.at + V3{ std::cos(a) * far1, .05f * tall, std::sin(a) * far1 };   // its thickest place at the ground, its foot under it
+        if (tall > .02f && s.Sees(s.In(p), tall))
+            vm::BuildPart(Splinter(j, true), vm::Mul(s.view.at, vm::Mul(vm::Move(p.x, p.y, p.z), vm::Mul(vm::RotY(90.f - a * kDeg), vm::Mul(vm::RotX(lean), vm::Mul(vm::RotY(57.f * float(j)), vm::Scale(wide, tall, wide)))))), s.solid);
+    }
+    s.Card(q.at + V3{ 0, .80f, 0 }, .95f, Of(Pic::Soft), { .62f, .86f, 1.f }, .30f * in * left, .55f, { .aspect = 1.15f, .up = true });
+    for (int j = 0, n = 5 + s.Some(6.f); j < n; ++j) { // cold air sinks off it, and a glint here and there
+        const float ph = Fract(q.age * .32f + H(j, 45)), a = H(j, 46) * kTurn + q.age * .2f, d = .45f + .55f * ph;
+        s.Card(q.at + V3{ std::cos(a) * d, 1.25f * (1.f - ph) * left + .08f, std::sin(a) * d }, H(j, 47, .16f, .28f), Stage::Spray(j), kPuff, .26f * std::sin(kPi * ph) * in, 1.f, { .turn = float(j) * 47.f });
+    }
+    for (int j = 0; j < 4; ++j) {
+        const float ph = Fract(q.age * .55f + float(j) * .25f), a = H(int(q.age * .55f + float(j) * .25f) * 4 + j, 48) * kTurn;
+        s.Card(q.at + V3{ std::cos(a) * .55f, H(j, 49, .35f, 1.15f) * left, std::sin(a) * .55f }, .16f * std::sin(kPi * ph), Of(Pic::Glint), kWhite, .9f * in, 0.f);
+    }
+    if (q.k > .02f) for (int j = 0; j < 7; ++j) {     // drops, as it thaws
+        const float ph = Fract(q.age * 1.5f + H(j, 50)), a = H(j, 51) * kTurn;
+        s.Card(q.at + V3{ std::cos(a) * .62f, .95f * (1.f - ph * ph) * left, std::sin(a) * .62f }, .035f, Of(Pic::Soft), { .75f, .92f, 1.f }, .9f, .4f, { .aspect = 1.7f, .up = true });
     }
 }
 
@@ -807,6 +837,7 @@ void Build(const Shot& q, const View& view, float density, vm::Drawn& solid, Sof
     case Is::Speed: Speed(s, q); break;
     case Is::Clash: Clash(s, q); break;
     case Is::Heat: Heat(s, q); break;
+    case Is::Ice: Ice(s, q); break;
     case Is::Count: break;
     case Is::Spark: s.Glint(q.at, q.size * 1.6f, q.spin, 1.f - q.k * q.k); break;
     case Is::Snow:

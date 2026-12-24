@@ -89,13 +89,14 @@ struct ScPartner {
 };
 
 // v18: the co-op style and its switches (crates/coop/src/team.rs). bubble: 0 off, 1 limited, 2 unlimited.
-struct ScRules { uint8_t team, bubble, limit, bounce, twins, exit, combo, rank; uint8_t beasts[16]; };   // beasts: v123, herd_math.hpp
+struct ScRules { uint8_t team, bubble, limit, bounce, twins, exit, combo, rank; uint8_t beasts[16]; uint8_t ice; };   // beasts: v123, herd_math.hpp. ice: v125 Blizzard: frozen, not in a bubble; tenths of a s to thaw
 struct ScTeam {
     ScRules rules;          // in force: the leader's
     uint8_t partner_here, me_down, partner_down, exit_closed, bounce;
     uint8_t left;           // bubbles left (255: no limit)
     uint8_t falls;          // times both were down
     float hold;
+    float thaw;             // ice: how far the frozen one is thawed, 0..1
     ScVec3 bubble;
     uint32_t twin[3];       // element indexes
     uint8_t twin_state[3];  // 0 none, 1 locked, 2 open, 3 taken

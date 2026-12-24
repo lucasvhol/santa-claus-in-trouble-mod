@@ -8,6 +8,8 @@
 #include "gameplay/creature_ai.hpp"
 #include "gameplay/hazards.hpp"
 #include "gameplay/moves.hpp"
+#include "shooter/duo_math.hpp"
+#include "shooter/shooter.hpp"
 
 #include <windows.h>
 
@@ -108,7 +110,7 @@ void GiveSpeed(Known& k) {
     if (Of(k.elem + game::kElemSpeed) == k.now) game::WriteF(k.elem + game::kElemSpeed, k.own);
     k.now = 0.f;
 }
-bool MineNow(const Known& k) { return creature_ai::Off(k.elem) || hazards::Diving(k.elem) || Slides(k); }
+bool MineNow(const Known& k) { return creature_ai::Off(k.elem) || hazards::Diving(k.elem) || shooter::Dives(k.elem) || Slides(k); }
 void BackToPath(const Known& k, const Path& p, bool turn) {
     WritePath(k, p, turn);
     creature_ai::PlayRate(k.elem, k.type, 1.f);
@@ -154,13 +156,13 @@ void Balls() {
 
 core::CreatureSet Rules() {
     const auto& c = core::PluginMain::Instance().GetConfig();
-    if (!coop::Active()) return core::ResolveCreatures(c, false);
+    if (!coop::Active() || shooter::On()) return core::ResolveCreatures(c, false);   // (Blizzard's copy of the settings has the leader's already)
     bool attacks = false;
     return Unpack(coop::TeamNow().rules.beasts, attacks);
 }
 bool OwnAttacks() {
     const auto& c = core::PluginMain::Instance().GetConfig();
-    if (!coop::Active()) return c.creature_attacks != 0 && core::ResolveCreatures(c, false).fights;
+    if (!coop::Active() || shooter::On()) return c.creature_attacks != 0 && core::ResolveCreatures(c, false).fights;
     bool attacks = false;
     Unpack(coop::TeamNow().rules.beasts, attacks);
     return attacks;
@@ -224,6 +226,7 @@ const std::vector<ScBeast>& Mine() {
     if (!Shared()) return out;
     creature_ai::Mine(out);
     hazards::Mine(out);
+    shooter::Mine(out);
     for (const Known& k : g_all) {
         if (k.id != kPenguin || !Slides(k) || !Alive(k.elem) || Puppet(k.elem) || creature_ai::Off(k.elem)) continue;
         float at[3];
@@ -241,13 +244,13 @@ void Show(const ScBeast* list, uint32_t n) {
         const ScBeast& b = list[i];
         const Known* k = Find(b.index);
         const float at[3]{ b.pos.x, b.pos.y, b.pos.z };
-        if (!k || !Alive(k->elem) || !std::isfinite(at[0] + at[1] + at[2] + b.yaw)) continue;
+        if (!k || !Alive(k->elem) || !std::isfinite(at[0] + at[1] + at[2] + b.yaw) || shooter::GoesDown(k->elem)) continue;
         Doll* d = DollOf(k->elem);
         if (!d) {
             Doll fresh{ b.index, k->elem, k->type };
             float was[3]{};
             if (!Read3(k->elem + game::kElemPos, was)) continue;
-            const bool ran = creature_ai::LetGo(k->elem, fresh.path) || hazards::LetGo(k->elem, fresh.path);   // both had noticed their player: the leader's word counts
+            const bool ran = creature_ai::LetGo(k->elem, fresh.path) || hazards::LetGo(k->elem, fresh.path) || shooter::LetGo(k->elem, fresh.path);   // both had noticed their player: the leader's word counts
             if (!ran && !ReadPath(k->elem, fresh.path)) continue;
             if (Apart(was, at) < 4.f) for (int j = 0; j < 3; ++j) fresh.rest[j] = was[j] - at[j];
             fresh.since = now;
@@ -286,7 +289,7 @@ void Show(const ScBeast* list, uint32_t n) {
         const Doll d = g_dolls[i];
         g_dolls[i] = g_dolls.back();
         g_dolls.pop_back();
-        if (const Known* k = Find(d.index)) BackToPath(*k, d.path, true);   // beaten, or its owner fell silent: as it was here
+        if (const Known* k = Find(d.index); k && !shooter::GoesDown(k->elem)) BackToPath(*k, d.path, true);   // beaten, or its owner fell silent: as it was here
     }
 }
 
@@ -347,6 +350,7 @@ void Hear(const ScTell& t) {
     for (float x : t.a) if (!std::isfinite(x) || std::fabs(x) > 1e6f) return;
     Known* k = t.index == kScNone ? nullptr : Find(t.index);
     uint8_t* elem = k && Alive(k->elem) ? k->elem : nullptr;
+    if (t.kind >= shooter::duo::kWound) { shooter::Hear(t, elem); return; }   // v125
     if (t.kind != kMark && ++g_heard <= 60) Log("heard: kind %u of creature #%d at %.1f %.1f %.1f (%.2f %.2f %.2f)", t.kind, int(t.index), double(at[0]), double(at[1]), double(at[2]), double(t.a[0]), double(t.a[1]), double(t.a[2]));
     switch (t.kind) {
     case kHit: {

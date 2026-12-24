@@ -13,7 +13,7 @@
 //! LifeCount   i16 count               (leader -> partner: the shared pool)
 //! LevelEnd    where, f32 x y z        (the exit the sender reached)
 //! Bye         (nothing)
-//! Rules       u8 bits, u8 bubble, u8 limit, u8 beasts[16]   (leader -> partner: team.rs Rules)
+//! Rules       u8 bits, u8 bubble, u8 limit, u8 beasts[16], u8 ice   (leader -> partner: team.rs Rules)
 //! Free        where, f32 x y z yaw           (I touched your bubble; come out here)
 //! BothDown    where                          (the team's last one fell)
 //! Bounce      where                          (I bounced off your head)
@@ -310,6 +310,7 @@ pub fn encode(m: &Message) -> Vec<u8> {
             w.u8(r.bubble);
             w.u8(r.limit);
             w.0.extend_from_slice(&r.beasts);
+            w.u8(r.ice);
         }
         Body::Free { at, pos, yaw } => {
             w.at(*at);
@@ -418,7 +419,7 @@ pub fn decode(s: &[u8]) -> Option<Message> {
         5 => Body::LifeCount { count: r.i16()? },
         6 => Body::LevelEnd { at: r.at()?, pos: r.v3()? },
         7 => Body::Bye,
-        8 => Body::Rules(Rules::from_wire(r.u8()?, r.u8()?, r.u8()?)?.with_beasts(r.take()?)),
+        8 => Body::Rules(Rules::from_wire(r.u8()?, r.u8()?, r.u8()?)?.with_beasts(r.take()?).with_ice(r.u8()?)),
         9 => Body::Free { at: r.at()?, pos: r.v3()?, yaw: r.f32()? },
         10 => Body::BothDown { at: r.at()? },
         11 => Body::Bounce { at: r.at()? },
@@ -529,6 +530,7 @@ mod tests {
         round(Body::LevelEnd { at, pos: [9.0, 8.0, 7.0] });
         round(Body::Bye);
         round(Body::Rules(Rules { team: true, bubble: 2, exit: false, ..Rules::default() }));
+        round(Body::Rules(Rules { team: true, ice: 20, ..Rules::default() }));
         round(Body::Free { at, pos: [1.0, 2.0, 3.0], yaw: 45.0 });
         round(Body::BothDown { at });
         round(Body::Bounce { at });

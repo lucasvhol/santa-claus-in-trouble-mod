@@ -626,6 +626,13 @@ CollisionFlags* __fastcall HookMove(void* self, void* edx, CollisionFlags* ret, 
                              game::ReadU32(static_cast<uint8_t*>(st.touchedActor) + 4, actorType) && uint16_t(actorType) == kPxRigidDynamic;
         creature_ai::Probe(self);   // v58: the creatures' eyes and their ways; without it none ever leaves its path
         shooter::StepBefore(self, &sd.x, sdt, (st.collisionFlags & eCOLLISION_DOWN) != 0);
+        if (game::Vec3 at{}; coop::Active() && game::GetPos(at)) {   // v125
+            const bool ground = (st.collisionFlags & eCOLLISION_DOWN) != 0;
+            coop::WatchPartner(self);
+            if (ground && !onBoard) pit::GroundStep(self, at);
+            if (team::Down()) team::BubbleStep(at, sdt, sd.x, sd.y, sd.z);   // frozen where he is
+            else team::GateStep(at, sd.x, sd.z);
+        }
         if (onBoard && !(st.isMovingUp || sd.y > 0.f)) sd.y -= kRideSnap;   // keeps contact with a board that goes down
         CollisionFlags* sr = h->orig(self, edx, ret, &sd, minDist, elapsedTime, filters, obstacles);
         const bool blocked = sr && (sr->bits & eCOLLISION_SIDES) != 0;
@@ -1973,6 +1980,14 @@ void OnSchemeInput(uint32_t* out) {
         ResetMoves();
         shooter::Input(out);
         FinderUpdate();   // v80: its finder
+        if (coop::Active() && game::InLevel()) {   // v125
+            pit::Watch();
+            pit::Step();
+            if (shooter::Playing()) {
+                if (!team::Down()) pit::Frame(AirTime() > 0.f);   // over a pit: frozen on the last solid ground
+                team::Frame(AirTime() > 0.f);
+            }
+        }
         return;
     }
     if (night::On()) {   // v60 Long Night: the same

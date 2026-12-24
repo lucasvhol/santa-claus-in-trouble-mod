@@ -526,7 +526,10 @@ HRESULT STDMETHODCALLTYPE WrappedD3D9Device::SetNPatchMode(float nSegments) { re
 float STDMETHODCALLTYPE WrappedD3D9Device::GetNPatchMode() { return real_->GetNPatchMode(); }
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::DrawPrimitive(D3DPRIMITIVETYPE PrimitiveType, UINT StartVertex, UINT PrimitiveCount) { rendering::backdrop::BeforeAnyDraw(real_); return real_->DrawPrimitive(PrimitiveType, StartVertex, PrimitiveCount); }
 HRESULT STDMETHODCALLTYPE WrappedD3D9Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE PrimitiveType, INT BaseVertexIndex, UINT MinVertexIndex, UINT NumVertices, UINT startIndex, UINT primCount) {
-    if (shooter::view::HideDraw(real_, NumVertices, primCount)) return D3D_OK;   // v54 Blizzard: first person, no body of his own
+    if (shooter::view::HideDraw(real_, NumVertices, primCount)) {   // v54 Blizzard: first person, no body of his own
+        rendering::partner_santa::AfterDraw(real_, PrimitiveType, BaseVertexIndex, MinVertexIndex, NumVertices, startIndex, primCount);   // v125: but the friend's
+        return D3D_OK;
+    }
     if (gameplay::first_person::Hides(real_, NumVertices, primCount)) {   // the original game through his eyes: his hands in place of his body
         rendering::suit::BeforeDraw(real_, NumVertices, primCount);
         gameplay::first_person::Hands(real_, BaseVertexIndex, MinVertexIndex, NumVertices, primCount);

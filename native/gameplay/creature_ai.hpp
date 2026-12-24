@@ -38,7 +38,7 @@ bool Walled(uint8_t* elem);                          // v64: off its path with s
 bool Danger(uint8_t* elem);                          // about to strike, or striking
 bool Rushing(uint8_t* elem, float* dx = nullptr, float* dz = nullptr);   // v38: and which way
 bool Charging(uint8_t* elem);                        // v37: running at him
-bool Hit(uint8_t* elem);                             // survived a hit: staggers. False = not a walker
+bool Hit(uint8_t* elem, const float* from = nullptr);                             // survived a hit: staggers. False = not a walker
 // v66 (Blizzard): it was shot from far away. For `seconds` it and every walker within `around` m of it know where he
 // is, however far and whether they see him: they leave their paths and come, weaving, and those that throw do so from
 // further off.
@@ -74,7 +74,7 @@ void ClearShades();
 int Warps();
 // v61 (Blizzard): a hard hit it survived: staggers for `seconds` and is thrown `metres` back from him, where there is
 // floor. Also in the middle of its own attack. False = not a walker.
-bool Shove(uint8_t* elem, float seconds, float metres);
+bool Shove(uint8_t* elem, float seconds, float metres, const float* from = nullptr);   // v125 from: the partner pushed it, from there
 // v61: it is going down and someone else moves it until it is marked defeated: nothing here touches it meanwhile.
 void Hold(uint8_t* elem);
 bool Parry(uint8_t* elem);                           // guarded against its strike

@@ -29,8 +29,7 @@ TogetherIs TogetherNow() {
     s.them = co::PartnerName().empty() ? std::string("your friend") : co::PartnerName();
     s.cast = co::PartnerCast();
     s.suit = co::PartnerSuit(c);
-    s.rules = s.lead ? ScRules{ uint8_t(c.coop_style == 1), uint8_t(c.coop_bubble), uint8_t(c.coop_bubble_limit), uint8_t(c.coop_bounce), uint8_t(c.coop_twins), uint8_t(c.coop_exit), uint8_t(c.coop_combo), uint8_t(c.coop_rank) }
-                     : co::TeamNow().rules;
+    s.rules = s.lead ? co::MyRules(c) : co::TeamNow().rules;
     s.go = !s.available ? TogetherGo::Nothing : s.on ? (s.level ? (co::CanGoToPartner() ? TogetherGo::Partner : TogetherGo::Resume) : s.lead ? TogetherGo::Choose : TogetherGo::Wait)
          : s.state ? TogetherGo::Cancel : s.local ? (co::FriendCount() ? TogetherGo::Friend : TogetherGo::Nothing) : s.overlay ? TogetherGo::Invite : TogetherGo::Nothing;
     return s;
@@ -70,18 +69,30 @@ void FillTogether(tg::View& v, int focus, const TogetherIs& s) {
     v.mine = s.lead;
     v.rules = s.rules.team != 0;
     v.style = { "Free", "Team" };
-    v.styleLine = { "The normal game, shared", "Moves and goals for two" };
+    v.styleLine = { "The normal game, shared", c.fpsShell ? "Freeze, and thaw each other" : "Moves and goals for two" };
     v.styleNow = v.rules ? 1 : 0;
     v.head = "Made for Two";
     v.headTag = !v.rules ? "Only with Team" : !v.mine ? them + " chose these" : "";
+    if (c.fpsShell) {   // v125: Blizzard's own (shooter/duo_math.hpp)
+        shooter::duo::Rules r;
+        shooter::duo::Unpack(s.rules.beasts, r);
+        int thaw = 0;
+        for (int i = 0; i < 3; ++i) if (shooter::duo::kThawTenths[i] == s.rules.ice) thaw = i;
+        v.ruleCount = 4;
+        v.rule[0] = { "Thaw Time", { "1 Second", "2 Seconds", "3 Seconds" }, thaw };
+        v.rule[1] = { "Leave Together", {}, s.rules.exit };
+        v.rule[2] = { "Tougher Creatures", {}, v.rules ? r.tough : c.coop_tough };
+        v.rule[3] = { "Weapons for Both", {}, v.rules ? r.share : c.coop_share };
+    } else {
     v.rule[0] = { "Bubble", { "Off", std::to_string(int(s.rules.limit)) + " a Level", "Always" }, std::clamp(int(s.rules.bubble), 0, 2) };
     v.rule[1] = { "Head Bounce", {}, s.rules.bounce };
     v.rule[2] = { "Twin Presents", {}, s.rules.twins };
     v.rule[3] = { "Leave Together", {}, s.rules.exit };
     v.rule[4] = { "Shared Combo", {}, s.rules.combo };
     v.rule[5] = { "Team Rank", {}, s.rules.rank };
-    v.both = SuitShows() ? "Presents, lives, checkpoints, creatures" : "Presents, vegetables, lives, checkpoints, creatures";
-    v.own = core::kDefinitive ? "Hero, moves, speed, camera, music" : "Moves, camera, suit colour, music";
+    }
+    v.both = c.fpsShell ? "Creatures, difficulty, presents, lives" : SuitShows() ? "Presents, lives, checkpoints, creatures" : "Presents, vegetables, lives, checkpoints, creatures";
+    v.own = c.fpsShell ? "Health, ammo, moves, suit colour, music" : core::kDefinitive ? "Hero, moves, speed, camera, music" : "Moves, camera, suit colour, music";
     // ---- the buttons
     static const char* const kGoNames[] = { "Invite a Friend", "Invite a Friend", "Cancel", "Choose a Level", "", "", "Back to the Game", "Invite a Friend" };
     v.go = s.go == Go::Wait ? "Waiting for " + them : s.go == Go::Partner ? "Go to " + them : kGoNames[int(s.go)];
@@ -103,6 +114,12 @@ void FillTogether(tg::View& v, int focus, const TogetherIs& s) {
         "The level ends when you are both at the exit. Off: the first one there ends it for both.",
         "Presents that either of you picks up quickly count up together.",
         "A rank from S to D at the exit, for your presents. If you were both down at once, it is one lower." };
+    static const char* const kIceWords[4] = {
+        "Without health, or after a fall, you are frozen in ice, and no life is lost. Your friend stands beside you this long to thaw you. Both frozen: back to the checkpoint, and it costs a life.",
+        "The level ends when you are both at the exit. Off: the first one there ends it for both.",
+        "Creatures take more hits, because there are two of you shooting. Off: they are as they are for one.",
+        "A new weapon that either of you finds is there for both." };
+    const bool ice = c.fpsShell;
     switch (focus) {
     case tg::kLook:
         v.boxTitle = v.look;
@@ -115,7 +132,8 @@ void FillTogether(tg::View& v, int focus, const TogetherIs& s) {
         break;
     case tg::kStyle:
         v.boxTitle = "How You Play";
-        v.box = v.rules ? "Team: you need each other. Each of its rules can be switched off." : "Free: the levels as they are, for two. Everyone goes their own way, and a fall costs a life.";
+        v.box = v.rules ? ice ? "Team: out of health you are frozen until your friend thaws you. Its rules are below." : "Team: you need each other. Each of its rules can be switched off." :
+                ice ? "Free: the levels as they are, for two. Without health you lose a life, and go on from the checkpoint." : "Free: the levels as they are, for two. Everyone goes their own way, and a fall costs a life.";
         if (!v.mine) v.more = leads;
         break;
     case tg::kBack:
@@ -127,9 +145,9 @@ void FillTogether(tg::View& v, int focus, const TogetherIs& s) {
         v.box = "Each of you goes on alone, from where you are now.";
         break;
     default:
-        if (focus >= tg::kRule0 && focus < tg::kRule0 + tg::kRules) {
+        if (focus >= tg::kRule0 && focus < tg::kRule0 + v.ruleCount) {
             v.boxTitle = v.rule[focus - tg::kRule0].label;
-            v.box = kRuleWords[focus - tg::kRule0];
+            v.box = (ice ? kIceWords : kRuleWords)[focus - tg::kRule0];
             if (!v.mine) v.more = leads;
             break;
         }
@@ -158,7 +176,12 @@ bool ChangeTogether(tg::View& v, int f, int dir, int part) {
         if (!v.mine) { PlayMenuSound(4); return true; }
         static constexpr bool core::ModConfig::* kSwitch[tg::kRules] = { nullptr, &core::ModConfig::coop_bounce, &core::ModConfig::coop_twins, &core::ModConfig::coop_exit, &core::ModConfig::coop_combo, &core::ModConfig::coop_rank };
         const int i = f - tg::kRule0;
-        if (f == tg::kStyle) c.coop_style = turn(c.coop_style, 2);
+        if (c.fpsShell) {   // v125
+            static constexpr bool core::ModConfig::* kIce[4] = { nullptr, &core::ModConfig::coop_exit, &core::ModConfig::coop_tough, &core::ModConfig::coop_share };
+            if (f == tg::kStyle) c.coop_ice = turn(c.coop_ice ? 1 : 0, 2) == 1;
+            else if (i == 0) c.coop_thaw = turn(c.coop_thaw, 3);
+            else if (i < 4) c.*kIce[i] = !(c.*kIce[i]);
+        } else if (f == tg::kStyle) c.coop_style = turn(c.coop_style, 2);
         else if (i == 0) c.coop_bubble = turn(c.coop_bubble, 3);
         else c.*kSwitch[i] = !(c.*kSwitch[i]);
     } else return false;
@@ -191,7 +214,7 @@ TogetherIs TogetherShot() {
     const int n = b[0] ? std::clamp(b[0] - '0', 0, 5) : 0;
     auto& c = Cfg();
     static bool set = false;
-    if (!set) { set = true; c.coop_style = b[1] == 't'; }
+    if (!set) { set = true; if (c.fpsShell) c.coop_ice = b[1] == 't'; else c.coop_style = b[1] == 't'; }
     TogetherIs s;
     s.me = "Nicholas";
     s.them = n ? ShotFriend() : "your friend";
@@ -202,7 +225,7 @@ TogetherIs TogetherShot() {
     s.level = s.theirLevel = n == 4;
     s.suit = c.suit_colour == 1 ? 2 : 1;
     s.cast = core::kDefinitive ? (SuitShows() ? 2 : 4) : -1;
-    s.rules = { uint8_t(c.coop_style == 1), uint8_t(c.coop_bubble), uint8_t(c.coop_bubble_limit), uint8_t(c.coop_bounce), uint8_t(c.coop_twins), uint8_t(c.coop_exit), uint8_t(c.coop_combo), uint8_t(c.coop_rank) };
+    s.rules = gameplay::coop::MyRules(c);
     static constexpr TogetherGo go[6] = { TogetherGo::Invite, TogetherGo::Cancel, TogetherGo::Choose, TogetherGo::Wait, TogetherGo::Partner, TogetherGo::Nothing };
     s.go = go[n];
     return s;

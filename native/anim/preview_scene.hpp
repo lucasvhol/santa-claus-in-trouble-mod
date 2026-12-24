@@ -2,6 +2,7 @@
 #include "rendering/tailoring.hpp"
 #include "anim/anim_data.hpp"
 #include "anim/foot_fit_math.hpp"
+#include "anim/hold_math.hpp"
 #include "anim/life.hpp"
 #include "menu/menu_files.hpp"
 #include "overlay/game_skin.hpp"
@@ -401,6 +402,12 @@ void Draw(const Assets& a, const Shot& s, float phase, float moved, View view, I
     std::vector<std::array<float, 8>> out(a.model.v.size());
     auto bone = Fitted(a.model, pos, rot);
     Live(a, s, phase, moved, dt, bone);
+    if (getenv("HOLD")) {   // v125: as the friend in Blizzard, with a weapon
+        std::vector<std::string> names;
+        std::vector<int> parents;
+        for (const auto& b : a.bones) { names.push_back(b.name); parents.push_back(b.parent); }
+        scit::anim::hold::Hold(bone, ff::BindPositions(a.model.inv), scit::anim::hold::Know(names, parents), { 0, 0, -1 });
+    }
     if(a.tailored)ff::Tailor(bone,ff::BindPositions(a.model.inv));
     for (size_t i = 0; i < a.model.v.size(); ++i) {
         const Vert& v = a.model.v[i];

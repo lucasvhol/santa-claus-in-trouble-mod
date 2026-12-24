@@ -241,9 +241,11 @@ void FillFront() {
         if (p.focus != fr::kChoice0 + i) continue;
         p.boxTitle = k.label;
         for (int o = 0; o < from.options; ++o) p.about.push_back({ Utf8(std::wstring(from.option[o].name) + L": " + from.option[o].about), o == k.now });
-        if (together && i == ch::kCreatures && !gameplay::coop::Leading()) p.about = { { "Your partner leads: their choice counts for both.", true } };   // v123
+        if (together && !Fps() && i == ch::kCreatures && !gameplay::coop::Leading()) p.about = { { "Your partner leads: their choice counts for both.", true } };   // v123
+        else if (together && Fps() && i == ch::fps::kExtra) p.about = { { "Extra creatures stay away while you play together.", true } };   // v125
+        else if (together && Fps() && i != ch::fps::kQuick) p.about.push_back({ gameplay::coop::Leading() ? "You lead: this counts for both of you." : "Your partner leads: their choice counts for both.", true });
         else if (k.now == ch::kOwn) p.about.push_back({ "Own: you changed a detail of this in Settings.", true });
-        else if (together && i == ch::kCreatures) p.about.push_back({ "You lead: this counts for both of you.", true });
+        else if (together && !Fps() && i == ch::kCreatures) p.about.push_back({ "You lead: this counts for both of you.", true });
     }
     if (Fps()) {
         p.side[0] = { "Graphics", { "Original", "Blizzard" }, ch::fps::GetGraphics(c) };
@@ -508,8 +510,7 @@ void DressMain() {
     if (!desk || !game::WindowVisible(game::kDeskMainMenu) || !game::ReadPtr(desk + game::kDeskMainMenu, w) || !w || g_mainNames.empty()) return;
     auto* p = static_cast<uint8_t*>(w);
     const auto at = [](const char* name) { for (size_t i = 0; i < g_mainNames.size(); ++i) if (!strcmp(g_mainNames[i], name)) return int(i); return -1; };
-    static const std::vector<const char*> first = Fps() ? std::vector<const char*>{ "GoOn", "NewGame", "Options", "Extras", "QuitGame" }
-                                                        : std::vector<const char*>{ "GoOn", "NewGame", "Coop", "Options", "Extras", "QuitGame" }, second = { "Leaderboards", "Help", "Credits", "ExtrasBack" };
+    static const std::vector<const char*> first = { "GoOn", "NewGame", "Coop", "Options", "Extras", "QuitGame" }, second = { "Leaderboards", "Help", "Credits", "ExtrasBack" };
     if (at("Extras") < 0 || at("GoOnInfo") < 0) return;   // the menu's files are not the mod's
     static bool was = false;   // B and Esc: back from Extras
     const bool back = (g_pad.load() & XINPUT_GAMEPAD_B) || (GetAsyncKeyState(VK_ESCAPE) & 0x8000), fresh = back && !was;
