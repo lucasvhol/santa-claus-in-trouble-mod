@@ -138,6 +138,15 @@ void RunFrontCheck() {
         if (r.key) {
             static bool down = false;
             c.quick_restart_enabled = true; c.quick_restart_key = "F6"; NormalizeMasters(c); core::PluginMain::Instance().SyncBlizzard();
+            DWORD front = 0;
+            if (const HWND w = GetForegroundWindow()) GetWindowThreadProcessId(w, &front);
+            static double from = 0.0;
+            if (t < 0.45) from = from == 0.0 ? now : from;
+            if (t >= 0.4 && t < 0.5 && !down && front != GetCurrentProcessId()) {   // it only counts in the front window: wait for that
+                if (now - from > 8.0) { say("THE KEY: not tried, the game is not in front"); next(9); return; }
+                since = now - 0.4;
+                return;
+            }
             if (const bool want = t > 0.5 && t < 0.7; want != down) { down = want; keybd_event(VK_F6, 0, want ? 0 : KEYEVENTF_KEYUP, 0); }
         } else g_testPad = held(0.3, XINPUT_GAMEPAD_START) | held(1.5, XINPUT_GAMEPAD_DPAD_DOWN) | held(2.0, XINPUT_GAMEPAD_DPAD_DOWN) | held(2.7, XINPUT_GAMEPAD_A);
         if (t < 3.5) return;
