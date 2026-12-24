@@ -12,7 +12,7 @@ endif()
 # v69: ON builds Blizzard's own project: the first-person mod alone, with its own settings file and log.
 option(SCIT_BLIZZARD "Build the first-person mod alone" OFF)
 if(SCIT_BLIZZARD)   # it counts its own versions too
-    set(SCIT_VERSION "0.1.0-beta.3")
+    set(SCIT_VERSION "0.1.0-beta.4")
 endif()
 set(SCIT_VERSION_NUMS "1,0,0,1")
 set(SCIT_RC_PRODUCT "Santa Claus in Trouble: Rewrapped")
@@ -20,7 +20,7 @@ if(SCIT_DEFINITIVE)
     set(SCIT_VERSION_NUMS "0,2,0,2")
     set(SCIT_RC_PRODUCT "Double Trouble Deluxe")
 elseif(SCIT_BLIZZARD)
-    set(SCIT_VERSION_NUMS "0,1,0,3")
+    set(SCIT_VERSION_NUMS "0,1,0,4")
     set(SCIT_RC_PRODUCT "Santa Claus in Trouble: Blizzard")
 endif()
 

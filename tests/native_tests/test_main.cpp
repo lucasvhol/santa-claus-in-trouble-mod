@@ -332,6 +332,21 @@ int TestConfigAndLeaderboard() {
             const auto kept = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(k));
             for (int i = 0; i < bk::kCount; ++i) CHECK(kept.config.blizzard_keys.v[i] == k.blizzard_keys.v[i]);
             CHECK(kept.config.blizzard_finder == 2 && kept.config.blizzard_gloves == 4 && !kept.config.blizzard_slide_legs);
+            {   // v127: checkpoint travel: on as it comes, kept, among Blizzard's own; and its key gives way to one that is in use in an older file
+                CHECK(k.blizzard_travel && k.blizzard_keys.v[bk::kTravel] == 'T' && !k.checkpoint_travel);
+                scit::core::ModConfig a = k, b;
+                a.blizzard_travel = false;
+                a.blizzard_keys.v[bk::kTravel] = 0x04;
+                const auto same = scit::core::ParseConfigToml(scit::core::SerializeConfigToml(a));
+                CHECK(!same.config.blizzard_travel && same.config.blizzard_keys.v[bk::kTravel] == 0x04);
+                scit::core::CopyBlizzard(b, a);
+                CHECK(!b.blizzard_travel && b.blizzard_keys.v[bk::kTravel] == 0x04);
+                a.blizzard_keys.v[bk::kTravel] = 0;   // none, and it stays none
+                CHECK(scit::core::ParseConfigToml(scit::core::SerializeConfigToml(a)).config.blizzard_keys.v[bk::kTravel] == 0);
+                const auto before = scit::core::ParseConfigToml("[Gameplay]\nblizzard_key_inspect = 84\nblizzard_key_swap = 71\n");   // T and G
+                CHECK(before.config.blizzard_travel && before.config.blizzard_keys.v[bk::kInspect] == 'T' && before.config.blizzard_keys.v[bk::kTravel] == 'V');
+                CHECK(scit::core::ParseConfigToml("[Gameplay]\nblizzard_finder = 1\n").config.blizzard_keys.v[bk::kTravel] == 'T');
+            }
             const auto old = scit::core::ParseConfigToml("[Gameplay]\nblizzard_parry_key = 1\n");   // Q was the parry: E now
             CHECK(old.config.blizzard_keys.v[bk::kParry] == 'E');
             CHECK(old.config.blizzard_keys.v[bk::kSwap] == 'Q');
@@ -8982,6 +8997,11 @@ static int TestSettingsAlike() {
         else if (*want[1] && it->options != want[1]) { printf("%ls: %ls instead of %ls\n", want[0], it->options.c_str(), want[1]); ++missing; }
     }
     CHECK(missing == 0);
+    if (const auto n = std::count_if(list.begin(), list.end(), [](const auto& l) { return l.category == L"Keys"; }); n > 0) {   // v127 Blizzard: every key can be changed there
+        printf("%d rows on Keys\n", int(n));
+        CHECK(n == scit::core::bkeys::kCount + 1);   // and the one that sets them all back
+        CHECK(std::any_of(list.begin(), list.end(), [](const auto& l) { return l.category == L"Keys" && l.label == L"Checkpoint Travel"; }));
+    }
     int silent = 0;   // and every row says what it does (the keys say it by their names)
     for (const auto& l : list) if (l.words.empty() && l.category != L"Keys") { printf("no words: %ls\n", l.label.c_str()); ++silent; }
     CHECK(silent == 0);

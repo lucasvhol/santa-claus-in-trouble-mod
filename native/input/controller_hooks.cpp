@@ -116,6 +116,7 @@ DWORD WINAPI Hooked_XInputGetState(DWORD dwUserIndex, XINPUT_STATE* pState) {
 } // namespace
 
 bool ControllerHooks::PollRawPad(XINPUT_STATE& st) {
+    if (WORD test = 0; menu::TestPad(test)) { st = {}; st.Gamepad.wButtons = test; st.Gamepad.sThumbLY = menu::TestStick(); return true; }   // (only in a developer check)
     auto orig = reinterpret_cast<PFN_XInputGetState>(g_orig_xinput_get_state);
     const int real = PadFor(0);
     return orig && real >= 0 && ReadPad(orig, real, &st) == ERROR_SUCCESS;

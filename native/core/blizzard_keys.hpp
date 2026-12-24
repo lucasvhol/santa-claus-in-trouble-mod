@@ -10,6 +10,7 @@ enum Action {
     kParry, kInspect, kSwap, kNext, kPrev, kFinder,
     kGun1, kGun2, kGun3, kGun4, kGun5, kGun6, kGun7, kGun8,
     kDash, kSlide,   // v83
+    kTravel,         // v127: at a checkpoint, the way to the others
     kCount
 };
 
@@ -17,20 +18,20 @@ inline constexpr int kDefault[kCount] = {
     'W', 'S', 'A', 'D', 0x20 /*space*/, 0x01 /*left mouse*/, 0x02 /*right mouse*/, 'R',
     'E', 'F', 'Q', 0, 0, 0x09 /*tab*/,
     '1', '2', '3', '4', '5', '6', '7', '8',
-    0xA0 /*left shift*/, 0xA2 /*left ctrl*/,
+    0xA0 /*left shift*/, 0xA2 /*left ctrl*/, 'T',
 };
 // The names in the settings file ("blizzard_key_<name>") and on the page.
 inline constexpr const char* kFile[kCount] = {
     "forward", "back", "left", "right", "jump", "fire", "aim", "reload",
     "parry", "inspect", "swap", "next", "prev", "finder",
     "gun1", "gun2", "gun3", "gun4", "gun5", "gun6", "gun7", "gun8",
-    "dash", "slide",
+    "dash", "slide", "travel",
 };
 inline constexpr const wchar_t* kLabel[kCount] = {
     L"Forward", L"Back", L"Left", L"Right", L"Jump", L"Fire", L"Scope / stab", L"Reload",
     L"Parry", L"Look it over", L"Last weapon", L"Next weapon", L"Weapon before", L"Present finder",
     L"Candy Knife", L"Cracker Pistol", L"Tinsel SMG", L"Candy Cane Rifle", L"Chimney Shotgun", L"Icicle Rifle", L"Bauble Launcher", L"Star Cannon",
-    L"Dodge dash key", L"Slide key",
+    L"Dodge dash key", L"Slide key", L"Checkpoint travel key",
 };
 
 inline void SetDefaults(int* keys) { for (int i = 0; i < kCount; ++i) keys[i] = kDefault[i]; }
@@ -51,6 +52,12 @@ inline int Clash(const int* keys, int action, int vk) {
     if (vk == 0) return -1;
     for (int i = 0; i < kCount; ++i) if (i != action && keys[i] == vk) return i;
     return -1;
+}
+
+// v127: settings from before an action was there: when its key is in use already, the first of these that is free; or none.
+inline int FreeFor(const int* keys, int action) {
+    for (int vk : { kDefault[action], int('G'), int('V'), int('B'), int('Z') }) if (Clash(keys, action, vk) < 0) return vk;
+    return 0;
 }
 
 // What a key is called on the page.

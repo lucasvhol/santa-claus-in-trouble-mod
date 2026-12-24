@@ -2,6 +2,7 @@
 // copies: the first invites and leads, the second joins. By the time since both are in the level: how the moving pieces stand, twice a second, on
 // the PC's own clock, so that the two logs can be laid side by side (build/coop_log.py); 6 s the leader pauses, 13 s the partner starts the level
 // again by the pause menu, 24 s the leader and 31 s the partner is put on a platform, 40 s the partner falls, 46 s the leader starts it again.
+// "coop <chapter> <level> travel" (v127): the partner is put on a checkpoint, opens the list there and travels back; the leader's game waits meanwhile.
 // "coop <chapter> <level> late": the leader plays first, finds three presents, and only then invites; the partner comes into the middle of it.
 bool CheckStart(int chapter, int level) { return core::kDefinitive ? StartShared(chapter, level, 0) : Cfg().fpsShell ? StartSharedBlizzard(chapter, level, 0) : StartLevel(chapter, level); }
 #ifdef SCIT_DEFINITIVE_BUILD
@@ -355,13 +356,13 @@ bool RunCoopCheck() {
     static uint32_t on = kScNone;
     static bool held = false, dead = false;
     static uint32_t runs = 0;
-    static bool late = false, fight = false, menu = false, duo = false;
+    static bool late = false, fight = false, menu = false, duo = false, trip = false;
     static int herd = -1;                 // 0 as the game made them, 1 nosy, 2 naughty
     static int found = 0;
     if (state == 0) {
         const char* all = std::getenv("SCIT_CHECK");
         state = all && !std::strncmp(all, "coop", 4) ? 1 : -1;
-        if (state > 0) sscanf_s(all + 4, "%d %d", &chapter, &level), late = std::strstr(all, "late") != nullptr, fight = std::strstr(all, "fight") != nullptr, menu = std::strstr(all, "menu") != nullptr, duo = std::strstr(all, "blizzard") != nullptr, herd = !std::strstr(all, "herd") ? -1 : std::strstr(all, "naughty") ? 2 : std::strstr(all, "nosy") ? 1 : 0;
+        if (state > 0) sscanf_s(all + 4, "%d %d", &chapter, &level), late = std::strstr(all, "late") != nullptr, fight = std::strstr(all, "fight") != nullptr, menu = std::strstr(all, "menu") != nullptr, duo = std::strstr(all, "blizzard") != nullptr, trip = std::strstr(all, "travel") != nullptr, herd = !std::strstr(all, "herd") ? -1 : std::strstr(all, "naughty") ? 2 : std::strstr(all, "nosy") ? 1 : 0;
         since = Now();
     }
     if (state < 0) return state == -2;
@@ -404,6 +405,44 @@ bool RunCoopCheck() {
     // Together in the level.
     if (menu) { if (MenuSteps(t, leads, true, chapter, level)) state = -2; return true; }
     if (duo) { if (DuoSteps(t, leads)) state = -2; return true; }
+    if (trip) {
+        namespace tr = gameplay::travel;
+        static game::Vec3 begun{};
+        auto& c = Cfg();
+        if (shooter::On()) c.blizzard_travel = true; else { c.checkpoint_travel = true; NormalizeMasters(c); }
+        core::PluginMain::Instance().SyncBlizzard();
+        game::Vec3 p{};
+        game::GetPos(p);
+        if (held != game::Held()) { held = game::Held(); say(held ? "I wait for the other" : "I go on"); }
+        if (now - sample > 0.5) {
+            sample = now;
+            const co::View v = co::Get();
+            char b[200];
+            std::snprintf(b, sizeof b, "I am at %.1f %.1f %.1f, the other is drawn at %.1f %.1f %.1f (%s), the level time %s%s", double(p.x), double(p.y), double(p.z), double(v.x), double(v.y), double(v.z), v.show ? "shown" : "not shown",
+                          game::Held() ? "waits" : "goes on", tr::Get().open ? ", my list is open" : tr::Get().prompt ? ", the sign is there" : "");
+            told("at", b);
+        }
+        if (!leads) {
+            if (step == 0 && t > 2.0) {
+                begun = p;
+                game::Vec3 best{};
+                float d = 1e9f;
+                game::ForEachElement([&](const game::Element& e) {
+                    if (e.behaviour == game::kBehaviourSavepoint) if (const float k = std::hypot(e.pos.x - p.x, e.pos.z - p.z); k < d) { d = k; best = e.pos; }
+                    return true;
+                });
+                game::Teleport({ best.x, best.y + 0.3f, best.z });
+                step = 1;
+            }
+            g_testPad = press(5.0, XINPUT_GAMEPAD_Y) | press(8.0, XINPUT_GAMEPAD_DPAD_UP) | press(8.6, XINPUT_GAMEPAD_A);
+            if (step == 1 && t > 12.0) { step = 2; const float off = std::hypot(p.x - begun.x, p.z - begun.z); say(off < 4.f && !tr::Get().open ? "TRAVELLED: back at the start" : "NOT TRAVELLED, " + std::to_string(int(off)) + " m from the start"); }
+        } else g_testPad = 0;
+        static int pics = 0;
+        if (pics == 0 && t > 6.8) { pics = 1; shot(L"list"); }
+        if (pics == 1 && t > 12.5) { pics = 2; shot(L"back"); }
+        if (t > 14.0) { g_testPad = -1; state = -2; Log("%s", "check: done"); }
+        return true;
+    }
     if (herd >= 0) { if (HerdSteps(t, leads, herd, fight)) state = -2; return true; }
     if (now - sample > 0.5) {
         sample = now;

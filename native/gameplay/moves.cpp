@@ -1980,6 +1980,7 @@ void OnSchemeInput(uint32_t* out) {
         ResetMoves();
         shooter::Input(out);
         FinderUpdate();   // v80: its finder
+        travel::Update();   // v127
         if (coop::Active() && game::InLevel()) {   // v125
             pit::Watch();
             pit::Step();

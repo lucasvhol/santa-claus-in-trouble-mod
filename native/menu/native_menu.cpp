@@ -41,6 +41,7 @@
 #include "display/display_manager.hpp"
 #include "game/scene_ray.hpp"
 #include "gameplay/analog_move.hpp"
+#include "gameplay/travel.hpp"
 #include "game/game_api.hpp"
 #include "gameplay/gameplay_qol.hpp"
 #include "audio/audio_config.hpp"
@@ -1240,6 +1241,7 @@ std::vector<Page> BuildPages() {
             L"Shows the way and the distance to a present not yet found (pad: press the left stick).",
             L"Takes this weapon.", L"Takes this weapon.", L"Takes this weapon.", L"Takes this weapon.", L"Takes this weapon.", L"Takes this weapon.", L"Takes this weapon.", L"Takes this weapon.",
             L"A short quick step the way you move (pad: B twice quickly).", L"From a run: low and fast (pad: D-pad down).",
+            L"On a checkpoint you have reached: the list of the others (pad: Y).",
         };
         const auto keyRow = [&c](int action) {
             Row r{ bk::kLabel[action],
@@ -1263,13 +1265,17 @@ std::vector<Page> BuildPages() {
                                   { L"Its key does nothing.", L"Its key points to a present off the trails first, then to the others.", L"Its key points to the nearest present not yet found." }));
         o.rows.push_back(Help(Row{ L"All keys", [] { return std::wstring(L"Set back"); },
                                    [&c](int) { if (g_bindAction >= 0 || Now() - g_bindDone < 0.4) return; bk::SetDefaults(c.blizzard_keys.v); g_bindNote.clear(); } },
-                              L"Every Blizzard key as it came: W A S D, Space, Left Shift, Left Ctrl, the mouse, R, E, F, Q, Tab and 1 to 8."));
+                              L"Every Blizzard key as it came: W A S D, Space, Left Shift, Left Ctrl, the mouse, R, E, F, Q, T, Tab and 1 to 8."));
         for (int i = bk::kGun1; i <= bk::kGun8; ++i) w.rows.push_back(keyRow(i));
         // v83: Santa's quick moves, each with its switch and its key.
         Page mv{ L"FPS moves", {} };
         mv.rows.push_back(Help(Toggle(L"Dodge dash", c.blizzard_dash), L"A short quick step the way you move, on the ground and once in the air. Nothing hurts you at its start."));
         mv.rows.push_back(Help(Toggle(L"Slide", c.blizzard_slide), L"From a run: low and fast for a moment. Thrown things and waves of snow pass over you."));
         mv.rows.push_back(Help(Toggle(L"Ledge help", c.blizzard_ledge), L"A jump that just misses an edge carries you up onto it."));
+        mv.rows.push_back(HelpEach(Toggle(L"Checkpoint travel", c.blizzard_travel), [&c] { return c.blizzard_travel ? 1 : 0; },   // v127
+                                   { L"The way back is on foot, as in the original game.",
+                                     L"The checkpoints you have reached glow. Stand on one, and you can go to any other, or to the start, for what you missed." }));
+        mv.rows.push_back(keyRow(bk::kTravel));
         p.push_back(std::move(a));
         p.push_back(std::move(b));
         p.push_back(std::move(mv));

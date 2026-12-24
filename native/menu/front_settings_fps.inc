@@ -27,6 +27,7 @@ take(L"Movement", L"Bunny hop", L"Bunny hop");
 take(L"Movement", L"Ledge help", L"Ledge help");
 head(L"Help");
 take(L"Movement", L"Finder points to", L"Present finder", { L"Off", L"Hidden First", L"Nearest" });
+take(L"Movement", L"Checkpoint travel", L"Checkpoint travel");
 
 category(L"Weapons", L"How the weapon and Santa's hands look, and where they are held.");
 v.back().beside = fr::kWeaponBeside;
@@ -122,14 +123,16 @@ info(L"Look it over", L"Y", L"Santa turns the weapon in his hands.");
 info(L"Weapon before, next", L"LB  /  RB", L"Through the weapons you have found.");
 info(L"Last weapon", L"Y twice  /  R3", L"Back to the one you held before.");
 info(L"Present finder", L"L3", L"With Present Finder on, under Moves.");
+info(L"Checkpoint travel", L"Y", L"On a checkpoint you have reached, with Checkpoint Travel on, under Moves.");
 
 category(L"Keys", L"A key or a mouse button for everything. Choose one, then press the key you want.");
 namespace bk = core::bkeys;
 const auto keys = [&](const wchar_t* page, std::initializer_list<int> which) {
-    for (int i : which) take(page, bk::kLabel[i], i == bk::kDash ? L"Dash" : i == bk::kSlide ? L"Slide" : bk::kLabel[i]).press = true;
+    for (int i : which) take(page, bk::kLabel[i], i == bk::kDash ? L"Dash" : i == bk::kSlide ? L"Slide" : i == bk::kTravel ? L"Checkpoint travel" : bk::kLabel[i]).press = true;
 };
 head(L"Moving");
 keys(L"Keys", { bk::kForward, bk::kBack, bk::kLeft, bk::kRight, bk::kJump, bk::kDash, bk::kSlide });
+keys(L"Movement", { bk::kTravel });
 head(L"Fighting");
 keys(L"Keys", { bk::kFire });
 keys(L"More keys", { bk::kAim, bk::kReload, bk::kParry, bk::kInspect, bk::kFinder });

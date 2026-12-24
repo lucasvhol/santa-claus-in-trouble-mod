@@ -1,5 +1,15 @@
 # Changelog
 
+## Not released yet
+
+### v127: Checkpoint Travel in Blizzard (0.1.0-beta.4)
+
+- **Checkpoint Travel**, as in the other two mods (*Settings > Moves*, on). The start of the level and the checkpoints you have reached glow. Stand on one and
+  press **T** (controller: **Y**) for the list of the others, each with the presents still to find near it. The fight and the time wait while it is open, and
+  creatures leave you alone for a moment where you arrive. The key can be changed under *Keys*. On a checkpoint Y is for this; anywhere else Santa still looks
+  his weapon over with it.
+- **All three: the sign at the start of a level is always there.** Where Santa falls in from some height the mod could take a place in the air for the start.
+
 ## 0.1.0-beta.3: Blizzard, co-op
 
 - **Blizzard for two** (main menu: Co-op; beta; both need this version). The levels, presents, checkpoints, lives and creatures are shared; each of you has your

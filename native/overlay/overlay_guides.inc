@@ -116,7 +116,7 @@ void OverlayRenderer::DrawCompass(IDirect3DDevice9* device, float W, float H) {
 void OverlayRenderer::DrawCheckpoints(IDirect3DDevice9* device, const core::ModConfig& cfg, float W, float H) {
     const auto& v = gameplay::travel::Get();
     if (!skin_tex_ || SkinPending()) return;
-    const bool pad = (cfg.checkpoint_travel || v.prompt || v.open) && menu::UsingPad();   // asked every frame: it goes by what has moved since the last time
+    const bool pad = (cfg.checkpoint_travel || cfg.blizzard_travel || v.prompt || v.open) && menu::UsingPad();   // asked every frame: it goes by what has moved since the last time
     const float u = H / 1080.f;
     static float shown = 0.f;
     static double last = 0.0;
@@ -125,19 +125,19 @@ void OverlayRenderer::DrawCheckpoints(IDirect3DDevice9* device, const core::ModC
     last = now;
     shown = std::clamp(shown + (v.prompt && !v.open ? step : -step) / 0.18f, 0.f, v.open ? 0.f : 1.f);
     const bool garden = menu::Garden();
-    if (shown > 0.01f) {
+    const std::string k = pad ? "Y" : gameplay::travel::KeyName();   // v127: Blizzard's may be any key, or none
+    if (shown > 0.01f && !k.empty()) {
         RegisterGameFont();
         clean_.Ready();
         clean_.Begin(device, H);
         const float ease = 1.f - (1.f - shown) * (1.f - shown);
         alpha_mul_ = ease;
         const std::string text = "Go to Another Checkpoint";
-        const float px = 24.f * u, h = 46.f * u, key = 32.f * u, tw = clean_.Measure(px, text), w = 9.f * u + key + 13.f * u + tw + 24.f * u;
+        const float px = 24.f * u, h = 46.f * u, high = 32.f * u, key = pad ? high : std::max(high, clean_.Measure(21.f * u, k) + 18.f * u), tw = clean_.Measure(px, text), w = 9.f * u + key + 13.f * u + tw + 24.f * u;
         const float x = std::round((W - w) * 0.5f), y = std::round(H - 150.f * u + (1.f - ease) * 14.f * u), mid = y + h * 0.5f, kx = x + 9.f * u + key * 0.5f;
         PaperTag(x, y, w, h, u, garden);
         if (pad) { Circle(kx, mid, key * 0.5f, 0xff2b2723); Circle(kx, mid - 0.5f * u, key * 0.5f - 2.f * u, 0xff443d37); }
-        else { RoundRect(kx - key * 0.5f, mid - key * 0.5f, key, key, 7.f * u, 0xff8f7a66); RoundRect(kx - key * 0.5f + 1.5f * u, mid - key * 0.5f + 1.5f * u, key - 3.f * u, key - 6.f * u, 6.f * u, 0xffffffff, 0xfff3e8d6); }
-        const std::string k = pad ? "Y" : "E";
+        else { RoundRect(kx - key * 0.5f, mid - high * 0.5f, key, high, 7.f * u, 0xff8f7a66); RoundRect(kx - key * 0.5f + 1.5f * u, mid - high * 0.5f + 1.5f * u, key - 3.f * u, high - 6.f * u, 6.f * u, 0xffffffff, 0xfff3e8d6); }
         CleanLine(21.f * u, std::round(kx - clean_.Measure(21.f * u, k) * 0.5f), mid - (pad ? 0.f : 1.5f * u), k, pad ? 0xffffc93c : kGuideInk);
         CleanLine(px, x + 9.f * u + key + 13.f * u, mid, text, kGuideInk);
         if (garden) CollectIcon(1, 0, x + w - 3.f * u, y - 1.f * u, 36.f * u);

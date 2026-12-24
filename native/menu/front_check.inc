@@ -3,12 +3,12 @@
 //   <set> <chapter> <level> [..]  a level by its Start button (set 0 the game's, 4 Way Home, 6 Rosso, 7 of 2002, 8 Advent; the others from 1), photographed at
 //                                 the start, running, jumping, twice jumping and paused; the words after it: "naughty" (creatures), "nosy" (the milder ones), "only<id>" ("creatures", but these kinds alone, 14 s each), "at<x>,<y>,<z>" (he is put there), "swing" (and swings the sack), "creatures" (one of
 //                                 each kind, looked at for 7 s; only once in a check), "stand<s>" (in front of one that leaves its path), "bells<n>", "effects" (Blizzard: warp and marks on the ground), "nopause",
-//                                 "corners" (the mod's counters in each corner), "key" (restart by its key), "rossonight" (his levels by night), "music<n>" (the soundtrack), "suit<n>", "restart" (by the pause menu, after he ran on), "walls" (Reindeer: to the nearest
+//                                 "corners" (the mod's counters in each corner), "travel" (to the first checkpoint, and back to the start by its list; with "key" the list is opened by its key), "key" (restart by its key), "rossonight" (his levels by night), "music<n>" (the soundtrack), "suit<n>", "restart" (by the pause menu, after he ran on), "walls" (Reindeer: to the nearest
 //                                 wall, down it, off it; every picture of it is written down) or "along" (a run along it, and off it)
 //   quit                          the main menu's Quit
 // Pictures: scit-shots\fc-<run>-<what>.png; "check: done" ends the log.
 void RunFrontCheck() {
-    struct Run { bool swing = false; game::Vec3 place{}; std::vector<uint32_t> only; bool menu = false, quit = false, nosy = false, naughty = false, creatures = false, effects = false, pause = true, restart = false, key = false, corners = false, walls = false, along = false; int stand = 0, bells = -1; int set = 0, chapter = 1, level = 1, music = -1, suit = -1; };
+    struct Run { bool swing = false; game::Vec3 place{}; std::vector<uint32_t> only; bool menu = false, quit = false, nosy = false, naughty = false, creatures = false, effects = false, pause = true, restart = false, key = false, corners = false, travel = false, walls = false, along = false; int stand = 0, bells = -1; int set = 0, chapter = 1, level = 1, music = -1, suit = -1; };
     static std::vector<Run> runs;
     static size_t at = 0;
     static int state = 0, step = 0, tries = 0;
@@ -41,6 +41,7 @@ void RunFrontCheck() {
                 else if (w == "nopause") r.pause = false;
                 else if (w == "restart") r.restart = true;
                 else if (w == "corners") r.corners = true;
+                else if (w == "travel") r.travel = true;
                 else if (w == "key") r.restart = r.key = true;   // by the restart key
                 else if (w == "rossonight") c.rosso_sky = false;
                 else if (w == "walls" || w == "along") { r.walls = true; r.along = w == "along"; }
@@ -124,7 +125,7 @@ void RunFrontCheck() {
         say("run " + std::to_string(at + 1) + ": " + Narrow(FrontLevel(r.set, r.chapter - 1, r.level - 1)) + ", second jump " + (twice ? "yes" : "no") + ", " + (death < 0.f ? "alive" : "DEAD") + ", soundtrack " +
             std::to_string(c.music_source) + ": " + Narrow(audio::music::TrackTitle()));
         began = false;
-        next(r.corners ? 12 : r.restart ? 10 : r.effects ? 6 : r.creatures ? 7 : r.pause ? 8 : 9);
+        next(r.travel ? 13 : r.corners ? 12 : r.restart ? 10 : r.effects ? 6 : r.creatures ? 7 : r.pause ? 8 : 9);
         return;
     }
     case 10: {  // Restart as a player does it: the pause menu, two down, A. He is where he began, and the level goes on
@@ -165,6 +166,63 @@ void RunFrontCheck() {
         c.hud_corner = was.hud_corner; c.show_fps_counter = was.show_fps_counter; c.show_frametime_graph = was.show_frametime_graph; c.practice_mode = was.practice_mode; c.present_tracker = was.present_tracker;
         NormalizeMasters(c); core::PluginMain::Instance().SyncBlizzard();
         next(r.restart ? 10 : r.pause ? 8 : 9);
+        return;
+    }
+    case 13: {  // v127: put on the nearest checkpoint; its sign, the list, back to the start, and the list closed there again
+        namespace tr = gameplay::travel;
+        static bool down = false;
+        game::Vec3 p{};
+        game::GetPos(p);
+        if (Fps()) c.blizzard_travel = true; else { c.checkpoint_travel = true; NormalizeMasters(c); }
+        core::PluginMain::Instance().SyncBlizzard();
+        const auto ask = [&](double from) {   // Y, or the key while the game is in front
+            if (!r.key) { g_testPad = held(from, XINPUT_GAMEPAD_Y); return; }
+            const BYTE vk = Fps() ? BYTE(c.blizzard_keys.v[core::bkeys::kTravel]) : BYTE('E');
+            DWORD front = 0;
+            if (const HWND w = GetForegroundWindow()) GetWindowThreadProcessId(w, &front);
+            if (const bool want = t > from && t < from + 0.12 && front == GetCurrentProcessId(); want != down) { down = want; keybd_event(vk, 0, want ? 0 : KEYEVENTF_KEYUP, 0); }
+        };
+        const auto stop = [&](const char* why) { say(std::string("TRAVEL: ") + why); shot(L"travelfails"); g_testPad = 0; next(9); };
+        if (step == 0) {
+            game::Vec3 best{};
+            float d = 1e9f;
+            game::ForEachElement([&](const game::Element& e) {
+                if (e.behaviour == game::kBehaviourSavepoint) if (const float k = std::hypot(e.pos.x - p.x, e.pos.z - p.z); k < d) { d = k; best = e.pos; }
+                return true;
+            });
+            if (d > 1e8f) { stop("no checkpoint in this level"); return; }
+            game::Teleport({ best.x, best.y + 0.3f, best.z });
+            say("travel: put on a checkpoint " + std::to_string(int(d)) + " m away");
+            step = 1; since = now;
+            return;
+        }
+        if (step == 1) { if (t < 2.5) return; if (!tr::Get().prompt) { if (t > 8) stop("no sign at the checkpoint"); return; } shot(L"sign"); step = 2; since = now; return; }
+        if (step == 2) {
+            ask(0.4);
+            if (t < 1.4) return;
+            if (!tr::Get().open) { stop("the list did not open"); return; }
+            say("travel: the list is open, " + std::to_string(tr::Get().rows.size()) + " places, by " + (r.key ? "the key " + tr::KeyName() : std::string("Y")) + (Fps() ? shooter::Playing() ? ", THE FIGHT GOES ON" : ", the fight waits" : ""));
+            shot(L"list"); step = 3; since = now;
+            return;
+        }
+        if (step == 3) {
+            g_testPad = held(0.4, XINPUT_GAMEPAD_DPAD_UP) | held(1.0, XINPUT_GAMEPAD_A);
+            if (t < 3.2) return;
+            const float off = std::hypot(p.x - startAt.x, p.z - startAt.z);
+            if (tr::Get().open || off > 3.f) { stop("still at the checkpoint"); return; }
+            say("travel: he is at the start, sign " + std::string(tr::Get().prompt ? "there" : "NOT THERE") + ", " + (Fps() ? shooter::Playing() ? "and plays on" : "BUT NOTHING GOES ON" : ""));
+            shot(L"back"); step = 4; since = now;
+            return;
+        }
+        if (step == 4) { ask(0.4); if (t < 1.2) return; if (!tr::Get().open) { stop("the list did not open at the start"); return; } step = 5; since = now; return; }
+        if (step == 5) {
+            g_testPad = held(0.3, XINPUT_GAMEPAD_B);
+            if (t < 1.4) return;
+            say(tr::Get().open || game::Paused() ? "travel: THE LIST DID NOT CLOSE" : "travel: closed by B, the level goes on");
+            step = 6; since = now;
+            return;
+        }
+        next(r.corners ? 12 : r.restart ? 10 : r.effects ? 6 : r.creatures ? 7 : r.pause ? 8 : 9);
         return;
     }
     case 11: {  // the nearest wall: turn to it, run, jump, slide down it, jump off it

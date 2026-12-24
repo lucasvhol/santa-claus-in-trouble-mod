@@ -175,6 +175,7 @@ struct ModConfig {
     int blizzard_style = 2;       // the weapons' look: 2 Detailed, 3 Simple (v110: the Original ones with and without their decoration), 1 Minimal (real outlines, plain); 0 was Festive
     bool blizzard_slide_legs = true;   // v105: his own legs before him in a slide
     int blizzard_gloves = 0;      // v104: his gloves in every weapon style: 0 red, 1 brown, 2 green, 3 blue, 4 black, 5 white
+    bool blizzard_travel = true;  // v127: at a checkpoint he has reached (or the level start), the way to the others
     int blizzard_finder = 1;      // v80: the present finder in Blizzard: 0 off, 1 hidden presents first, 2 the nearest
     int blizzard_parry_key = 0;   // v68: 0 E, 1 Q, 2 V, 3 middle mouse, 4 mouse 4, 5 mouse 5 (the pad: B)
     float blizzard_snd_all = 1.f, blizzard_snd_weapons = 1.f, blizzard_snd_hits = 0.8f, blizzard_snd_pickups = 0.9f;
@@ -367,7 +368,7 @@ inline void CopyBlizzard(ModConfig& to, const ModConfig& from) {
     to.blizzard_gun_z = from.blizzard_gun_z; to.blizzard_left = from.blizzard_left;
     to.blizzard_cross_style = from.blizzard_cross_style; to.blizzard_cross_dynamic = from.blizzard_cross_dynamic;
     to.blizzard_cross_size = from.blizzard_cross_size; to.blizzard_cross_thick = from.blizzard_cross_thick; to.blizzard_cross_gap = from.blizzard_cross_gap;
-    to.blizzard_parry_key = from.blizzard_parry_key; to.blizzard_keys = from.blizzard_keys; to.blizzard_finder = from.blizzard_finder; to.blizzard_flourish = from.blizzard_flourish; to.blizzard_style = from.blizzard_style; to.blizzard_gloves = from.blizzard_gloves; to.blizzard_slide_legs = from.blizzard_slide_legs;
+    to.blizzard_parry_key = from.blizzard_parry_key; to.blizzard_keys = from.blizzard_keys; to.blizzard_finder = from.blizzard_finder; to.blizzard_travel = from.blizzard_travel; to.blizzard_flourish = from.blizzard_flourish; to.blizzard_style = from.blizzard_style; to.blizzard_gloves = from.blizzard_gloves; to.blizzard_slide_legs = from.blizzard_slide_legs;
     to.blizzard_effects = from.blizzard_effects; to.blizzard_hit_effects = from.blizzard_hit_effects; to.blizzard_creature_fx = from.blizzard_creature_fx; to.blizzard_marks = from.blizzard_marks; to.blizzard_parry_star = from.blizzard_parry_star; to.blizzard_traces = from.blizzard_traces; to.blizzard_bullet_holes = from.blizzard_bullet_holes;
     to.blizzard_snd_all = from.blizzard_snd_all; to.blizzard_snd_weapons = from.blizzard_snd_weapons;
     to.blizzard_snd_hits = from.blizzard_snd_hits; to.blizzard_snd_pickups = from.blizzard_snd_pickups;

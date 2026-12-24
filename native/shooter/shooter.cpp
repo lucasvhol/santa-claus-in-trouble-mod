@@ -18,6 +18,7 @@
 #include "gameplay/moves.hpp"
 #include "gameplay/pit_rescue.hpp"
 #include "gameplay/team.hpp"
+#include "gameplay/travel.hpp"
 #include "menu/native_menu.hpp"
 #include "shooter/attack_art.hpp"
 #include "shooter/sfx.hpp"
@@ -2503,6 +2504,17 @@ bool On() { return g_on; }
 // ---- v125: two players (duo.inc) ----
 bool JumpHeld() { return g_jumpHeld; }
 bool Frozen() { return g_on && g_frozen; }
+void Travelled() {   // v127
+    g_vel = {};
+    g_carry = {};
+    g_onBoard = false;
+    g_moves = math::Moves{};
+    g_dashAsk = g_slideAsk = g_ledgeUsed = false;
+    g_shotsQueued = 0;
+    g_meleeDue = -1.0;
+    g_zoomWant = 0;
+    g_protectUntil = std::max(g_protectUntil, Now() + 1.5);
+}
 void Freed(const game::Vec3& at, bool checkpoint) {
     const int level = std::clamp(core::PluginMain::Instance().GetConfig().blizzard_level, 0, 3);
     if (checkpoint) {
@@ -2632,7 +2644,7 @@ void StartWarning() {
     g_gap.Start(Now(), Experimental() ? .24 : level >= 2 ? .15 : .21);
 }
 bool Active() { return g_on && g_armed && game::InLevel(); }
-bool Playing() { return Active() && !game::Paused() && !menu::IsOpen() && Alive() && !Finished(); }
+bool Playing() { return Active() && !game::Paused() && !menu::IsOpen() && !gameplay::travel::ListOpen() && Alive() && !Finished(); }
 math::Gun CurrentGun() {
     if (menu::WeaponPanel()) return math::Gun(menu::PreviewWeapon());
     return Preview() && Preview() < 100 ? math::Gun(Preview() - 1) : g_previewGun != math::Gun::Count ? g_previewGun : g_gun; }
@@ -3342,9 +3354,10 @@ void Input(uint32_t* out) {
         }
         g_wish = math::Wish(g_view.yaw, ly, lx);
         g_jumpPad = (pad.wButtons & XINPUT_GAMEPAD_A) != 0;
-        if (g_frozen) {                                  // v125: in ice he can look round, and give up (jump, held)
+        const bool closing = gameplay::travel::BlocksPause();   // v127: just come from the list of checkpoints: its keys are not his moves
+        if (g_frozen || closing) {                       // v125: in ice he can look round, and give up (jump, held)
             g_wish = {};
-            g_jumpHeld = g_jumpPad || (focused && (Bound(bk::kJump) || Key(VK_SPACE)));
+            g_jumpHeld = !closing && (g_jumpPad || (focused && (Bound(bk::kJump) || Key(VK_SPACE))));
             g_firePrev = true;
             g_wheel = 0;
             out[0] = out[1] = out[3] = 0;
@@ -3368,6 +3381,7 @@ void Input(uint32_t* out) {
             if (slideKey && !prevSlide && cfg.blizzard_slide) g_slideAsk = true;
             prevSlide = slideKey;
         }
+        const bool padY = (pad.wButtons & XINPUT_GAMEPAD_Y) != 0 && !gameplay::travel::Get().prompt;   // v127: at a checkpoint it is the way to the others
         // Another weapon: its number, the wheel, or the shoulder buttons.
         {
             uint32_t keys = 0;
@@ -3391,7 +3405,7 @@ void Input(uint32_t* out) {
             {
                 static bool was = false, yWas = false;
                 static double yAt = -10.0;
-                const bool y = (pad.wButtons & XINPUT_GAMEPAD_Y) != 0;
+                const bool y = padY;
                 bool ask = (focused && Bound(bk::kSwap)) || (pad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB) != 0;
                 bool twice = false;
                 if (y && !yWas) { twice = now - yAt < 0.35; yAt = twice ? -10.0 : now; }
@@ -3447,7 +3461,7 @@ void Input(uint32_t* out) {
         // v64: F or Y: he looks his weapon over. Anything else he does ends it.
         {
             static bool prev = false;
-            const bool ask = (focused && Bound(bk::kInspect)) || (pad.wButtons & XINPUT_GAMEPAD_Y) != 0;
+            const bool ask = (focused && Bound(bk::kInspect)) || padY;
             if (ask && !prev && g_inspectAt < 0.0 && g_wantGun == g_gun && g_raise >= 1.f && g_reloadAt < 0.0 && g_zoomWant == 0 && now >= g_nextShot) {
                 g_inspectAt = now;
                 if(g_gun==math::Gun::Sack){
@@ -3870,7 +3884,7 @@ Hud GetHud() {
     }
     for (const GameBall& b : g_gameBalls) if (h.nThrown < 32) h.thrown[h.nThrown++] = { b.pos, b.vel, b.red ? 4 : 3, false, 0.24f };
     { const float k = float((Now() - g_parryAt) / double(kParryRest)); h.parry = k >= 0.f && k < kParryWindow / kParryRest ? k : -1.f; h.parryRest = k >= 0.f && k < 1.f ? 1.f - k : 0.f; }
-    h.menu = game::Paused() || menu::IsOpen();   // v66: nothing of the mode over a menu, but the weapon behind its own settings
+    h.menu = game::Paused() || menu::IsOpen() || gameplay::travel::ListOpen();   // v66: nothing of the mode over a menu, but the weapon behind its own settings
     h.show = Active() && (!menu::IsOpen() || menu::BlizzardPage() > 0) && !Finished();
     if (!h.show) return h;
     const double now = Now();

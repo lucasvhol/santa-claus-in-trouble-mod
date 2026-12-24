@@ -4,6 +4,8 @@
 // of presents still hidden nearest to it. Travelling moves Santa like the game's respawn does; the game's own
 // respawn point is left alone, so nothing is skipped: only points already reached can be chosen.
 //
+// v127: in Blizzard as well, with a setting and a key of its own there (E is the parry): blizzard_travel, bkeys::kTravel.
+//
 // Pause: Game::Update (0x4228F0, through the vtable slot at 0x28E6F8) is skipped while the list is open.
 #include <windows.h>
 #include <Xinput.h>
@@ -39,5 +41,6 @@ struct View {
 };
 const View& Get();
 bool ListOpen();                // v122: the game waits for the list
+std::string KeyName();          // v127: the key at a checkpoint, as it is called; "" when it has none
 
 } // namespace scit::gameplay::travel

@@ -76,6 +76,7 @@ int Touch(uint8_t* type, const float* pos);
 
 // v125: two players (duo.inc; co-op itself is gameplay/coop.*). Alone all of these say nothing.
 bool JumpHeld();
+void Travelled();                                     // v127: put at another checkpoint: he stands there, and is left alone for a moment
 bool Frozen();                                        // out of health: in ice until the friend has thawed him
 void Freed(const game::Vec3& at, bool checkpoint);    // thawed at `at`, or both were down and are back at the checkpoint
 bool Theirs(const uint8_t* elem, const float* at);    // nearer to the partner: it begins nothing against this player

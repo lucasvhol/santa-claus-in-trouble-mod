@@ -8,6 +8,8 @@
 #include "gameplay/moves.hpp"
 #include "input/controller_hooks.hpp"
 #include "menu/native_menu.hpp"
+#include "gameplay/team.hpp"
+#include "shooter/shooter.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -53,6 +55,10 @@ bool Focused() {
     return pid == GetCurrentProcessId();
 }
 bool Key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+// v127: Blizzard has a setting and a key of its own for it.
+bool Fps() { return shooter::On(); }
+int TravelKey() { return Fps() ? Cfg().blizzard_keys.v[core::bkeys::kTravel] : 'E'; }
+bool Wanted(const core::ModConfig& c) { return Fps() ? c.blizzard_travel : c.gameplay_enabled && c.checkpoint_travel && c.game_mode != 3; }   // v8: off in Time Attack (it would skip the route)
 float Dist2(const game::Vec3& a, const game::Vec3& b) {
     const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
     return dx * dx + dy * dy + dz * dz;
@@ -66,6 +72,8 @@ struct Point {
     game::Vec3 stand{};          // where Santa is put (a little above: the game drops him like a respawn)
     float radius = 1.5f;
     bool settled = false;        // level start: moved down to where Santa first landed
+    int still = 0;               // v127: updates in a row he stood there: the first ones of a level say "on the ground" while he still falls
+    float lastY = 0.f;
     double nextGlow = 0.0;
 };
 struct Cp { uint8_t* elem; game::Vec3 pos; float radius; bool reached; };
@@ -205,6 +213,7 @@ void Teleport(int idx) {
         Log("travelled to %s (%.1f %.1f %.1f)", idx == 0 ? "the level start" : "a checkpoint", double(to.x), double(to.y), double(to.z));
         creature_ai::Shelter();   // v40
         analog::ResetCamera();
+        if (Fps()) shooter::Travelled();
         for (auto& p : g_points) p.nextGlow = 0.0;
     } else {
         Log("travel failed");
@@ -222,7 +231,8 @@ MenuInput ReadMenuInput() {
     const bool f = Focused();
     in.up = (b & XINPUT_GAMEPAD_DPAD_UP) || ly > 16000 || (f && (Key(VK_UP) || Key('W')));
     in.down = (b & XINPUT_GAMEPAD_DPAD_DOWN) || ly < -16000 || (f && (Key(VK_DOWN) || Key('S')));
-    in.ok = (b & XINPUT_GAMEPAD_A) || (f && (Key(VK_RETURN) || Key(VK_SPACE) || Key('E')));
+    const int own = TravelKey();
+    in.ok = (b & XINPUT_GAMEPAD_A) || (f && (Key(VK_RETURN) || Key(VK_SPACE) || (own != 'W' && own != 'S' && own != VK_UP && own != VK_DOWN && Key(own))));
     in.back = (b & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) ||
               (f && (Key(VK_ESCAPE) || Key(VK_BACK)));
     in.any = in.up || in.down || in.ok || in.back || (b & kMenuPad);
@@ -233,7 +243,7 @@ void Close(bool travelled) {
     g_phase = travelled ? Phase::FadeIn : Phase::Closed;
     g_phaseAt = Now();
     g_holdKeys.Begin(Now());
-    g_holdPad.Begin(Now());
+    if (XINPUT_STATE st{}; input::ControllerHooks::PollRawPad(st)) g_holdPad.Begin(Now());   // v127: with none plugged in nothing would end it for half a second
     menu::UiSound(0);
 }
 
@@ -263,6 +273,11 @@ void Install() {
 }
 
 bool ListOpen() { return Paused(); }
+std::string KeyName() {
+    std::string s;
+    if (const int k = TravelKey()) for (wchar_t ch : core::bkeys::Name(k)) s += char(ch);   // (plain letters, all of them)
+    return s;
+}
 
 void Update() {
     const double now = Now();
@@ -271,8 +286,7 @@ void Update() {
     const auto& c = Cfg();
     g_view.prompt = false;
     g_promptShown = false;
-    // v8: off in Time Attack (it would skip the route).
-    if (!g_realUpdate || !c.gameplay_enabled || !c.checkpoint_travel || c.game_mode == 3 || !game::InLevel()) {
+    if (!g_realUpdate || !Wanted(c) || !game::InLevel()) {
         if (!game::InLevel()) g_levelKey = nullptr;
         return;
     }
@@ -294,7 +308,11 @@ void Update() {
 
     // Level start: the spawn point is in the air; the glow and prompt move to where Santa first lands near it.
     Point& start = g_points.front();
-    if (!start.settled && air <= 0.f) {
+    if (!start.settled) {
+        start.still = air <= 0.f && std::fabs(me.y - start.lastY) < 0.01f ? start.still + 1 : 0;
+        start.lastY = me.y;
+    }
+    if (!start.settled && start.still >= 8) {
         const float dx = me.x - start.stand.x, dz = me.z - start.stand.z;
         if (dx * dx + dz * dz < 9.f && me.y <= start.stand.y + 0.5f) {
             start.at = me;
@@ -308,7 +326,7 @@ void Update() {
 
     // At a point (on the ground, not dashing): the prompt.
     g_here = -1;
-    if (air <= 0.f && !moves::Dash().dashing && !game::Paused() && !menu::IsOpen()) {
+    if (air <= 0.f && !moves::Dash().dashing && !game::Paused() && !menu::IsOpen() && !(Fps() && (!shooter::Playing() || shooter::Frozen() || team::Down()))) {
         for (size_t i = 0; i < g_points.size(); ++i) {
             const Point& p = g_points[i];
             if (i == 0 && !p.settled) continue;
@@ -322,7 +340,7 @@ void Update() {
     g_promptShown = g_view.prompt;
 
     const WORD pad = moves::PadRaw().wButtons;
-    const bool held = (pad & XINPUT_GAMEPAD_Y) || (Focused() && Key('E'));
+    const bool held = (pad & XINPUT_GAMEPAD_Y) || (Focused() && Key(TravelKey()));
     if (g_view.prompt && held && !g_travelHeldPrev && !Holding()) {
         BuildRows();
         g_sel = g_here;
@@ -412,7 +430,7 @@ static bool ListKey(uint8_t dik) {
     }
 }
 bool KeyHidden(uint8_t dik) {
-    if (g_promptShown && dik == kDikE) return true;
+    if (g_promptShown && dik == kDikE && !Fps()) return true;
     return (g_phase != Phase::Closed || g_holdKeys.On()) && ListKey(dik);
 }
 void FeedKeys(const uint8_t* raw) {

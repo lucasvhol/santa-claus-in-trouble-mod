@@ -257,7 +257,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
     std::string line;
     std::string section;
     int lineNo = 0;
-    bool sawFeet = false, sawAnims = false, sawPreset = false, sawMoves = false, sawRanks = false;
+    bool sawFeet = false, sawAnims = false, sawPreset = false, sawMoves = false, sawRanks = false, travelKeySeen = false;
     OldMoves old;
     res.config.blizzard_creature_fx = -1;             // not in the file: as Effects, which had a say over them before v103
 
@@ -419,11 +419,12 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
             }
             else if (key == "blizzard_tone" || key == "blizzard_rim") {}   // gone: v108, the weapons have one set of sounds; v110, the Festive ones are not offered
             else if (key == "blizzard_flourish") res.config.blizzard_flourish = std::clamp(ParseInt(val, &ok), 0, 2);
+            else if (key == "blizzard_travel") res.config.blizzard_travel = ParseBool(val, &ok);
             else if (key == "blizzard_finder") res.config.blizzard_finder = std::clamp(ParseInt(val, &ok), 0, 2);
             else if (key.rfind("blizzard_key_", 0) == 0) {
                 const std::string name = key.substr(13);
                 for (int i = 0; i < bkeys::kCount; ++i)
-                    if (name == bkeys::kFile[i]) { const int vk = bkeys::Valid(ParseInt(val, &ok)); if (vk >= 0) res.config.blizzard_keys.v[i] = vk; }
+                    if (name == bkeys::kFile[i]) { const int vk = bkeys::Valid(ParseInt(val, &ok)); if (vk >= 0) res.config.blizzard_keys.v[i] = vk; if (i == bkeys::kTravel) travelKeySeen = true; }
             }
             else if (key == "blizzard_effects") res.config.blizzard_effects = std::clamp(ParseInt(val, &ok), 0, 2);
             else if (key == "blizzard_snd_all") res.config.blizzard_snd_all = std::clamp(ParseFloat(val, &ok), 0.f, 1.f);
@@ -558,6 +559,7 @@ ConfigLoadResult ParseConfigToml(const std::string& text) {
         const int base = presets::Find(res.config.preset);
         res.config.world_enabled = base > presets::kClassicPlus ? 2 : 1;
     }
+    if (!travelKeySeen) res.config.blizzard_keys.v[bkeys::kTravel] = bkeys::FreeFor(res.config.blizzard_keys.v, bkeys::kTravel);   // v127
     if (res.config.blizzard_creature_fx < 0) res.config.blizzard_creature_fx = res.config.blizzard_effects;
     res.config.schema_version = std::max(res.config.schema_version, 4);
     return res;
@@ -699,6 +701,7 @@ std::string SerializeConfigToml(const ModConfig& cfg) {
     out << "blizzard_bullet_holes = " << (cfg.blizzard_bullet_holes ? "true" : "false") << "\n";
     out << "blizzard_parry_key = " << cfg.blizzard_parry_key << "\n";
     out << "blizzard_finder = " << cfg.blizzard_finder << "\n";
+    out << "blizzard_travel = " << (cfg.blizzard_travel ? "true" : "false") << "\n";
     out << "blizzard_style = " << cfg.blizzard_style << "\n";
     out << "blizzard_gloves = " << cfg.blizzard_gloves << "\n";
     out << "blizzard_slide_legs = " << (cfg.blizzard_slide_legs ? "true" : "false") << "\n";
